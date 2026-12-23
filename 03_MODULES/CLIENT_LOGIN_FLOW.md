@@ -656,3 +656,55 @@ Tracked `Bussiness/PlayerBussiness.cs`, `RegisterPlayer(...)` binds the values t
 1. Inspect `RequestVairableCreater.creatWidthKey(true)` and the corresponding server-side request validation to determine whether registration requests carry a verifiable signature/token.
 2. Locate or recover the `choicefigure` module's `register.RegisterState` implementation to identify the user action that triggers `creatRegisterLoader()` and any additional client-side validation.
 3. Continue isolated extraction of SQL Server backup metadata and stored-procedure bodies. Prioritize `SP_Users_RegisterNotValidate`, `SP_Users_LoginList`, `SP_Users_LoginWeb`, and `SP_Users_Active`.
+
+
+## 26. Decompiled 1.png closes RegisterState → character creation callback chain (2026-12-24)
+
+This section supplements section 25 with the recovered registration-module method bodies. The source is external FFDec output, not a tracked ActionScript source file; the underlying binary is nevertheless identical to the `Re-DDT` asset.
+
+### Exact module identity and source provenance
+
+- `Re-DDT:Source Flash/FlashSV1/1.png` and `phucdz2kk4/Gunny:Tank.Flash/flash/1.png` share Git blob `582b09a484355f00f31d83d3400f8de15004a057`, size 204,742 bytes.
+- `thurdev/ddtank-reborn/tools/as3-to-ts/extra-src/README.md` explicitly attributes its `register/**` FFDec exports to `1.png`.
+- Recovered sources used here: `register/RegisterState.as` (blob `41263570c9fc696ec4e67fd7de52df92f032500b`), `register/view/MainFigureView.as` (blob `132378dc591f85b743b896357cd83b328e1aae84`), `register/LoginUtils.as` (blob `1f119d86d32bf45f385497f682f295bcca899f7b`), and `register/TrainLuncher.as` (blob `e72a3715fdae1b6314dfb8a9f311d77c5c6c8ee0`).
+
+### Actual RegisterState branch and UI callbacks
+
+- `RegisterState.EnterRegisterState()` stores `user`, `pass`, `rid`, config-derived `RequestPath` and `LoginPath`, and creates the RSA key.
+- If `hasRegistered == false`, it creates `MainFigureView`; if true, it creates `TrainLuncher` with the supplied nickname and sex. The true branch does not submit `VisualizeRegister.ashx`; after training, `GameLuncher.enterGame()` invokes `ddt.DDT.lunch(..., TrainLuncher.EnterGameMode, ...)`.
+- In the false branch, nickname confirmation and final entry are separate actions. `MainFigureView.loadCheckNickname()` sends only `NickName` to `NickNameCheck.ashx`. The server endpoint checks syntax, byte length, and whether another player already uses that nickname; it is not account authentication.
+- When the user confirms entry and the nickname check succeeds, `__onEnterGameCheckNicknameComplete()` starts `creatLogin()`, then schedules `creatCharacter()` after 500 ms.
+- `creatLogin()` creates a six-letter temporary password, RSA-encrypts a payload containing UTC date components and `user, originalPass, tempPassword, emptyNickname`, and sends it to `Login.ashx`. It then immediately assigns the temporary password to `RegisterState.pass`.
+- `creatCharacter()` uses `creatWidthKey(true)`, which sets `key = MD5(RegisterState.pass)`, then sends `Sex`, `NickName`, `Name`, `Pass`, and `site` to `VisualizeRegister.ashx`. Since `RegisterState.pass` has already been replaced, the `Pass` and MD5 key values are based on the temporary password, not the original password.
+- The client does not await the Login.ashx completion before starting the character request; it uses a 500 ms delay. However, `tryEnter()` requires all three flags — nickname check, Login.ashx completion, and VisualizeRegister.ashx completion — before proceeding to training or directly entering the game.
+
+### Server-side implications
+
+- `NickNameCheck.ashx.cs` only receives the nickname. It cannot establish the account identity.
+- `Login.ashx.cs` parses the original password and temporary password from the RSA payload, but its active path has `if(true)` and commented-out `PlayerManager.Login(name,pwd)` calls. It passes `newPwd` (the temporary password) to `CreateLogin`.
+- `BaseInterface.CreateLogin` first tries `LoginGame(name,...)`; when no player exists it calls `ActivePlayer(name, temporaryPassword, ...)`, otherwise it creates a Center temporary login record with the supplied name/password. The exact SQL-side rules in `ActivePlayer` remain unresolved.
+- `VisualizeRegister.ashx.cs` checks only non-empty `Name`, `Pass`, and `NickName` plus nickname/appearance constraints before calling `RegisterPlayer`. It has no visible password comparison or session check. `RegisterPlayer` passes the temporary password to `SP_Users_RegisterNotValidate`; the stored-procedure body is still unavailable, so SQL-side validation remains UNVERIFIED.
+- A newer TypeScript port in the external mirror explicitly adds an `activePlayer()` call inside its VisualizeRegister endpoint and comments that this is a deviation from the original C# handler. Do not project that port's extra behavior back onto `Re-DDT`.
+
+### Updated conclusion
+
+The first-character creation path is now source-traced through the UI and request construction:
+
+`Loading.swf` → `RegisterLuncher` → exact-binary `1.png` module → `RegisterState(false)` → `MainFigureView` → `NickNameCheck.ashx` → `Login.ashx` (original password transformed into a temporary password) → `VisualizeRegister.ashx` (temporary password supplied to `SP_Users_RegisterNotValidate`).
+
+This closes the client-side callback and request-parameter chain. It does **not** close the server-side trust question: the actual definitions of `SP_Users_RegisterNotValidate` and `SP_Users_Active` must still be extracted before drawing conclusions about what credentials or account state the database enforces.
+
+### Evidence references
+
+- `Tank.Request/NickNameCheck.ashx.cs`, Re-DDT blob `567dfac8ac04ec097ee96477abafc08a2da00949`.
+- `Tank.Request/Login.ashx.cs`, Re-DDT blob `c567d141240ba18609f3265d2f246d009570ac58`.
+- `Tank.Request/VisualizeRegister.ashx.cs`, Re-DDT blob `9fa1f6f6b642b4d5f6a5101eabd54b6c76d1666b`.
+- `Bussiness/Interface/BaseInterface.cs`, Re-DDT blob `b431c5d8a0923cfa23f4983bb49d63158df49273`.
+- `Bussiness/PlayerBussiness.cs`, Re-DDT blob `1bfe75addb02dea990195d69e4fd5ef3b80eaba2`.
+- FFDec source mirror: `thurdev/ddtank-reborn`, commit `3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00`, paths listed above.
+
+### Next investigation
+
+1. Recover `SP_Users_RegisterNotValidate` and `SP_Users_Active` from the SQL Server backups.
+2. Inspect `RequestVairableCreater.creatWidthKey(true)` and the corresponding server-side request validation to establish whether the MD5 key is checked as a real authentication token or is only a request-integrity parameter.
+3. Continue tracing the membership account state transitions through `ActivePlayer` and its stored procedures.
