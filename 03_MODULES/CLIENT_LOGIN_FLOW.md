@@ -585,3 +585,74 @@ This section records the server-side role-list contract and separates the distin
 1. Recover and inspect the ActionScript implementation of `RegisterLuncher` from the exact matching loader binary or a binary-identical decompilation mirror, and record its actual request URLs and parameters.
 2. Determine whether the SQL Server backup artifacts can be restored or otherwise parsed in an isolated environment; prioritize extracting `SP_Users_LoginList`, `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_RegisterNotValidate`.
 3. Compare the actual stored-procedure definitions with the C# parameter bindings before making any claims about password verification or account activation.
+
+
+## 25. RegisterLuncher handoff and VisualizeRegister character creation request (2026-12-24)
+
+This section closes the launcher-to-registration-screen handoff and traces the character-creation request construction and server-side stored-procedure binding. Source reads of the application repository are pinned to immutable `Re-DDT` commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
+
+### RegisterLuncher behavior in the exact loader binary
+
+- The decompiled `ddt_loading_src/scripts/RegisterLuncher.as` comes from the external decompilation mirror whose `Tank.Flash/flash/DDT_Loading.swf` has the exact same Git blob SHA as `Re-DDT/Source Flash/FlashSV1/DDT_Loading.swf` (`edcc38f90de245e985eeebb59c199cf094f1a223`). This binary identity ties the decompiled loader classes to the tracked binary.
+- `RegisterLuncher.lunch(config, user, pass, rid, baiduEnterCode, hasRegistered, nickname, sex, md5Dic)` stores all these inputs, constructs a registration asset URL from configured `FLASHSITE` plus `1.png`, and downloads it as binary.
+- When MD5 metadata is present, it checks the downloaded asset and may strip a 37-byte wrapper before loading the SWF bytes. If the primary flash site fails the MD5 check, it retries using `BACKUP_FLASHSITE`.
+- After loading the registration asset, it initializes the shared UI loader infrastructure, loads the `choicefigure` UI module, then the `roadComponent` module.
+- It resolves the dynamic class `register.RegisterState` and calls `EnterRegisterState(config, user, pass, rid, baiduEnterCode, hasRegistered, nickname, sex)`.
+- The two role-list branches previously identified are therefore distinguished at the registration UI boundary:
+  - no returned role: `hasRegistered=false`, empty nickname, default sex true;
+  - exactly one role with `IsFirst <= 1`: `hasRegistered=true`, existing nickname and sex are passed through.
+- The decompiled `RegisterLuncher` itself does not issue the final character-creation HTTP request. That request is constructed by the core `StartupResourceLoader.creatRegisterLoader()` method; the dynamic `register.RegisterState` module is not tracked as source in this repository, so the exact UI event/callback that invokes the core method remains unverified.
+
+### Client request construction
+
+In tracked `Source Flash/src/ddt/loader/StartupResourceLoader.as`, `creatRegisterLoader()`:
+
+1. Resolves `register.RegisterState` dynamically.
+2. Creates request variables using `RequestVairableCreater.creatWidthKey(true)`.
+3. Adds `Sex = RegisterState.SelectedSex`.
+4. Adds `NickName = RegisterState.Nickname`.
+5. Adds `Name = PlayerManager.Instance.Account.Account`.
+6. Adds `Pass = PlayerManager.Instance.Account.Password`.
+7. Adds `site = ""`.
+8. Creates a request to `PathManager.solveRequestPath("VisualizeRegister.ashx")`, with `RegisterAnalyzer` as response analyzer.
+
+This shows that the character-creation endpoint receives the account name and the current `AccountInfo.Password` value, which on the website login path was initialized from the URL `key` value as traced in sections 19, 22, and 23. The `creatWidthKey(true)` helper may add additional common request fields; its exact output should be examined separately before claiming this is the complete HTTP parameter set.
+
+### Server-side character creation
+
+Tracked `Tank.Request/VisualizeRegister.ashx.cs`:
+
+- Reads `Name`, `Pass`, and `NickName` from `Request.Params`; it also reads appearance and sex fields.
+- Removes commas from the nickname and checks its encoded byte length against 14, checks illegal characters, and requires non-empty name, pass, and nickname.
+- Selects configured appearance defaults based on sex. The submitted appearance IDs are overwritten with the configured first style tuple; color values are set to empty strings in this code path.
+- Calls `PlayerBussiness.RegisterPlayer(name, pass, nickName, style, style, colors..., sex, ref message, ValidDate)`.
+- Emits a `Result` XML element with `value` and `message`.
+
+Tracked `Bussiness/PlayerBussiness.cs`, `RegisterPlayer(...)` binds the values to `SP_Users_RegisterNotValidate`: `@UserName`, `@PassWord`, `@NickName`, male/female appearance IDs, color fields, `@Sex`, and `@StyleDate`. It reads the stored-procedure return value and treats code 0 as success; codes 2 and 3 map to localized messages.
+
+### Security and authentication boundary
+
+- The HTTP handler's visible C# checks only non-empty name/pass/nickname and nickname/appearance constraints before calling the stored procedure. It contains no explicit C# password comparison or session check in this handler.
+- The stored procedure name includes `RegisterNotValidate`, but a procedure name is not evidence of its implementation. Until the actual `SP_Users_RegisterNotValidate` definition is extracted, do not conclude whether it verifies the account/password pair, checks prior account activation, or permits character creation without authentication.
+- The request helper `creatWidthKey(true)` may add a signature or other shared fields. Its implementation and server-side verification must be traced before assessing whether the request is protected.
+- The actual `register.RegisterState` UI module source is not present in the tracked source tree. The loader's call into that class and the core request builder are proven independently, but their complete runtime callback chain is not yet closed.
+
+### Database backup inspection status
+
+- `Database/Db_Membership.bak` was fetched read-only as Base64 and decoded in-memory. Its header begins with the SQL Server backup media identifier `TAPE` and includes the UTF-16 string `Microsoft SQL Server`. This confirms it is a SQL Server backup-format artifact, not a text SQL script.
+- No stored-procedure definition has been extracted from this binary backup in this investigation. Do not treat the backup's presence or header as evidence of any procedure body.
+- The three tracked backup blobs remain: `Db_Membership.bak` (`6b4b09303f11440c92abd573a2dcefe344ab06de`), `Game34.bak` (`4cd5266afab94b648340c22a6dfaada6dd28e25b`), and `Player34.bak` (`87ec1fb2f6b2fac0549d5b70aab2b38ebc76a956`).
+
+### Source references
+
+- Exact `DDT_Loading.swf` binary: `Source Flash/FlashSV1/DDT_Loading.swf`, blob `edcc38f90de245e985eeebb59c199cf094f1a223`.
+- Decompiled `RegisterLuncher.as`: `phucdz2kk4/Gunny/ddt_loading_src/scripts/RegisterLuncher.as`, blob `8777e276abc2fd2fd04179da5c0ca829f9de3cc0`.
+- Tracked client request builder: `Source Flash/src/ddt/loader/StartupResourceLoader.as`, blob `1761531f0193372c106dce2367aba869dc166a66`.
+- Server handler: `Tank.Request/VisualizeRegister.ashx.cs`, blob `9fa1f6f6b642b4d5f6a5101eabd54b6c76d1666b`.
+- Stored-procedure binding: `Bussiness/PlayerBussiness.cs`, blob `1bfe75addb02dea990195d69e4fd5ef3b80eaba2`, method `RegisterPlayer` around lines 4160-4216.
+
+### Next investigation
+
+1. Inspect `RequestVairableCreater.creatWidthKey(true)` and the corresponding server-side request validation to determine whether registration requests carry a verifiable signature/token.
+2. Locate or recover the `choicefigure` module's `register.RegisterState` implementation to identify the user action that triggers `creatRegisterLoader()` and any additional client-side validation.
+3. Continue isolated extraction of SQL Server backup metadata and stored-procedure bodies. Prioritize `SP_Users_RegisterNotValidate`, `SP_Users_LoginList`, `SP_Users_LoginWeb`, and `SP_Users_Active`.
