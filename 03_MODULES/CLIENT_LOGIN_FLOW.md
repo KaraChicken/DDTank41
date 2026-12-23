@@ -115,7 +115,7 @@ Confirmed source observations:
 - `Login.ashx` passes `newPwd`, not the parsed original `pwd`, to `BaseInterface.CreateLogin()`.
 - Existing-account lookup uses `SP_Users_LoginWeb`; when no player is returned, the activation path calls `SP_Users_Active` with the supplied `newPwd`.
 - The SQL stored-procedure bodies are not present as text in the inspected source tree, so their credential checks and side effects remain unknown.
-- Center's `ValidateLoginAndGetID()` compares account/password against its in-memory staged records. `LoginMgr.CreatePlayer()` sets `LastTime`, but the inspected validator does not check it or consume the credential on success.
+- Center's `ValidateLoginAndGetID()` compares account/password against its in-memory staged records. The validator itself does not check `LastTime` or consume the credential on success. Separately, `CenterServer.LoginLapseTimerProc()` removes stale `NotLogin` records according to `LoginLapseInterval`; records in other states have their `LastTime` refreshed. Thus a Center-side timeout cleanup exists, although it is not enforced atomically inside the validation method.
 
 Do not classify these observations as a confirmed authentication bypass. The stored-procedure behavior, caller provenance, key custody, deployment boundaries, and any external controls remain unverified. In particular, the lack of timestamp freshness validation creates a replay concern for a captured valid signed request if it remains accepted by the endpoint, but exploitability has not been established.
 
@@ -126,3 +126,30 @@ Do not classify these observations as a confirmed authentication bypass. The sto
 3. Trace the launcher/site code that provisions Flash `AccountInfo.Key`, `Account`, and `Password`; the declared Flash application entry source remains absent from this repository snapshot.
 4. Determine whether Center has any separate cleanup/expiry path for staged login records and whether `LastTime` is read elsewhere.
 5. Verify deployment-level protections for `CreateLogin.aspx` and `LoginSelectList.ashx`.
+
+
+## 12. Launcher-side account authentication and game launch handoff
+
+The tracked desktop launcher source provides a separate, concrete account-login caller:
+
+- `Source Launcher/Launcher/Forms/Login.cs` lowercases the username and sends a form POST to `DDTStaticFunc.LoginUrl` with fields `u` (username), `p` (the entered password), and `key` (`MD5(username + password + Resources.PublicKey)`). `DDTStaticFunc.Init()` builds `LoginUrl` from the configured host and the `Login` resource path; the checked-in resource currently resolves to the `/Launcher/Client` path. Treat deployment URLs as configuration, not a guarantee of the live endpoint.
+- A response accepted by the launcher is parsed by `ServerConfig.Init()` as XML containing server-list and configuration data. The launcher then records the account/password in its in-memory `LoginMgr`.
+- When a server is selected, `Source Launcher/Launcher/Forms/ServerList.cs` posts `u`, `p`, `srv`, and the same deterministic MD5-derived `key` to the configured `PlayGame` path. The response is expected to begin with an HTTP URL; the launcher splits it into a Flash movie URL and query-string FlashVars. If a third `?`-separated component is present, it derives an `enterCode` as `MD5(Resources.PublicKey + component)`.
+- The resulting URL and FlashVars are passed to the embedded Flash control by `PlayGameInBox`. This establishes the launch handoff, but does not yet reveal the server-side logic that creates the later `Tank.Request` RSA `p` payload or the Flash account password/ticket fields.
+
+### Launcher transport finding
+
+`Source Launcher/Launcher/Statics/ControlMgr.cs` installs a `ServerCertificateValidationCallback` whose callback returns `true` for every certificate before its POST/GET request methods. Therefore the launcher does not authenticate the HTTPS server certificate for these requests. Since the account-login POST includes the raw password and a deterministic MD5-derived value, a network attacker able to interpose on the connection can impersonate the endpoint and potentially capture or alter these credentials. This is a confirmed client-side transport weakness; whether it is exploitable in a particular deployment depends on network position and server-side controls. The code also enables legacy SSL/TLS protocol flags; negotiated protocol behavior depends on the runtime and server.
+
+This launcher API path is distinct from the `Tank.Request/Login.ashx` path already traced. Do not assume the launcher POST directly invokes `CreateLogin.aspx` or that the external API's successful authentication is equivalent to the web pre-login's SQL checks; the server-side `/Launcher/Client` and `/Launcher/Client/PlayGame` handlers have not yet been located in the inspected source.
+
+## 13. Center staged-ticket expiry correction
+
+The earlier observation that `ValidateLoginAndGetID()` does not inspect `LastTime` is still accurate for that method, but it must not be interpreted as absence of expiry. `CenterServer.LoginLapseTimerProc()` runs periodically using `_config.LoginLapseInterval`. For players in `ePlayerState.NotLogin`, it removes the record when `LastTime + LoginLapseInterval` is earlier than the current tick count. For players in other states, it refreshes `LastTime`. The precise interval value is deployment configuration and has not been validated here.
+
+## 14. Updated next tracing tasks
+
+1. Locate server-side handlers for `/Launcher/Client` and `/Launcher/Client/PlayGame`, then map their authentication and ticket-generation logic to Tank.Request and Flash.
+2. Trace how `PlayGame` constructs the Flash URL/query fields and how the Flash client transforms those values into the RSA-protected game LOGIN packet.
+3. Inspect `SP_Users_LoginWeb`, `SP_Users_Active`, and related SQL procedures from a safely restored database.
+4. Verify whether the Center timeout interval and state transitions provide the intended ticket lifetime under concurrent login and reconnect scenarios.
