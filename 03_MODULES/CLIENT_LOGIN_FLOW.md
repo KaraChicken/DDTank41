@@ -346,3 +346,44 @@ The upstream caller that invokes `DDT.lunch()` or `DDT.startLoad()` and supplies
 1. Identify the caller of `DDT.lunch()` / `DDT.startLoad()` and trace where `param2` (username) and `param3` (password) originate, including the Loading SWF and browser embed/ExternalInterface boundary.
 2. Trace `PlayerManager.GetByUserIsFirst(name)` and the source of `newPwd` / login response handling end-to-end, ensuring the client/server password state transition is accurately represented.
 3. Separately recover the actual stored-procedure bodies from the SQL backups; the C# parameter contracts do not establish SQL-side authentication rules.
+
+
+## 20. Tank.Flash website login → Loading.swf handoff (2026-12-24)
+
+This section traces the legacy browser login route in the immutable `Re-DDT` source commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`. It identifies the URL contract supplied to the compiled Flash loader, but does not claim to have recovered the loader's internal ActionScript.
+
+### Browser credential submission
+
+- `Tank.Flash/index.htm` collects username and plaintext password in the login form. Its `getquerystring()` computes `MD5(password)` in JavaScript and sends `username` and that MD5 value to `checkuser.ashx`.
+- `Tank.Flash/checkuser.ashx.cs` calls `MemberShipBussiness.CheckUsername(SiteTitle, username, password)`. On success it stores the username and MD5 password in ASP.NET Session, calls `LoadingManager.Add(username, password)`, and returns `ok`. A separate GameAdmin membership check can also create the same session/cache state with the admin flag set.
+- The success callback in `index.htm` navigates to `loading.htm`.
+
+### Intermediate page and server-issued game credential
+
+- `Tank.Flash/loading.htm` performs a GET to `LoginGame.aspx`. If the response is not `0`, it creates a full-window iframe whose `src` is the returned URL. If the response is `0`, it returns to `index.htm?open=self`.
+- `Tank.Flash/LoginGame.aspx.cs` reads the username and password from Session and checks `LoadingManager.Login(sessionUsername, sessionPassword)`.
+- It then generates a fresh GUID string as `password`, obtains the configured login key, and computes `v = MD5(name + password + time + key)`.
+- It calls the configured `BaseInterface.LoginUrl` with `content = name|password|srv|login|time|v`. In the checked-in `Tank.Flash/Web.config`, this URL points to `http://127.0.0.1/request/CreateLogin.aspx`.
+- When that request returns exactly `0`, the page responds with `FlashUrl?user=<name>&key=<GUID uppercased>`. The checked-in `FlashUrl` is `http://127.0.0.1/playgame.aspx`.
+
+### Flash embedding and URL parameters
+
+- `Tank.Flash/playgame.aspx.cs` reads `Request["user"]` and `Request["key"]`, requires both to be non-empty, and checks `LoadingManager.Login(Request["user"], Session["password"])`. It then sets the Flash movie query string to `user=<user>&key=<key>`; the optional `editby` value is passed separately as FlashVars.
+- `Tank.Flash/playgame.aspx` embeds `<FlashSite>Loading.swf?<Content>&config=<FlashConfig>` and supplies the `editby` FlashVars. In the checked-in configuration, FlashSite is `http://127.0.0.1/flash/` and FlashConfig is `http://127.0.0.1/flash/config.xml`.
+- The tree also contains compiled `Source Flash/FlashSV1/Loading.swf` and `DDT_Loading.swf`. Their binary internals have not been decompiled in this investigation.
+
+### Relationship to DDT.as — bounded conclusion
+
+The web source proves that the compiled `Loading.swf` is launched with URL parameters named `user` and `key`, where `key` is a server-generated GUID ticket. Separately, `Source Flash/src/ddt/DDT.as` proves that `DDT.lunch(param1,param2,param3,...)` stores `param2` as `_user` and `param3` as `_pass`, then uses them to initialize `AccountInfo.Account` and `AccountInfo.Password`.
+
+It is strongly suggestive that the Loading SWF maps the `user` and `key` query parameters into those two DDT arguments, but the mapping is NOT YET DIRECTLY VERIFIED because the compiled SWF's caller/loader code has not been decompiled and the tracked source does not include the relevant Loading entry class. Do not state that `param3` is definitively the URL `key` until that binary handoff is inspected.
+
+### Important distinction from the separate launcher
+
+This `Tank.Flash/index.htm` → `LoginGame.aspx` route is distinct from the Windows launcher/PHP route documented in section 15. Both routes stage a server-issued credential through `CreateLogin.aspx` and then launch Flash, but they use different upstream authentication code and must not be merged into one assumed flow.
+
+### Next investigation
+
+1. Decompile `Source Flash/FlashSV1/Loading.swf` and `DDT_Loading.swf` read-only; identify the document class and exact code that reads `user` / `key`, constructs or loads the DDT application, and calls `DDT.lunch()` or `startLoad()`.
+2. Compare the two SWFs to determine whether one is the bootstrap/loader and the other is the actual game client.
+3. Verify whether the compiled SWF corresponds to the checked-in `Source Flash/src` tree and whether the source build can reproduce the shipped loader.
