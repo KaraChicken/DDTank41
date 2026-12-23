@@ -62,3 +62,11 @@ Trace the launcher/site RSA payload generation and inspect SQL authentication pr
 - Confirmed the `CreateLogin.aspx` IP allowlist call is commented out.
 - Confirmed `Login.ashx` does not call `PlayerManager.Login()`; it uses an unconditional branch, reads `GetByUserIsFirst()`, and calls `Update()` after success without checking its return value.
 - Confirmed `LoginSelectList.ashx.cs` discards the supplied password and queries login-list data by username; endpoint-level authorization is not visible in the handler.
+
+## Further login analysis
+
+- Traced the desktop launcher's account login: it POSTs username, raw password, and a deterministic MD5-derived field to the configured `/Launcher/Client` endpoint.
+- Traced server selection: launcher POSTs username, password, server ID, and the same derived field to `/Launcher/Client/PlayGame`; the response provides the Flash URL and FlashVars.
+- Confirmed `ControlMgr` disables HTTPS certificate validation by accepting every certificate. This is a confirmed launcher-side transport weakness.
+- Corrected the Center expiry interpretation: `ValidateLoginAndGetID()` does not check `LastTime` inline, but `CenterServer.LoginLapseTimerProc()` periodically removes stale `NotLogin` records based on configured `LoginLapseInterval`.
+- Server-side launcher endpoint implementations and the mapping from launcher FlashVars to the Tank.Request RSA payload remain unresolved.
