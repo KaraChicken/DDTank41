@@ -476,3 +476,57 @@ This closes the previously open question about how this binary passes the URL `k
 1. Decompile the distinct `Source Flash/FlashSV1/Loading.swf` and inspect its document class and loading/delegation logic.
 2. Establish whether the browser embed URL in section 20 selects `Loading.swf`, `DDT_Loading.swf`, or a later-loaded module, using the actual configuration and loader code.
 3. Continue the independent SQL stored-procedure recovery; this SWF result does not resolve the SQL-side authentication questions.
+
+
+## 23. Loading.swf → DDT_Loading.swf delegation verified (2026-12-24)
+
+The browser entry-loader handoff is now resolved from the decompiled `Loading.as` and `DDT_Loading.as` bodies, with the shipped binaries' identity checked against the same public mirror used for the prior recovery.
+
+### Binary identity and decompilation provenance
+
+- The immutable `Re-DDT` file `Source Flash/FlashSV1/Loading.swf` has Git blob SHA `d11a9a57b0f820e27f8bec1eb3e116397e6a7463` and size 188,475 bytes.
+- The mirror `phucdz2kk4/Gunny` contains `Tank.Flash/flash/Loading.swf` with the same blob SHA and size. This is an exact Git-object identity match.
+- The same mirror contains FFDec-exported `Loading.as` at `ddt_loading_src/scripts/Loading.as` (blob `945c995e92a0fa7038f84abcd8f2ab0a22facf93`). An independent decompilation/export copy is present in `thurdev/ddtank-reborn/tools/as3-to-ts/extra-src/Loading.as` and has the same relevant method logic.
+- The mirror also contains the exact `DDT_Loading.swf` binary identity recorded in section 22. Therefore the two loader binaries and their corresponding decompiled class logic can be compared without relying on filenames alone.
+
+### Loading.swf behavior
+
+The decompiled `Loading.init()` method:
+
+1. Reads root-stage loader parameters `user`, `key`, `rid`, `enterCode`, `isGuest`, and `config`.
+2. Stores `user` in `_user` and `key` in `_pass`; absent values leave the class's debug defaults.
+3. Loads `config.xml`, optionally loads `md5.xml` when `USE_MD5` is enabled, and calls `LoginSelectList.ashx` with `username = _user`.
+4. In `__onloadSelectListComplete()`, routes accounts with no returned character, or exactly one character with `IsFirst <= 1`, into `RegisterLuncher`. Otherwise it creates a `Loader` and loads the URL obtained by replacing `Loading.swf` with `DDT_Loading.swf` in the root loader URL, adding a cache-busting `rnd` parameter. It uses `LoaderContext(false, ApplicationDomain.currentDomain)`.
+
+### DDT_Loading.swf handoff
+
+The loaded `DDT_Loading` code reads `stage.loaderInfo.parameters["user"]` and `["key"]`, assigning them to `_user` and `_pass`, then calls `lunchNormal()`. `lunchNormal()` passes those values to `NormalLuncher.lunch()`; section 22 traces the subsequent assignments and call to `ddt.DDT.lunch(config, user, pass, ...)`.
+
+The child loader is created on the same Stage and in the current ApplicationDomain. In this arrangement, `stage.loaderInfo.parameters` refers to the Stage/root movie's loader parameters, i.e. the original `Loading.swf` embed parameters, rather than requiring the child URL to repeat `user` and `key`. The `DDT_Loading.swf` URL itself only adds `rnd`; it does not explicitly append the credentials to that child URL.
+
+### End-to-end conclusion and branch condition
+
+For the normal existing-character branch, the browser embed parameters now have a source-traced path:
+
+`playgame.aspx embed query user/key`
+→ `Loading.init(): _user/_pass`
+→ `LoginSelectList.ashx`
+→ `Loading` loads `DDT_Loading.swf` for the non-registration branch
+→ `DDT_Loading` reads the root Stage's `user/key`
+→ `NormalLuncher.lunch(user, pass)`
+→ `ddt.DDT.lunch(param2, param3)`
+→ section 19's `AccountInfo.Account/Password` initialization.
+
+This closes the previously open browser-loader-to-DDT parameter mapping for the existing-character path represented by these exact binaries. It does not mean every account takes this branch: zero-character and first-character/first-login cases are routed through `RegisterLuncher` instead. The launcher/PHP entry path remains a separate caller and should continue to be analyzed independently.
+
+### Evidence references
+
+- Exact `Loading.swf` binary: `KaraChicken/DDTank41`, `Re-DDT`, `Source Flash/FlashSV1/Loading.swf`, blob `d11a9a57b0f820e27f8bec1eb3e116397e6a7463`.
+- Matching binary in mirror: `phucdz2kk4/Gunny`, commit `057c71aab877b42ebf08258aa5c642adc6a039ec`, `Tank.Flash/flash/Loading.swf`, same blob SHA.
+- Decompiled `Loading.as`: `phucdz2kk4/Gunny/ddt_loading_src/scripts/Loading.as`, blob `945c995e92a0fa7038f84abcd8f2ab0a22facf93`; independent export `thurdev/ddtank-reborn/tools/as3-to-ts/extra-src/Loading.as`, blob `2ff74bbf36363fe2c43b408b5a917983ddcbeb15`.
+- Matching `DDT_Loading.swf` binary and decompiled bootstrap evidence: see section 22.
+
+### Remaining checks
+
+1. Verify the exact deployed `config.xml` and server response shape for `LoginSelectList.ashx`; source proves the branch condition, but not which branch a particular account receives at runtime.
+2. Keep the SQL stored-procedure body recovery separate; the loader mapping does not resolve SQL-side authentication semantics.
