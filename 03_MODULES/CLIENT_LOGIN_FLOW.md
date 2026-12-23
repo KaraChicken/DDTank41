@@ -393,3 +393,38 @@ This `Tank.Flash/index.htm` → `LoginGame.aspx` route is distinct from the Wind
 1. Decompile `Source Flash/FlashSV1/Loading.swf` and `DDT_Loading.swf` read-only; identify the document class and exact code that reads `user` / `key`, constructs or loads the DDT application, and calls `DDT.lunch()` or `startLoad()`.
 2. Compare the two SWFs to determine whether one is the bootstrap/loader and the other is the actual game client.
 3. Verify whether the compiled SWF corresponds to the checked-in `Source Flash/src` tree and whether the source build can reproduce the shipped loader.
+
+
+## 21. Compiled loader SWF symbol-table inspection (2026-12-24)
+
+The compiled binary `Source Flash/FlashSV1/DDT_Loading.swf` was fetched read-only from the immutable `Re-DDT` commit and inspected at the SWF byte/string level. This is not a full ActionScript decompilation; the observations below are limited to class, member, method, and source-debug metadata strings present in the binary.
+
+### Confirmed loader classes and symbols
+
+The SWF contains the following ActionScript symbol/source metadata:
+
+- Main loader class `DDT_Loading`, source path metadata `DDT_Loading/src/DDT_Loading.as`.
+- `DDT_Loading` member/method symbols include `user`, `_user`, `key`, `_pass`, `rid`, `_rid`, `enterCode`, `_baiduEnterCode`, `__onConfigLoadComplete`, `lunchNormal`, and `createLogin`.
+- It references `DDT_CLASS_PATH` with value `ddt.DDT`, and `StartupLoaderClass` with value `ddt.loader.StartupResourceLoader`.
+- The class `NormalLuncher` is present with source metadata `DDT_Loading/src/NormalLuncher.as`. Its symbol table includes constructor/config members `config`, `user`, `pass`, `rid`, `_user`, `_pass`, `_rid`, and method `lunch`; it also references `ddt.DDT`, `StartupResourceLoader`, and the method name `startLoad`.
+- A separate `Loading` class is also embedded, with source metadata `Loading/src/Loading.as`. Its symbols include `user`, `key`, `_user`, `_pass`, `rid`, `_rid`, `enterCode`, `isGuest`, `LOGIN_PATH`, `createLogin`, and login-completion callbacks.
+- The binary also contains `RegisterLuncher` and its source metadata `Loading/src/RegisterLuncher.as`; this is a separate registration flow and should not be conflated with normal login.
+
+### What this narrows down
+
+The earlier missing-caller question is now narrowed to the compiled `DDT_Loading.swf`: it contains both the DDT class path and a `NormalLuncher` class whose declared inputs include `user` and `pass`, and whose method symbols include `lunch` and `startLoad`. The binary also contains a separate `Loading` class whose URL-facing symbol set includes `user` and `key`, as well as internal `_user` and `_pass` fields.
+
+This strongly supports the architecture that a loader reads URL/configuration values, normalizes them into a username/password-like pair, and invokes the DDT application entry. However, symbol strings alone do NOT prove the exact assignments, call arguments, or which loader class is active for each deployed SWF. In particular, do not yet state as a fully decompiled fact that the URL query parameter `key` is passed verbatim as `DDT.lunch()`'s third argument. That requires ActionScript bytecode decompilation or recovery of the original `DDT_Loading/src` and `Loading/src` source trees.
+
+### Binary/source relationship
+
+- `DDT_Loading.swf` is present in the repository as a roughly 1.04 MB uncompressed SWF (FWS) and exposes the DDT bootstrap/normal launcher symbols above.
+- `Loading.swf` is also present as a roughly 188 KB compressed SWF (CWS). Its compressed ABC/tag content has not yet been decompressed in this session, so no claims about its internal class implementation are made here.
+- The ActionScript source paths embedded in the SWF (`DDT_Loading/src` and `Loading/src`) are not present as matching source files in the tracked Git tree. The existing `Source Flash/src` tree is therefore not the complete source for these loader binaries.
+
+### Next investigation
+
+1. Obtain a compatible SWF/ABC decompiler and decompile `DDT_Loading.swf` read-only, focusing on `DDT_Loading.lunchNormal()`, `NormalLuncher.lunch()`, and the code that resolves `DDT_CLASS_PATH` and invokes the DDT class.
+2. Decompile `Loading.swf` separately and compare its `Loading` class with the embedded `Loading` class in `DDT_Loading.swf`.
+3. Recover the original source trees identified by the SWF debug metadata if they exist in another branch, release archive, or upstream project.
+4. Only after bytecode/source verification, close the exact mapping from browser query parameters `user` / `key` to `DDT.lunch()` arguments `param2` / `param3`.
