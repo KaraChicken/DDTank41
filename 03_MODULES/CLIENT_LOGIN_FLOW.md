@@ -797,3 +797,59 @@ Corresponding Re-DDT C# evidence at immutable commit `7fcb55290e4c7aabd6887d3c1c
 1. Extract the matching procedure definitions directly from `Database/Player34.bak` in an isolated SQL Server-compatible environment, and compare them with this independent snapshot.
 2. Trace the Center temporary-player record's creation, expiration, replacement and validation ordering, especially the exact conditions under which the supplied temporary password is accepted.
 3. Verify whether the website's Session/LoadingManager checks are the only remaining account-authentication gate before the Flash client receives `user/key`.
+
+
+## 28. Center staged credential lifecycle and timeout arithmetic (2026-12-24)
+
+This section closes the Center-side lifecycle for the temporary credential staged by the HTTP login path. It also corrects the interval interpretation in earlier notes.
+
+### Creation and replacement
+
+- `BaseInterface.CreateLogin(...)` uses the web `PlayerBussiness.LoginGame(...)` overload. When it returns an existing player, the method calls `CenterServiceClient.CreatePlayer(player.ID, name, password, isFirst == 0)`.
+- On the active `Tank.Request/Login.ashx` path, the `password` passed into `CreateLogin` is `newPwd`, the temporary password parsed from the RSA payload, not the original `pwd`.
+- `CenterService.CreatePlayer` constructs a Center `Player` record with ID, name, password and IsFirst, then calls `LoginMgr.CreatePlayer`.
+- `LoginMgr.CreatePlayer` sets `LastTime = DateTime.Now.Ticks`. If the same player ID already exists, it replaces the record while preserving its State and CurrentServer. Otherwise it searches by account name, removes an older same-name record if present, sets the new record to `NotLogin`, and inserts it. If the displaced record was attached to a server, it sends that old player a kick-off message.
+- The Center record is in-memory state; the inspected `Player` class contains no durable ticket identifier or cryptographic nonce beyond the name/password pair.
+
+### Validation and Game-to-Center handoff
+
+- The Game TCP `UserLoginHandler` decrypts the LOGIN payload, extracts account/password and calls `BaseInterface.LoginGame(user, pass, AreaID, ref isFirst)`.
+- This overload calls Center WCF `ValidateLoginAndGetID`. The Center method enumerates `LoginMgr.GetAllPlayer()` and accepts a record when both `Name` and `Password` match. It returns the staged player ID and IsFirst; it does not query SQL, inspect LastTime, or consume the record.
+- After that WCF validation, the Game login handler requests Center approval through the Game↔Center connector. Center's `HandleUserLogin` calls `LoginMgr.TryLoginPlayer`; on success the record's state becomes `Logining` and CurrentServer is set. Center then replies with the approval result.
+- The Game connector handles the approval response and calls `GamePlayer.Login()`; successful login causes the Game server to report the player online. Center's online handler updates the staged record to `Play`.
+- Therefore the staged credential is checked first by name/password, then a separate Center state transition arbitrates server admission. The WCF validator itself is not a one-time ticket consumer.
+
+### Expiry and a source-level arithmetic defect
+
+`CenterServerConfig.LoginLapseInterval` is documented as minutes and defaults to 1. `InitGlobalTimers()` schedules `LoginLapseTimerProc` every `LoginLapseInterval * 60 * 1000` milliseconds. However, the cleanup callback computes its tick threshold as:
+
+```csharp
+long num2 = (long)_config.LoginLapseInterval * 10L * 1000;
+```
+
+A `DateTime.Ticks` unit is 100 nanoseconds. Thus 10,000 ticks is 1 millisecond, not 1 minute. With the default interval of 1, the code compares a NotLogin record against a 1 ms age threshold, while the cleanup callback itself runs on a one-minute cadence. This means a record can be removed at the first cleanup tick after creation if it is still in `NotLogin`; it does not mean that the record is synchronously removed exactly 1 ms after creation.
+
+The callback removes records only when `player.State == ePlayerState.NotLogin` and the threshold has elapsed. For all other states, it refreshes `LastTime` to the current ticks. `TryLoginPlayer` changes a successfully claimed record to `Logining`, so it no longer matches the NotLogin removal branch. The timer's interval and actual deployment configuration still need runtime verification.
+
+### Updated conclusion
+
+The Center credential lifecycle is now source-traced end to end: HTTP login stages the temporary name/password; Game TCP login validates that pair against Center memory; Game asks Center to claim the player record; Center changes the state to Logining and subsequently Play; stale NotLogin records are removed by a periodic timer.
+
+The cleanup formula appears dimensionally inconsistent with the configuration's minute unit. This is a confirmed source-level timing defect, but its operational effect depends on the deployed LoginLapseInterval, timer scheduling, and race timing. It should not be treated as proof of a remote authentication bypass.
+
+### Re-DDT evidence at immutable commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`
+
+- `Bussiness/Interface/BaseInterface.cs`, blob `b431c5d8a0923cfa23f4983bb49d63158df49273`.
+- `Center.Server/CenterService.cs`, blob `fbc15dd17bf50d89a11b31bf58551470181f6e43`.
+- `Center.Server/LoginMgr.cs`, blob `bf56bde94c48155932b0176dd43ee0955d0164d0`.
+- `Center.Server/Player.cs`, blob `9bd7160eee5c6d4c5993e08c46a4f3ffd049c575`.
+- `Center.Server/CenterServer.cs`, source includes `InitGlobalTimers()` and `LoginLapseTimerProc()`.
+- `Center.Server/CenterServerConfig.cs`, blob `6cfe47810c0145987501beac90d92af96f29cacb`.
+- `Game.Server/Packets/Client/UserLoginHandler.cs`, blob `268e9afbdfbc79e45f2242026db07047d3b17175`.
+- `Game.Server/LoginServerConnector.cs`, blob `05a311d63477a001e731ec64eab55fe0c1fc84d4`.
+
+### Next investigation
+
+1. Trace the exact Game↔Center connector packet sequence and confirm whether any alternate login path bypasses the Center claim transition.
+2. Verify the deployed Center configuration value and timer cadence; compare the intended minute-to-tick conversion with the checked-in expression.
+3. Continue recovering the original `Player34.bak` procedure bodies so the SQL-side trust boundary can be compared against the independent schema snapshot.
