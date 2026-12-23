@@ -216,3 +216,51 @@ This establishes a significant distinction: the presence of `SP_Users_Login` doe
 The repository tree contains three database backups: `Database/Db_Membership.bak`, `Database/Game34.bak`, and `Database/Player34.bak`. No tracked `.sql`, `.dacpac`, or `.bacpac` scripts/artifacts were found. The GitHub file-fetch interface rejects these binary SQL backup blobs because it only accepts UTF-8 text; therefore no backup header, SQL Server version, database identity, backup metadata, or stored-procedure body has been read in this analysis session.
 
 Do not claim the procedures were inspected or infer their behavior from their names. The next valid step requires obtaining the backup bytes in a suitable isolated environment and using SQL Server backup metadata/restore tooling, or obtaining authoritative SQL scripts. Restore only to an isolated instance, never to a live game database.
+
+
+## 16. SQL authentication procedures recovered from Player34 backup
+
+Evidence source: procedure text recovered from the tracked SQL Server backup `Database/Player34.bak` (backup blob SHA `87ec1fb2f6b2fac0549d5b70aab2b38ebc76a956`). This was a read-only binary inspection of backup contents, not a database restore. The recovered definitions identify the database backup as `Project_Player34`.
+
+### `SP_Users_LoginWeb`
+
+The procedure body establishes the following:
+
+- It selects the player row from `Sys_Users_Detail` by `UserName=@UserName AND NickName=@NickName`.
+- It declares `@FirstValidate`, but the recovered procedure body never references it.
+- It does not compare the supplied password with the stored password.
+- For a normal existing row where `@isExist` is true, it updates `Sys_Users_Detail.PassWord = @PassWord` and refreshes login/date counters.
+- For a row where `@isExist=0`, it only updates the row and sets `IsExist=1` when `datediff(ss,getdate(),@forbidDate)<0` (the forbid date is in the past). If the forbid date is still in the future, it does not perform that update.
+- It returns the matching row from `V_Sys_Users_Detail` after the update logic.
+
+The C# caller `PlayerBussiness.LoginGame(username, ref ...)` passes a literal empty string for `@Password`, regardless of the original password parsed by `Tank.Request/Login.ashx`. Consequently, on the ordinary existing-player branch, this login path writes an empty string into the player database's `PassWord` column. The password parameter is not an authentication check in this procedure.
+
+### `SP_Users_Active`
+
+The recovered procedure body establishes:
+
+- It first counts rows in `Sys_Users_Detail` for the supplied `UserName`.
+- If any row already exists for that account, it returns 1 and does not insert another player row.
+- Otherwise, it inserts a new `Sys_Users_Detail` row using the supplied `UserName` and `PassWord`, with an empty nickname, and creates associated `Sys_Users_Fight`, `Sys_VIP_Info`, `Sys_Users_Texp`, and `DailyLogList` records in a transaction.
+- The procedure itself does not authenticate an existing account's old password; its account-existence test only prevents duplicate activation.
+
+### Combined interpretation of the HTTP login path
+
+The source chain is now substantially clearer:
+
+1. `Login.ashx` decrypts the RSA payload and parses `name`, `pwd`, `newPwd`, and `nickname`.
+2. The original `PlayerManager.Login(name,pwd)` check is commented out; execution is unconditional.
+3. `BaseInterface.CreateLogin(name,newPwd,...)` passes `newPwd` to the business layer; the parsed `pwd` is not passed.
+4. `PlayerBussiness.LoginGame(...)` calls `SP_Users_LoginWeb` with `@Password=""`; the procedure does not compare a password and does not use `@FirstValidate`.
+5. If a matching player row is returned and the account is not currently forbidden, `BaseInterface.CreateLogin()` stages `name/newPwd` in Center via `CreatePlayer()`.
+6. Game TCP LOGIN later validates the submitted `name/newPwd` against that Center staged record.
+
+This is a confirmed source-level absence of original-password authentication in the inspected `Tank.Request/Login.ashx` path. It is a critical authentication vulnerability candidate: if the endpoint is reachable by an untrusted caller and the RSA public key needed to construct `p` is available to that caller (as is typical for client-side RSA encryption), the caller may be able to select a new temporary password for a known account/nickname and stage it in Center. Whether this can be exploited in a deployment still depends on endpoint exposure, RSA key provisioning, network controls, and any upstream authorization not represented in this handler.
+
+Do not confuse the separate PHP launcher check with this HTTP handler: `Source Launcher/api/playgame.php` validates the account password against `Mem_Account` before calling `CreateLogin.aspx` to populate the PlayerManager cache, but `Login.ashx` does not visibly require proof that the same authenticated launcher session initiated the later RSA request. The cache password check is commented out and `@FirstValidate` is unused in the recovered SQL procedure.
+
+### Remaining database caveats
+
+- `SP_Users_LoginWeb` and `SP_Users_Active` definitions were recovered from backup bytes, but the backups have not been restored in an isolated SQL Server instance. Runtime database compatibility, triggers, permissions, and other database-level controls remain unverified.
+- `SP_Users_Login` is a separate procedure used by another C# overload; it is not the procedure called by the traced `CreateLogin()` HTTP pre-login path. Its full definition and call-site relevance remain to be examined.
+- `Db_Membership.bak` and `Game34.bak` were identified as SQL Server full-database backups by their media headers; their relevant schema/procedures have not yet been extracted.
