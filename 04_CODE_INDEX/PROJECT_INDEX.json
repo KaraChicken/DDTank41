@@ -1,0 +1,201 @@
+{
+  "schema_version": "1.0",
+  "source": {
+    "repository": "KaraChicken/DDTank41",
+    "branch": "Re-DDT",
+    "commit": "7fcb55290e4c7aabd6887d3c1ccd2621b5080924"
+  },
+  "solution_files": {
+    "DDTank 3.0.sln": [
+      "Bussiness",
+      "Center.Server",
+      "Center.Service",
+      "Fighting.Server",
+      "Fighting.Service",
+      "Game.Base",
+      "Game.Logic",
+      "Game.Server",
+      "Road.Service",
+      "SqlDataProvider",
+      "Road.Flash"
+    ],
+    "Request.sln": [
+      "Bussiness",
+      "SqlDataProvider",
+      "Tank.Request",
+      "Game.Base",
+      "Road.Flash"
+    ]
+  },
+  "projects": [
+    {
+      "path": "Bussiness/Bussiness.csproj",
+      "framework": "net472",
+      "project_references": [
+        "Game.Base",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Center.Server/Center.Server.csproj",
+      "framework": "net472",
+      "project_references": [
+        "Bussiness",
+        "Game.Base",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Center.Service/Center.Service.csproj",
+      "framework": "net48",
+      "project_references": [
+        "Bussiness",
+        "Center.Server",
+        "Game.Base"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Fighting.Server/Fighting.Server.csproj",
+      "framework": "net472",
+      "project_references": [
+        "Bussiness",
+        "Game.Base",
+        "Game.Logic",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Fighting.Service/Fighting.Service.csproj",
+      "framework": "net48",
+      "project_references": [
+        "Bussiness",
+        "Fighting.Server",
+        "Game.Base",
+        "Game.Logic"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Game.Base/Game.Base.csproj",
+      "framework": "net472",
+      "project_references": [],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Game.Logic/Game.Logic.csproj",
+      "framework": "net472",
+      "project_references": [
+        "Bussiness",
+        "Game.Base",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Game.Server/Game.Server.csproj",
+      "framework": "net472",
+      "project_references": [
+        "Bussiness",
+        "Game.Base",
+        "Game.Logic",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "GameAdmin/AdminGunny.csproj",
+      "framework": "v4.6",
+      "project_references": [
+        "Bussiness",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Road.Flash/Road.Flash.csproj",
+      "framework": "v4.7.2",
+      "project_references": [
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Road.Service/Road.Service.csproj",
+      "framework": "net48",
+      "project_references": [
+        "Bussiness",
+        "Game.Base",
+        "Game.Logic",
+        "Game.Server",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Source Launcher/Gun321.Client.csproj",
+      "framework": "net40",
+      "project_references": [],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Source Launcher/GunDaiVietLauncher/GunDaiVietLauncher.csproj",
+      "framework": "v4.0",
+      "project_references": [],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Source Launcher/ZGunLauncher/ZGunLauncher.csproj",
+      "framework": "v4.0",
+      "project_references": [],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "SqlDataProvider/SqlDataProvider.csproj",
+      "framework": "net472",
+      "project_references": [],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Tank.Data/Tank.Data.csproj",
+      "framework": "v4.8",
+      "project_references": [
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Tank.Flash/Tank.Flash.Single.csproj",
+      "framework": "v4.6",
+      "project_references": [
+        "Bussiness",
+        "Road.Flash",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "Tank.Request/Tank.Request.csproj",
+      "framework": "v4.7.2",
+      "project_references": [
+        "Bussiness",
+        "Game.Base",
+        "Road.Flash",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    },
+    {
+      "path": "GameAdmin/Backup/AdminGunny.csproj",
+      "framework": "v4.0",
+      "project_references": [
+        "Bussiness",
+        "SqlDataProvider"
+      ],
+      "status": "DISCOVERED"
+    }
+  ]
+}
