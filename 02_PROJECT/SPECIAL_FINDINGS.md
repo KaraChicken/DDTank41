@@ -154,3 +154,16 @@ The PHP launcher API is present in `Source Launcher/api/`, resolving the earlier
 - The PHP configuration contains hard-coded database credentials and integration secrets. Treat real committed values as exposed and rotate them; this document intentionally does not reproduce them.
 
 The remaining gap is the missing Flash main application/bootstrap source that reads the `Loading.swf` URL parameters and constructs `AccountInfo`, including its RSA public key. The PHP account queries also do not visibly include an `IsBan` predicate; confirm whether bans are enforced elsewhere before classifying that as a defect.
+
+
+## 15. SQL procedure caller contract and unresolved database semantics
+
+The C# caller contract is confirmed, but the stored-procedure bodies are not:
+
+- `SP_Users_LoginWeb` receives `@UserName`, empty `@Password`, `@FirstValidate`, and `@Nickname`. Its first result row supplies `IsFirst`, `IsExist`, and `ForbidDate`.
+- If no player row is returned, the active-player path calls `SP_Users_Active` with the Flash-generated temporary password as `@PassWord`, plus `@UserName`, `@Sex`, `@ActiveIP`, `@Site`, initial player fields, output `@UserID`, and return value `@Result`.
+- A separate overload calls `SP_Users_Login` with the actual username/password, but the inspected `BaseInterface.CreateLogin()` route does not invoke it.
+
+Consequently, the existence of `SP_Users_Login` is not evidence that the HTTP `Login.ashx` route validates the original password. The decision logic inside `SP_Users_LoginWeb` and `SP_Users_Active` remains unknown.
+
+The repository has three SQL Server backup files (`Db_Membership.bak`, `Game34.bak`, `Player34.bak`) but no tracked SQL script, DACPAC, or BACPAC. The GitHub file-fetch interface cannot read the binary backup blobs (it accepts UTF-8 text only), so backup metadata and procedure definitions have not been inspected. Obtain the binary backups in an isolated environment and inspect/restore them with compatible SQL Server tooling before drawing conclusions; never restore them over a live game database.
