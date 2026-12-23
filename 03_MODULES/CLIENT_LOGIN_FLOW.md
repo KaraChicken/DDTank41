@@ -77,3 +77,52 @@ Treat this as a critical authentication-design question. Do not remove or rewrit
 4. Trace Game login approval packet codes between Game and Center after WCF validation.
 5. Audit LoginSelectList and other pre-login handlers for authorization/session assumptions.
 6. Recover or identify the missing Flash main application source before treating the Flash project as reproducibly buildable.
+
+
+## 7. Additional pre-login credential staging: CreateLogin.aspx
+
+A second HTTP endpoint populates the `PlayerManager` cache used by the legacy login code:
+
+1. `Tank.Request/CreateLogin.aspx.cs` reads URL parameter `content` (URL-decoded) and optional `site` (lowercased).
+2. It calls `BaseInterface.UnEncryptLogin(content, ref result, site)`.
+3. `UnEncryptLogin()` chooses `LoginKey_<site>` when configured, otherwise falls back to `LoginKey`. It splits the content on `|` and verifies the fourth field against an MD5 digest of the first three fields concatenated with the selected key. The accepted shape is therefore account, password, timestamp-like field, signature.
+4. The function does not parse or validate the timestamp-like field for age, freshness, or replay. It is included in the signed string, but no expiry comparison is present in this method.
+5. `CreateLogin.aspx.cs` trims and lowercases account/password, applies `BaseInterface.GetNameBySite()` to the account, then calls `PlayerManager.Add(name, password)`.
+6. The original `ValidLoginIP()` gate is present but its call site is commented out. The configured IP allowlist therefore is not enforced by this page's current `Page_Load()` path.
+
+`Tank.Request/Global.asax.cs` calls `PlayerManager.Setup()` at application start. `Setup()` reads `LoginSessionTimeOut` and starts a one-minute cleanup timer; the manager's default field value is 30 minutes before configuration is applied. The timeout only governs entries in this in-memory cache.
+
+## 8. Actual use of PlayerManager in the HTTP login handler
+
+The source clarifies the relationship between `CreateLogin.aspx` and `Login.ashx`:
+
+- `Login.ashx.cs` has the `PlayerManager.Login(name, pwd)` condition commented out and executes `if (true)`.
+- It calls `PlayerManager.GetByUserIsFirst(name)` and passes that boolean as `firstValidate` to `BaseInterface.CreateLogin()`.
+- On a successful existing-player login (`isFirst == 0`), it calls `PlayerManager.Update(name, newPwd)`. `Update()` changes the cached password and increments `Count`, but returns false if no cache entry exists; the handler does not check that return value.
+- On the other branch, it calls `PlayerManager.Remove(name)`.
+- Thus the cache's password comparison and timeout are not an active authentication gate in this handler. The cache still influences the `firstValidate` argument and tracks a state/count used by the flow.
+
+## 9. LoginSelectList endpoint
+
+`Tank.Request/LoginSelectList.ashx.cs` reads both `username` and `password`, but discards the decoded password. It queries `PlayerBussiness.GetUserLoginList(username)` and returns non-empty nicknames. No authorization check is visible in this handler itself. Whether an upstream session, network boundary, or other control protects it is unverified.
+
+## 10. Updated security interpretation
+
+Confirmed source observations:
+- The `CreateLogin.aspx` IP allowlist check is commented out.
+- The signed `content` value is verified with MD5 and a configured shared key, but the timestamp-like field is not checked for freshness in `UnEncryptLogin()`.
+- The `Login.ashx` `PlayerManager.Login()` check is commented out; the branch is unconditional.
+- `Login.ashx` passes `newPwd`, not the parsed original `pwd`, to `BaseInterface.CreateLogin()`.
+- Existing-account lookup uses `SP_Users_LoginWeb`; when no player is returned, the activation path calls `SP_Users_Active` with the supplied `newPwd`.
+- The SQL stored-procedure bodies are not present as text in the inspected source tree, so their credential checks and side effects remain unknown.
+- Center's `ValidateLoginAndGetID()` compares account/password against its in-memory staged records. `LoginMgr.CreatePlayer()` sets `LastTime`, but the inspected validator does not check it or consume the credential on success.
+
+Do not classify these observations as a confirmed authentication bypass. The stored-procedure behavior, caller provenance, key custody, deployment boundaries, and any external controls remain unverified. In particular, the lack of timestamp freshness validation creates a replay concern for a captured valid signed request if it remains accepted by the endpoint, but exploitability has not been established.
+
+## 11. Updated next tracing tasks
+
+1. Recover and inspect `SP_Users_LoginWeb`, `SP_Users_Active`, and related stored procedures from a safely restored database.
+2. Trace the external caller that creates `CreateLogin.aspx?content=...`, including timestamp generation and transport protection.
+3. Trace the launcher/site code that provisions Flash `AccountInfo.Key`, `Account`, and `Password`; the declared Flash application entry source remains absent from this repository snapshot.
+4. Determine whether Center has any separate cleanup/expiry path for staged login records and whether `LastTime` is read elsewhere.
+5. Verify deployment-level protections for `CreateLogin.aspx` and `LoginSelectList.ashx`.
