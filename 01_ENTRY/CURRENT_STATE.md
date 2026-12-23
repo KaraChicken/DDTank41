@@ -1,7 +1,7 @@
 # Current State
 
 ## Status
-Phase 3 — Special findings, runtime bootstrap, custom TCP transport, and initial peer lifecycle documented. Packet catalogue and Flash login tracing remain in progress.
+Phase 3 — Special findings, runtime bootstrap, custom TCP transport, peer lifecycle, and initial direction-scoped packet catalogue documented. Payload/state-machine analysis and Flash login tracing remain in progress.
 
 ## Source baseline
 - Repository: KaraChicken/DDTank41
@@ -23,13 +23,13 @@ Phase 3 — Special findings, runtime bootstrap, custom TCP transport, and initi
 - Traced GameServer, CenterServer, and FightServer startup sequences.
 - Identified Game→Center and Game→Fighting connection directions from connector construction and BattleMgr setup.
 - Traced Game.Base TCP listener/client/connector and packet stream processing.
-- Documented the 20-byte packet header, framing/resynchronization, RSA login exchange, and packet dispatch domains in PROTOCOL_TRANSPORT.md.
-- Traced Center server list loading, peer registration/state transitions, Game's Fighting peer loading, room registration, and reconnect behavior in SERVER_PEER_LIFECYCLE.md.
-- Identified receive-path checksum validation and peer login shared-key checks as high-priority review items.
+- Documented the 20-byte packet header, framing/resynchronization, RSA login exchange, packet dispatch domains, and security review observations.
+- Traced Center server list loading, peer registration/state transitions, Game's Fighting peer loading, room registration, and reconnect behavior.
+- Added direction-scoped handler maps for Game↔Center and Game↔Fighting packet dispatch.
 
 ## Not yet completed
-- Complete Center packet code catalogue and state transitions.
-- Complete Fighting packet code catalogue and room/game payload schema.
+- Complete Center packet payload schemas and state transitions.
+- Complete Fighting packet payload schemas and room/game state machine.
 - Repository-wide audit of Encryted/setKey/SetFsm call sites.
 - Complete room/game start, stop, result, and reward persistence flow.
 - Flash login/request lifecycle through Tank.Request and Center/Game services.
@@ -49,4 +49,4 @@ Phase 3 — Special findings, runtime bootstrap, custom TCP transport, and initi
 - Checked-in configuration contains sensitive values; do not reproduce them in knowledge documents. Treat any real committed secrets as exposed and rotate them.
 
 ## Next step
-Catalogue Center and Fighting packet handlers and trace room/game state transitions through reward persistence. Then trace Flash login/request flow through Tank.Request and Center/Game session creation.
+Trace packet payload layouts for Fighting room/game start-stop and result paths, then trace Center player-login approval and the Flash/Tank.Request session creation flow.

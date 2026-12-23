@@ -63,7 +63,7 @@ The inspected code uses .NET RSA encryption with OAEP disabled. This documents t
 
 ## 6. Authentication validation concern
 
-The reviewed Center `ServerClient.HandleLogin()` decrypts two comma-separated fields, parses the first as a server ID, and loads the matching `ServerInfo`. In that method, the second field is not compared with an expected server name or secret before the client is accepted.
+The reviewed Center `ServerClient.HandleLogin()` decrypts two comma-separated fields, parses the first as a server ID, and loads the matching ServerInfo. In that method, the second field is not compared with an expected server name or secret before the client is accepted.
 
 The reviewed Fighting `ServerClient.HandleLogin()` checks that the decrypted text has two fields and parses the first field as an integer, but the shown handler does not compare either field with an expected server identity or shared secret.
 
@@ -82,6 +82,8 @@ The WCF Center endpoint is configured with `netTcpBinding` security mode `None` 
 
 ### Game ↔ Fighting
 `FightServerConnector` dispatches packet codes for player forwarding, game ID synchronization, disconnect, game-over, item use, rewards, room/game lifecycle, and mission/battle events. Fighting `ServerClient` dispatches the reciprocal control messages and maintains proxy-room/game state.
+
+See [PACKET_CATALOG.md](PACKET_CATALOG.md) for the initial direction-scoped handler map.
 
 ## 9. High-priority follow-up
 
