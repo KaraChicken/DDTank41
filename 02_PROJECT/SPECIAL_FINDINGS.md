@@ -194,3 +194,16 @@ The traced `Login.ashx` path ignores the parsed original password: its PlayerMan
 This confirms a serious source-level authentication gap in the inspected HTTP pre-login path. It becomes a remotely exploitable account-takeover path if an untrusted caller can reach `Login.ashx` and construct its RSA-encrypted request; the corresponding public-key availability and deployment access controls still need confirmation. The separate Launcher PHP password check does not, by itself, prove that the subsequent `Login.ashx` call is bound to the authenticated launcher session.
 
 The procedure text was extracted from backup data, not verified by executing a restore. Triggers, SQL permissions, and runtime database differences remain unverified. See [CLIENT_LOGIN_FLOW.md](../03_MODULES/CLIENT_LOGIN_FLOW.md) for the complete call chain.
+
+
+## Additional Flash bootstrap boundary
+
+- `AccountInfo` contains only account, password, and RSA key fields; `PlayerManager.setup(AccountInfo)` stores this object for the rest of the Flash client.
+- `ConfigParaser.paras()` reads the `site` Flash parameter and loads XML path/config values, but it does not construct `AccountInfo` or read the launcher `user`/`key` parameters.
+- `StartupResourceLoader` loads `ServerConfig.xml`; this does not establish account bootstrap or RSA-key provisioning.
+- The HTTP login code consumes the preinitialized AccountInfo and encrypts account/password/new temporary password/nickname using its RSA key.
+- The missing declared Flash main application source remains the likely boundary where this initialization should be traced, but that cannot be asserted without the source or compiled bootstrap artifact.
+
+## SQL backup inspection status
+
+The tracked tree contains `Db_Membership.bak`, `Game34.bak`, and `Player34.bak`. Binary-string inspection of `Player34.bak` confirms object-name metadata for `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login`; it does not reveal their procedure bodies or behavior. No corresponding standalone SQL scripts were found in the source tree. Authentication semantics remain unverified pending an isolated SQL Server restore or authoritative procedure scripts.
