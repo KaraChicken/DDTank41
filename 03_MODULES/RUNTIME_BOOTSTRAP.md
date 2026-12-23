@@ -38,8 +38,9 @@ The traced `GameServer.Start()` sequence includes:
 - Opening the client-facing socket using configured IP and port.
 - Allocating packet buffers.
 - Initializing logging, world/map/item/mission/drop/economy and other managers.
-- Initializing the connection to the center/login server via `InitLoginServer()`.
-- Optionally initializing additional center/login servers via `InitOtherLoginServer()`.
+- Loading battle peer definitions through `BattleMgr.Setup()`.
+- Connecting to the center/login server via `InitLoginServer()`.
+- Optionally connecting to additional center/login servers via `InitOtherLoginServer()`.
 - Starting room/game/battle managers and the base server listener.
 
 The startup code contains many additional manager initializers; this list is intentionally representative, not exhaustive. A failed required `InitComponent` generally aborts startup.
@@ -79,20 +80,21 @@ Two connector classes expose explicit packet dispatch:
 - `Game.Server/LoginServerConnector.cs` dispatches center-originated packet codes for login approval, player online/offline state, notices, mail, guild/consortia, rates, and world-boss events.
 - `Game.Server/Battle/FightServerConnector.cs` dispatches fighting-originated events including forwarding packets to players/rooms, game start/stop, player disconnect, game-over, item use, and reward/stat updates.
 
-This is strong evidence of a custom TCP packet protocol between the game server and its peer services. It is not WCF for these connector paths. Packet code meanings and serialization need a dedicated protocol catalogue before any wire-level changes.
+The transport is implemented by `Game.Base.BaseServer`, `BaseClient`, `BaseConnector`, and `StreamProcessor`. The packet header is 20 bytes with marker 29099, length, checksum, packet code, client ID, and two integer parameters. See [PROTOCOL_TRANSPORT.md](PROTOCOL_TRANSPORT.md) for framing, RSA handshake, and security review notes.
 
 ## 8. Key architectural implications
 
 - `Road.Service` is the host executable for the primary `Game.Server` runtime; do not treat the project names as separate independent services.
 - Center, Game/Road, and Fighting have separate startup processes and socket listeners.
-- Game startup reaches the Center service through a custom `LoginServerConnector`; Center also exposes a separate WCF service endpoint for management/API calls.
-- Fighting has a distinct game/room runtime and packet connector integration.
+- Game.Server reaches Center through a custom packet connector; Center also exposes a separate WCF service endpoint for management/API calls.
+- Game.Server loads Fighting peer endpoints from `Road.Service/battle.xml` and initiates outbound `FightServerConnector` connections through `BattleMgr`.
 - Startup is coupled to database-backed server metadata and dynamic script compilation.
+- The custom peer protocol uses an RSA login handshake; this is not evidence that all subsequent traffic is protected.
 
 ## 9. Next source-tracing tasks
 
-1. Trace `BattleMgr`, `ServerMgr`, and Fighting server registration to establish who initiates the Game↔Fighting connection and how room/game IDs are synchronized.
-2. Trace Center `ServerMgr` and `ServerClient` to establish how Game/Road and Fighting nodes register and authenticate.
-3. Trace `Game.Base.BaseServer`, `BaseClient`, `BaseConnector`, packet framing, encryption, and RSA key exchange.
+1. Trace Center node registration, RSA login handling, server state management, and all packet dispatch paths.
+2. Trace the complete Game↔Fighting peer lifecycle, including room registration, reconnection, and game result synchronization.
+3. Trace Game.Base packet framing, encryption toggles, checksum handling, and RSA key lifecycle.
 4. Trace Flash login/request flow from ActionScript request classes through `Tank.Request` to the Center/Game login protocol.
 5. Verify service startup dependencies and deployment order from actual service installation scripts/configuration, not inferred from ports.

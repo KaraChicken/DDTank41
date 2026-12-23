@@ -52,7 +52,15 @@ The checked-in configs do not describe one obviously unified environment. For ex
 
 The game, center, and fighting server startup paths invoke script recompilation and register script assemblies/event handlers. Runtime behavior therefore depends on more than the checked-in C# source: script inputs, compilation references, output assemblies, working directory, and deployment layout can affect startup. These paths need explicit analysis before changing project structure or packaging.
 
-## 9. Restoration implications
+## 9. Custom TCP protocol and peer-authentication concerns
+
+The service processes use a custom TCP transport with a 20-byte packet header and a separate RSA login exchange. The packet sender writes a checksum, but the inspected receive path reads and discards that field without comparing it against a recomputed checksum.
+
+More importantly, the reviewed Center and Fighting peer login handlers decrypt two comma-separated fields but do not visibly validate the configured shared-key/name field. Center uses the parsed server ID to look up a server record; Fighting parses the first field but the inspected handler does not compare the second field with an expected secret. Treat this as a high-priority authentication review item, not as a confirmed exploitable vulnerability until surrounding registration and deployment controls have been audited.
+
+The base client initializes its optional stream transformation as disabled. Whether any other code enables it remains under investigation. See [PROTOCOL_TRANSPORT.md](../03_MODULES/PROTOCOL_TRANSPORT.md).
+
+## 10. Restoration implications
 
 Prioritize these checks before declaring a reproducible deployment:
 1. Inventory all required Flash/resource payloads and establish their authoritative source.
@@ -61,9 +69,11 @@ Prioritize these checks before declaring a reproducible deployment:
 4. Restore database backups in an isolated environment and record SQL Server compatibility.
 5. Reconcile per-application configuration profiles and deployment roots.
 6. Reproduce runtime script compilation and document the exact script inputs.
+7. Audit peer authentication, packet integrity checks, and transport protection before exposing services.
 
 ## Evidence status
 
-- Confirmed by tracked source/config metadata: project boundaries, Flash entry metadata, local resource URL, PHP Composer project, SQL backup artifacts, configuration divergence, script compilation calls.
+- Confirmed by tracked source/config metadata: project boundaries, Flash entry metadata, local resource URL, PHP Composer project, SQL backup artifacts, configuration divergence, script compilation calls, custom TCP header and RSA handshake.
+- The checksum receive-path gap and peer-authentication omissions are observations in the inspected code paths; surrounding controls and full exploitability have not been assessed.
 - Historical/previously observed URL references should be rechecked against the current source before being treated as live dependencies.
 - Runtime asset availability, external service availability, backup integrity, and production deployment topology remain UNVERIFIED.

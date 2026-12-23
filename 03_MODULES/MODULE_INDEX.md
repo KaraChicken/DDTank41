@@ -21,9 +21,10 @@ This classification is based on observed top-level directories, solution members
 | Launcher API | `Source Launcher/api` | composer.json identifies a PHP project and dependencies | DISCOVERED |
 | Database artifacts | `Database` | Tracked .bak database backup files | DISCOVERED |
 
-## Runtime bootstrap
+## Runtime bootstrap and protocol
 
-See [RUNTIME_BOOTSTRAP.md](RUNTIME_BOOTSTRAP.md) for the source-traced startup path and initial socket/WCF/connector findings.
+- [RUNTIME_BOOTSTRAP.md](RUNTIME_BOOTSTRAP.md): executable startup paths, service roles, configured listeners, and peer connector topology.
+- [PROTOCOL_TRANSPORT.md](PROTOCOL_TRANSPORT.md): TCP framing, packet header, RSA login exchange, packet dispatch domains, and security review observations.
 
 ## Important distinction
 
@@ -31,8 +32,8 @@ The main solution `DDTank 3.0.sln` lists 11 projects. `Request.sln` lists 5 proj
 
 ## Next analysis
 
-- Trace Game↔Fighting peer registration and connection initiation.
-- Trace Center node registration and custom packet authentication.
-- Inspect Game.Base socket, connector, packet framing, encryption and RSA implementation.
+- Trace Center peer registration and server state transitions.
+- Trace Game↔Fighting room mapping and game lifecycle.
+- Audit packet integrity and optional stream encryption call sites.
 - Trace Flash login/request handlers and launcher integration.
 - Validate database schema and deployment artifacts.
