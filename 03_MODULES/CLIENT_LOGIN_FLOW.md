@@ -199,3 +199,20 @@ The precise code that initially constructs `AccountInfo` from the `Loading.swf` 
 - The PHP handlers' account queries do not visibly filter banned accounts. Confirm whether a separate authorization layer or database policy enforces bans before classifying this as an access-control defect.
 
 Do not infer that the missing `Loading.swf` bootstrap source is understood: the launch URL contract and the later Flash HTTP login are now traced, but the code connecting URL parameters to `AccountInfo` and its RSA key remains unverified.
+
+
+## 16. SQL authentication procedure contract: caller-side facts and backup limitation
+
+The C# caller-side parameter contract is now confirmed from `Bussiness/PlayerBussiness.cs`:
+
+- The web-login overload calls `SP_Users_LoginWeb` with `@UserName`, an explicitly empty `@Password`, `@FirstValidate`, and `@Nickname`. It reads `IsFirst`, `IsExist`, and `ForbidDate` from the first returned row and builds `PlayerInfo`.
+- The active-player path calls `SP_Users_Active` with `@UserName`, `@PassWord` (the value supplied by `BaseInterface.CreateLogin`, which is the Flash-generated temporary password in the tracked HTTP flow), `@Sex`, `@ActiveIP`, `@Site`, player-stat/style fields, output `@UserID`, and a return-value parameter `@Result`.
+- A separate `PlayerBussiness.LoginGame(username,password)` overload calls `SP_Users_Login` with the actual username and password. The inspected `BaseInterface.CreateLogin()` path does not call this overload.
+
+This establishes a significant distinction: the presence of `SP_Users_Login` does not prove that the tracked `Login.ashx` path validates the user's original password. The actual allow/deny semantics of `SP_Users_LoginWeb` and `SP_Users_Active` remain unknown until their procedure bodies are inspected.
+
+### Backup inspection status
+
+The repository tree contains three database backups: `Database/Db_Membership.bak`, `Database/Game34.bak`, and `Database/Player34.bak`. No tracked `.sql`, `.dacpac`, or `.bacpac` scripts/artifacts were found. The GitHub file-fetch interface rejects these binary SQL backup blobs because it only accepts UTF-8 text; therefore no backup header, SQL Server version, database identity, backup metadata, or stored-procedure body has been read in this analysis session.
+
+Do not claim the procedures were inspected or infer their behavior from their names. The next valid step requires obtaining the backup bytes in a suitable isolated environment and using SQL Server backup metadata/restore tooling, or obtaining authoritative SQL scripts. Restore only to an isolated instance, never to a live game database.
