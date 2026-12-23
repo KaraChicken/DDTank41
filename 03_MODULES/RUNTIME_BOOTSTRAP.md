@@ -88,13 +88,19 @@ The transport is implemented by `Game.Base.BaseServer`, `BaseClient`, `BaseConne
 - Center, Game/Road, and Fighting have separate startup processes and socket listeners.
 - Game.Server reaches Center through a custom packet connector; Center also exposes a separate WCF service endpoint for management/API calls.
 - Game.Server loads Fighting peer endpoints from `Road.Service/battle.xml` and initiates outbound `FightServerConnector` connections through `BattleMgr`.
+- Game.Server requires its Center connection during startup; Center availability and its database-backed server list are startup dependencies.
+- Fighting peer connections are outbound from Game and configured with auto-reconnect; the precise retry interaction is documented separately.
 - Startup is coupled to database-backed server metadata and dynamic script compilation.
 - The custom peer protocol uses an RSA login handshake; this is not evidence that all subsequent traffic is protected.
 
-## 9. Next source-tracing tasks
+## 9. Detailed lifecycle
 
-1. Trace Center node registration, RSA login handling, server state management, and all packet dispatch paths.
-2. Trace the complete Game↔Fighting peer lifecycle, including room registration, reconnection, and game result synchronization.
-3. Trace Game.Base packet framing, encryption toggles, checksum handling, and RSA key lifecycle.
+See [SERVER_PEER_LIFECYCLE.md](SERVER_PEER_LIFECYCLE.md) for the source-traced Game→Center registration, Game→Fighting connection, room bridge, reconnection, and authentication review.
+
+## 10. Next source-tracing tasks
+
+1. Catalogue Center packet codes and server-state transitions.
+2. Catalogue Fighting packet codes and room/game payload schemas.
+3. Trace packet framing, encryption toggles, checksum handling, and RSA key lifecycle.
 4. Trace Flash login/request flow from ActionScript request classes through `Tank.Request` to the Center/Game login protocol.
 5. Verify service startup dependencies and deployment order from actual service installation scripts/configuration, not inferred from ports.

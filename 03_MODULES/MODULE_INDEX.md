@@ -24,6 +24,7 @@ This classification is based on observed top-level directories, solution members
 ## Runtime bootstrap and protocol
 
 - [RUNTIME_BOOTSTRAP.md](RUNTIME_BOOTSTRAP.md): executable startup paths, service roles, configured listeners, and peer connector topology.
+- [SERVER_PEER_LIFECYCLE.md](SERVER_PEER_LIFECYCLE.md): Center peer registration, Game↔Fighting bridge, room lifecycle, and reconnect behavior.
 - [PROTOCOL_TRANSPORT.md](PROTOCOL_TRANSPORT.md): TCP framing, packet header, RSA login exchange, packet dispatch domains, and security review observations.
 
 ## Important distinction
@@ -32,8 +33,8 @@ The main solution `DDTank 3.0.sln` lists 11 projects. `Request.sln` lists 5 proj
 
 ## Next analysis
 
-- Trace Center peer registration and server state transitions.
-- Trace Game↔Fighting room mapping and game lifecycle.
+- Catalogue Center and Fighting packet code handlers.
+- Trace Game↔Fighting room/game state transitions and reward persistence.
 - Audit packet integrity and optional stream encryption call sites.
 - Trace Flash login/request handlers and launcher integration.
 - Validate database schema and deployment artifacts.
