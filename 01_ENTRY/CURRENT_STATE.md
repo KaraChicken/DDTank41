@@ -70,3 +70,14 @@ Trace the launcher/site RSA payload generation and inspect SQL authentication pr
 - Confirmed `ControlMgr` disables HTTPS certificate validation by accepting every certificate. This is a confirmed launcher-side transport weakness.
 - Corrected the Center expiry interpretation: `ValidateLoginAndGetID()` does not check `LastTime` inline, but `CenterServer.LoginLapseTimerProc()` periodically removes stale `NotLogin` records based on configured `LoginLapseInterval`.
 - Server-side launcher endpoint implementations and the mapping from launcher FlashVars to the Tank.Request RSA payload remain unresolved.
+
+
+## Additional login-flow progress
+
+- Located the launcher server-side endpoints in `Source Launcher/api/login.php` and `playgame.php`.
+- Confirmed `login.php` validates credentials against `Mem_Account` and returns active server-list XML.
+- Confirmed `playgame.php` validates credentials again, generates a UUID ticket/password, signs a `CreateLogin.aspx` request, and returns a `Loading.swf` URL with FlashVars after the request succeeds.
+- Confirmed both PHP handlers ignore the launcher-supplied `key` parameter. Their visible account validation is the uppercase-MD5 password lookup.
+- Confirmed the Flash HTTP login generates a six-character temporary password, sends an RSA-encrypted payload to `Login.ashx`, and stores that temporary password after a successful response for use in the later Game TCP login.
+- The initial Flash bootstrap that parses `Loading.swf` parameters and provisions the RSA public key remains untraced because the declared Flash main source is missing.
+- Identified hard-coded database credentials and integration secrets in the tracked PHP config; treat real values as exposed and rotate them.
