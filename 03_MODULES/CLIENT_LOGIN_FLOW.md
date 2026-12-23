@@ -745,3 +745,55 @@ The client sends an MD5 digest of its current account password-like value as `ke
 1. Recover the `choicefigure` UI module's `register.RegisterState` implementation to identify the exact user event that invokes the core request builder.
 2. Extract `SP_Users_RegisterNotValidate` from the Player database backup and compare its actual checks with the C# bindings.
 3. Continue with `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_LoginList` to resolve the original account validation and role-list semantics.
+
+
+## 27. SQL web-login procedures recovered from independent schema snapshot (2026-12-24)
+
+This section records SQL procedure bodies recovered from the independent `thurdev/ddtank-reborn` Project_Player34 schema snapshot. These definitions materially clarify the C# call path, but their provenance is not yet tied byte-for-byte to `KaraChicken/DDTank41/Database/Player34.bak`. They are corroborating SQL source, not a claim that this repository's backup has already been restored or extracted.
+
+### SP_Users_LoginWeb
+
+The recovered definition selects a row from `Sys_Users_Detail` using both `UserName=@UserName` and `NickName=@NickName`. It does not compare `@PassWord` to the stored password. The `@FirstValidate` parameter is declared but not referenced in the procedure body.
+
+The procedure reads `ForbidDate`, `IsExist`, login timestamps/counters and `IsFirst`. Depending on the `IsExist` and forbid-date branch, it updates the row's `PassWord` to the supplied `@PassWord`, updates login metadata and returns the matching `V_Sys_Users_Detail` row. This is consistent with the Re-DDT C# web overload, which calls it with `@Password=""`, `@FirstValidate=firstValidate`, and the requested nickname.
+
+### SP_Users_Active
+
+The recovered definition checks whether any `Sys_Users_Detail` row already exists for the username. If one exists, it returns 1. Otherwise it inserts a new row with an empty nickname, `IsFirst=0`, `IsExist=1`, and the supplied password, then creates the associated fight, VIP, experience and daily-log rows in a transaction. It does not validate an existing password; it is an account-row creation/activation procedure.
+
+### SP_Users_Login and SP_Users_LoginList
+
+- `SP_Users_Login` is a separate procedure and explicitly filters by `UserName`, `Password`, and `IsExist=1`. The corresponding two-argument C# `LoginGame(username,password)` overload calls this procedure. However, the active `Login.ashx` → `BaseInterface.CreateLogin` route uses the other `LoginGame` overload, which calls `SP_Users_LoginWeb`.
+- `SP_Users_LoginList` selects rows from `V_Sys_Users_Detail` by username only. This agrees with the C# role-list lookup and the handler behavior recorded in section 24.
+
+### SP_Users_RegisterNotValidate
+
+The recovered definition checks nickname uniqueness and looks up the account row by username. It returns 3 if `IsFirst` is null or greater than zero. It does not compare or otherwise use `@PassWord`. On success it equips the configured starter items, updates the selected account row's nickname/style/colors/sex, sets `IsFirst=17`, commits and returns 0.
+
+This confirms that the temporary password sent by the client to `VisualizeRegister.ashx` is not a password-validation input to this procedure. The procedure presupposes an eligible account row already exists.
+
+### Combined source-level authentication observation
+
+For the active Re-DDT handler path, the original account password is not compared in `Login.ashx` (the `PlayerManager.Login(name,pwd)` calls are commented and the active branch is `if(true)`). The downstream web-login procedure also does not compare its password argument, and the character-creation procedure ignores its password argument. A different, two-argument `SP_Users_Login` path does compare a password, but the inspected active handler path does not call it.
+
+This is a strong source-level authentication gap in the inspected code path. It is not, by itself, a complete live exploitability finding: verify the actual deployed build, upstream website/session restrictions, request routing, site-specific configuration, and database state before claiming external reachability or impact.
+
+### Provenance caveat and SQL source references
+
+All SQL definitions below were fetched from `thurdev/ddtank-reborn`, commit `3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00`, under `research/db/Project_Player34/schema/procedures/`:
+- `SP_Users_LoginWeb.sql`, blob `b4e7804805b2ba86d51dbd6861f5676f76d94fd9`.
+- `SP_Users_Active.sql`, blob `2eaa3493a4d115554189aec4fbd2fe6aeaf80d5b`.
+- `SP_Users_Login.sql`, blob `baa7d4f2bf9522b668ec807d59042ae03cda6434`.
+- `SP_Users_LoginList.sql`, blob `d2ec0b3a0eadab93537215144873b9634bb361dc`.
+- `SP_Users_RegisterNotValidate.sql`, blob `6807bbe791338cd45f79f5446217d077ce7c52a8`.
+
+Corresponding Re-DDT C# evidence at immutable commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`:
+- `Tank.Request/Login.ashx.cs`, blob `c567d141240ba18609f3265d2f246d009570ac58`.
+- `Bussiness/Interface/BaseInterface.cs`, blob `b431c5d8a0923cfa23f4983bb49d63158df49273`.
+- `Bussiness/PlayerBussiness.cs`, blob `1bfe75addb02dea990195d69e4fd5ef3b80eaba2`.
+
+### Next investigation
+
+1. Extract the matching procedure definitions directly from `Database/Player34.bak` in an isolated SQL Server-compatible environment, and compare them with this independent snapshot.
+2. Trace the Center temporary-player record's creation, expiration, replacement and validation ordering, especially the exact conditions under which the supplied temporary password is accepted.
+3. Verify whether the website's Session/LoadingManager checks are the only remaining account-authentication gate before the Flash client receives `user/key`.
