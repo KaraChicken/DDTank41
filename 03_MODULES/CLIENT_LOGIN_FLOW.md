@@ -708,3 +708,40 @@ This closes the client-side callback and request-parameter chain. It does **not*
 1. Recover `SP_Users_RegisterNotValidate` and `SP_Users_Active` from the SQL Server backups.
 2. Inspect `RequestVairableCreater.creatWidthKey(true)` and the corresponding server-side request validation to establish whether the MD5 key is checked as a real authentication token or is only a request-integrity parameter.
 3. Continue tracing the membership account state transitions through `ActivePlayer` and its stored procedures.
+
+
+## 26. Registration request helper fields and handler validation (2026-12-24)
+
+Follow-up inspection resolves the shared request-variable helper referenced in section 25.
+
+### Exact helper output
+
+`Source Flash/src/ddt/utils/RequestVairableCreater.as`, `creatWidthKey(param1:Boolean)`:
+
+- Always adds `selfid = PlayerManager.Instance.Self.ID`.
+- Always adds `key = MD5.hash(PlayerManager.Instance.Account.Password)`.
+- Adds `rnd = Math.random()` only when the argument is true.
+
+Therefore the complete request-variable set assembled by `creatRegisterLoader()` is:
+`selfid`, `key`, `rnd`, `Sex`, `NickName`, `Name`, `Pass`, and `site`.
+
+### Server-side comparison
+
+The inspected `Tank.Request/VisualizeRegister.ashx.cs` reads `Name`, `Pass`, `NickName`, appearance fields, and `Sex`. It does not read `selfid`, `key`, `rnd`, or `site`; no validation of the MD5 value is visible in this handler. The handler passes `Name` and `Pass` to `PlayerBussiness.RegisterPlayer`, which binds them to `@UserName` and `@PassWord` for `SP_Users_RegisterNotValidate`.
+
+### Conclusion and limit
+
+The client sends an MD5 digest of its current account password-like value as `key`, but this endpoint's visible C# implementation does not consume that field. Consequently, this MD5 value is not demonstrated to function as a server-verified request signature for this endpoint. This is a source-level finding only; the stored procedure's behavior remains unknown and must be extracted before concluding whether `Name`/`Pass` are authenticated or otherwise constrained.
+
+### Source reference
+
+- `Source Flash/src/ddt/utils/RequestVairableCreater.as`, blob `a44912b9787a304a63850b01188927123c883d34`.
+- `Source Flash/src/ddt/loader/StartupResourceLoader.as`, blob `1761531f0193372c106dce2367aba869dc166a66`.
+- `Tank.Request/VisualizeRegister.ashx.cs`, blob `9fa1f6f6b642b4d5f6a5101eabd54b6c76d1666b`.
+- `Bussiness/PlayerBussiness.cs`, blob `1bfe75addb02dea990195d69e4fd5ef3b80eaba2`.
+
+### Next investigation
+
+1. Recover the `choicefigure` UI module's `register.RegisterState` implementation to identify the exact user event that invokes the core request builder.
+2. Extract `SP_Users_RegisterNotValidate` from the Player database backup and compare its actual checks with the C# bindings.
+3. Continue with `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_LoginList` to resolve the original account validation and role-list semantics.
