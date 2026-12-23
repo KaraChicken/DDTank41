@@ -119,6 +119,24 @@ These are confirmed code observations, not proof of a working remote exploit:
 - The HTTP login handler bypasses the legacy in-memory password comparison.
 - The original parsed password is not passed into `BaseInterface.CreateLogin()`; the handler passes `newPwd`.
 - Existing-account and account-activation outcomes depend on SQL procedures `SP_Users_LoginWeb` and `SP_Users_Active`, whose bodies have not been inspected.
-- Center validates the later TCP login against its in-memory staged account/password record. The inspected `ValidateLoginAndGetID()` neither checks record age nor consumes the record. `CreatePlayer()` assigns `LastTime`, but use of that timestamp elsewhere has not yet been exhaustively established.
+- Center validates the later TCP login against its in-memory staged account/password record. `ValidateLoginAndGetID()` itself neither checks record age nor consumes the record. However, `CenterServer.LoginLapseTimerProc()` periodically removes stale records in `NotLogin` state according to configured `LoginLapseInterval`, while refreshing `LastTime` for records in other states. A Center-side expiry cleanup therefore exists; the exact configured duration and race behavior remain unverified.
 
 Do not label this a confirmed authentication bypass until the stored-procedure logic, signed-request caller, key custody, and deployment controls are audited. See [CLIENT_LOGIN_FLOW.md](../03_MODULES/CLIENT_LOGIN_FLOW.md).
+
+
+## 14. Desktop launcher authentication and TLS certificate validation
+
+The tracked launcher provides a separate authentication/launch path:
+
+- `Source Launcher/Launcher/Forms/Login.cs` posts username, raw password, and `MD5(username + password + Resources.PublicKey)` to the configured launcher login path (`/Launcher/Client` in the checked-in resource values).
+- The returned XML is parsed as launcher/server configuration. The launcher retains the entered account/password in its process-level login manager.
+- On server selection, `Source Launcher/Launcher/Forms/ServerList.cs` posts username, password, server ID, and the same deterministic MD5-derived value to the configured `/Launcher/Client/PlayGame` path. The response supplies a Flash movie URL and FlashVars; an optional additional component is transformed into an `enterCode` value.
+- The server-side implementations of these launcher endpoints have not yet been identified in the inspected source. Do not conflate this API with `Tank.Request/Login.ashx` or assume a direct call to `CreateLogin.aspx`.
+
+`Source Launcher/Launcher/Statics/ControlMgr.cs` configures `ServicePointManager.ServerCertificateValidationCallback` to return `true` for every server certificate before its web request methods. This disables normal HTTPS certificate authentication for launcher HTTP(S) calls. The login request sends the raw account password and a deterministic MD5-derived value, so a capable network intermediary could impersonate the server and capture or manipulate the exchange. This is a confirmed client-side transport weakness; deployment exploitability depends on network position and server controls. The launcher also enables legacy SSL/TLS protocol flags; actual negotiated protocol depends on runtime and server configuration.
+
+### Updated classification
+
+- Center ticket expiry: a periodic cleanup exists for `NotLogin` records. The validator method itself does not enforce expiry inline; cleanup cadence is controlled by configuration.
+- Launcher HTTPS validation: certificate validation is explicitly bypassed in the tracked client request helper. Treat as a high-priority transport security issue.
+- Launcher endpoint mapping: `/Launcher/Client` and `/Launcher/Client/PlayGame` server-side handlers remain unidentified; their relationship to the Tank.Request endpoints is unverified.
