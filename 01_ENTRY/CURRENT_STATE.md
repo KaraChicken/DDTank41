@@ -81,3 +81,12 @@ Trace the launcher/site RSA payload generation and inspect SQL authentication pr
 - Confirmed the Flash HTTP login generates a six-character temporary password, sends an RSA-encrypted payload to `Login.ashx`, and stores that temporary password after a successful response for use in the later Game TCP login.
 - The initial Flash bootstrap that parses `Loading.swf` parameters and provisions the RSA public key remains untraced because the declared Flash main source is missing.
 - Identified hard-coded database credentials and integration secrets in the tracked PHP config; treat real values as exposed and rotate them.
+
+
+## SQL authentication procedure tracing update
+
+- Confirmed `SP_Users_LoginWeb` is called with an empty `@Password`, plus `@FirstValidate` and `@Nickname`.
+- Confirmed the activation fallback calls `SP_Users_Active` with the Flash-generated temporary password and player initialization fields.
+- Confirmed the separate `SP_Users_Login` overload accepts the actual password, but is not used by the inspected `BaseInterface.CreateLogin()` HTTP login path.
+- Located three SQL Server backups in the repository, but the available GitHub text-fetch path cannot retrieve binary backup contents. No stored-procedure body or backup metadata has been verified.
+- SQL authentication semantics remain unresolved pending isolated backup inspection or authoritative SQL scripts.
