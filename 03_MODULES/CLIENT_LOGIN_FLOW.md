@@ -153,3 +153,49 @@ The earlier observation that `ValidateLoginAndGetID()` does not inspect `LastTim
 2. Trace how `PlayGame` constructs the Flash URL/query fields and how the Flash client transforms those values into the RSA-protected game LOGIN packet.
 3. Inspect `SP_Users_LoginWeb`, `SP_Users_Active`, and related SQL procedures from a safely restored database.
 4. Verify whether the Center timeout interval and state transitions provide the intended ticket lifetime under concurrent login and reconnect scenarios.
+
+
+## 15. Launcher PHP API → CreateLogin.aspx → Flash → Tank.Request: bridge confirmed
+
+The previously unresolved launcher server-side bridge is present in the tracked PHP project under `Source Launcher/api/`.
+
+### Launcher account login: `login.php`
+
+- Validates POST fields `u` and `p` for required values, length 4–20, and the configured account-character regex.
+- Computes `strtoupper(md5($_POST['p']))` and queries `Mem_Account` by `Email = u` and `Password = computed MD5`.
+- On a match, selects active rows from `Server_List` and returns XML containing server list and launcher configuration.
+- The launcher also sends a `key` field, but this PHP handler does not read or validate it.
+- The query does not include an `IsBan` predicate. Whether bans are enforced elsewhere in this API path is not established by this handler.
+
+### Server selection and ticket staging: `playgame.php`
+
+- Validates `u`, `p`, and numeric `srv`; recomputes the uppercase MD5 password and repeats the `Mem_Account` lookup.
+- The submitted `key` field is not read or validated in this handler either.
+- Loads the selected `Server_List` row, creates a UUID, and uses its uppercase form as `keyrand`.
+- Builds a signed `content` value with four pipe-separated fields: account, uppercase UUID, current Unix timestamp, and `MD5(account + UUID + timestamp + KEY_REQUEST)`.
+- Calls that server's configured `LinkRequest` at `CreateLogin.aspx?content=...`.
+- If the response is exactly `0` after trimming, returns the configured Flash host's `Loading.swf` URL with query fields `user`, `key` (the UUID), `v=104`, `rand=92386938`, and `config` (the server's `LinkConfig`). Otherwise it returns an error.
+- This confirms the bridge: PHP `playgame.php` → per-server `CreateLogin.aspx` → `PlayerManager.Add(account, UUID)` → Flash launch URL. The earlier uncertainty about the external caller of `CreateLogin.aspx` is resolved for this launcher path.
+
+### Flash HTTP login: `LoginStateView.creatLoginLoader()`
+
+The tracked Flash source confirms the next request:
+
+- Generates a six-character lowercase random string as `newPwd`.
+- Builds an RSA plaintext byte array containing a UTC date/time prefix followed by `Account,Password,newPwd,nickname`.
+- Encrypts that byte array with the Flash account RSA key.
+- Posts the ciphertext as `p` to `PathManager.solveRequestPath("Login.ashx")`, along with client version, configured site, and player `rid`. The request helper also supplies `selfid` and `key = MD5(Account.Password)`.
+- Sets `LoginAnalyzer.tempPassword = newPwd`; on successful XML login response, `LoginAnalyzer` stores that value as `PlayerManager.Instance.Account.Password`.
+- This is the source-confirmed meaning of the temporary password used by the later Game TCP LOGIN: it is generated client-side for the HTTP login and then becomes the password submitted to the Game Server.
+
+The precise code that initially constructs `AccountInfo` from the `Loading.swf` query parameters and provisions its RSA public key is still not located. The declared Flash main application source remains absent from this repository snapshot.
+
+### Security and integration observations
+
+- Both PHP `login.php` and `playgame.php` ignore the launcher-supplied `key` parameter. The effective account check in these handlers is the database password comparison.
+- `playgame.php` constructs the signed `CreateLogin.aspx` request using a shared `KEY_REQUEST` configured in the PHP source. The value itself is deliberately not reproduced in this knowledge document.
+- The timestamp is included in the signature, and `CreateLogin.aspx` verifies that signature, but the inspected `UnEncryptLogin()` does not enforce timestamp freshness. Thus the signed request is integrity-checked with a shared key but is not demonstrably time-bounded by that method.
+- The PHP configuration file contains hard-coded database credentials and integration secrets. Since the repository is public, treat any real values as exposed and rotate them; do not copy them into documentation or logs.
+- The PHP handlers' account queries do not visibly filter banned accounts. Confirm whether a separate authorization layer or database policy enforces bans before classifying this as an access-control defect.
+
+Do not infer that the missing `Loading.swf` bootstrap source is understood: the launch URL contract and the later Flash HTTP login are now traced, but the code connecting URL parameters to `AccountInfo` and its RSA key remains unverified.
