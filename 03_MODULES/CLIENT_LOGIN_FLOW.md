@@ -281,3 +281,38 @@ The tracked source therefore confirms the data structure and downstream use, but
 ## 17. SQL backup artifact check
 
 The recursive source tree contains three SQL Server backup files: `Db_Membership.bak`, `Game34.bak`, and `Player34.bak`. A binary-string inspection of `Player34.bak` confirms that object-name metadata includes `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login`. This does not expose or validate their procedure bodies. No standalone `.sql` scripts for these procedures were found in the tracked tree. Their authentication semantics remain UNVERIFIED until the backup is restored in an isolated, compatible SQL Server environment or authoritative procedure definitions are supplied.
+
+
+## 18. Source re-verification: web pre-login credential flow (2026-12-23)
+
+Re-verified directly against the immutable `Re-DDT` source commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`. This section records caller-side facts only and does not assume stored-procedure behavior.
+
+### Verified source facts
+
+- `Tank.Request/Login.ashx.cs`, lines 39-58: decrypts request parameter `p`, decodes bytes after the 7-byte prefix, splits the plaintext into four comma-separated values, and assigns them to `name`, `pwd`, `newPwd`, and `nickname`.
+- `Tank.Request/Login.ashx.cs`, lines 59-68: both visible `PlayerManager.Login(name, pwd)` checks are commented out; the active branch is `if(true)`; the handler calls `inter.CreateLogin(..., name, newPwd, ...)`. Therefore the parsed original `pwd` is not passed into this call.
+- `Bussiness/Interface/BaseInterface.cs`, lines 155-188: `CreateLogin` calls the `PlayerBussiness.LoginGame` overload that takes `username`, state references, `firstValidate`, and `nickname`; if that returns null, it calls `ActivePlayer(..., name, password, ...)`; for a returned player, it calls Center `CreatePlayer(player.ID, name, password, isFirst == 0)`. In this call chain, `password` is the handler's `newPwd`.
+- `Bussiness/PlayerBussiness.cs`, lines 4072-4084: the web-login overload passes an explicit empty string for SQL parameter `@Password` and calls `SP_Users_LoginWeb`. It reads `IsFirst`, `IsExist`, and `ForbidDate` from the returned row.
+- `Bussiness/PlayerBussiness.cs`, lines 4039-4060: a separate overload calls `SP_Users_Login` with the caller-supplied `username` and `password`. This proves a distinct password-taking call path exists; it does not prove that the tracked `Login.ashx` pre-login handler uses it.
+- `Center.Server/CenterService.cs`, lines 58-72: `CreatePlayer` builds a Center `Player` record containing the supplied ID, name, password, and first-login flag, then passes it to `LoginMgr.CreatePlayer`.
+- `Center.Server/CenterService.cs`, lines 269-290: `ValidateLoginAndGetID` iterates Center's staged player records and compares both name and password for equality before returning the player ID and first-login flag.
+- `Center.Server/LoginMgr.cs`, lines 13-37: `CreatePlayer` timestamps the record and inserts/replaces it in the in-memory dictionary; a same-name existing record may be removed/replaced.
+
+### Interpretation bounded by the source
+
+The inspected HTTP pre-login path does not visibly compare the parsed original `pwd`. Instead, it uses `newPwd` as the password supplied to the player-creation/login business flow and as the credential staged in Center. The later Game-side Center validation checks the staged name/password pair. Thus Center validation confirms possession of the staged temporary credential, not independently the user's original account password.
+
+This is a confirmed source-level property of the inspected path. Whether an untrusted caller can reach and successfully exercise the path remains a deployment/external-authorization question; do not label the whole deployment exploitable without that evidence.
+
+### Stored-procedure evidence conflict — unresolved
+
+Earlier text in this document (the duplicated section numbered 16, titled “SQL authentication procedures recovered from Player34 backup”) describes detailed bodies for `SP_Users_LoginWeb` and `SP_Users_Active`. The later section 17 explicitly says that only backup object-name metadata was inspected and that procedure bodies were not recovered. These statements conflict.
+
+Until the recovered procedure text or a reproducible extraction artifact is attached and independently checked, treat all detailed body-level claims about `SP_Users_LoginWeb` and `SP_Users_Active` as UNVERIFIED. The source-confirmed C# parameter contracts above remain valid independently of that conflict. Do not use the earlier section 16 procedure-body description as established evidence.
+
+### Next investigation
+
+1. Resolve the SQL backup evidence conflict and recover the actual definitions for `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login` from a reproducible, read-only extraction or isolated SQL Server restore.
+2. Trace every call site of the password-taking `PlayerBussiness.LoginGame(username, password)` overload and determine whether any active web pre-login route uses it.
+3. Continue tracing the missing Flash bootstrap that supplies `AccountInfo.Account`, `AccountInfo.Password`, and `AccountInfo.Key`.
+4. Verify endpoint exposure and any upstream authentication/session boundary for `Login.ashx`; source code alone does not establish deployment reachability.
