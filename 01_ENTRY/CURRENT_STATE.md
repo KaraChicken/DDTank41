@@ -100,3 +100,10 @@ Trace the launcher/site RSA payload generation and inspect SQL authentication pr
 - Combined with the unconditional `Login.ashx` branch and the call to `CreateLogin(name,newPwd,...)`, this confirms a source-level absence of original-password validation in the inspected HTTP pre-login path. Remote exploitability depends on endpoint exposure, RSA public-key provisioning, and deployment controls.
 - The SQL backup was not restored in an isolated SQL Server instance; triggers, permissions, compatibility, and live schema differences remain unverified.
 - `SP_Users_Login` and the membership/game backups remain to be examined.
+
+
+## Additional investigation update
+
+- Narrowed the Flash bootstrap boundary: `AccountInfo` holds account/password/RSA key, and `PlayerManager.setup(AccountInfo)` stores it. `ConfigParaser.paras()` only consumes the `site` URL parameter and XML configuration; it does not build AccountInfo or map the launcher `user`/`key` parameters.
+- Confirmed the downstream HTTP login uses that already-initialized AccountInfo to RSA-encrypt account, password, generated temporary password, and selected nickname.
+- Inspected the SQL backup artifacts at the binary-string level. `Player34.bak` contains object-name metadata for `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login`; this is not a procedure-body extraction. Their authentication behavior remains unverified until a compatible isolated SQL Server restore or authoritative SQL scripts are available.
