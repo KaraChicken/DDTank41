@@ -264,3 +264,20 @@ Do not confuse the separate PHP launcher check with this HTTP handler: `Source L
 - `SP_Users_LoginWeb` and `SP_Users_Active` definitions were recovered from backup bytes, but the backups have not been restored in an isolated SQL Server instance. Runtime database compatibility, triggers, permissions, and other database-level controls remain unverified.
 - `SP_Users_Login` is a separate procedure used by another C# overload; it is not the procedure called by the traced `CreateLogin()` HTTP pre-login path. Its full definition and call-site relevance remain to be examined.
 - `Db_Membership.bak` and `Game34.bak` were identified as SQL Server full-database backups by their media headers; their relevant schema/procedures have not yet been extracted.
+
+
+## 16. Flash bootstrap boundary narrowed
+
+Additional ActionScript tracing establishes the responsibilities on either side of the missing application entry point:
+
+- `ddt.data.AccountInfo` is a simple holder for `Account`, `Password`, and an RSA `Key`.
+- `PlayerManager.setup(AccountInfo)` stores the supplied object as its private account state; the public `Account` getter returns that same object.
+- `ConfigParaser.paras(XML, LoaderInfo, param3)` reads the Flash URL parameter `site`, parses the XML configuration and initializes `PathManager`. It does not read the launcher's `user` or `key` URL parameters and does not create `AccountInfo`.
+- `StartupResourceLoader.creatServerConfigLoader()` loads `ServerConfig.xml` and passes it to `ServerConfigAnalyz`; this is configuration loading, not the missing account bootstrap.
+- `LoginStateView.creatLoginLoader()` consumes the already-initialized `PlayerManager.Instance.Account`. It writes UTC date components, then `Account,Password,newPwd,nickname`, encrypts with `AccountInfo.Key`, and posts to `Login.ashx`.
+
+The tracked source therefore confirms the data structure and downstream use, but does not identify the code that maps the launch URL parameters into `AccountInfo` or supplies its RSA public key. Because the declared Flash main application source is absent from this repository snapshot, this is still an unresolved bootstrap boundary, not evidence that the URL parameters are unused at runtime.
+
+## 17. SQL backup artifact check
+
+The recursive source tree contains three SQL Server backup files: `Db_Membership.bak`, `Game34.bak`, and `Player34.bak`. A binary-string inspection of `Player34.bak` confirms that object-name metadata includes `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login`. This does not expose or validate their procedure bodies. No standalone `.sql` scripts for these procedures were found in the tracked tree. Their authentication semantics remain UNVERIFIED until the backup is restored in an isolated, compatible SQL Server environment or authoritative procedure definitions are supplied.
