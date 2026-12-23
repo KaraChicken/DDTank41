@@ -1,0 +1,387 @@
+{
+  "schema_version": "1.0",
+  "repository": "KaraChicken/DDTank41",
+  "source_branch": "Re-DDT",
+  "source_commit": "7fcb55290e4c7aabd6887d3c1ccd2621b5080924",
+  "scan_scope": "Git tree recursive",
+  "truncated": false,
+  "tree_entries": 17426,
+  "file_count": 15125,
+  "directory_count": 2301,
+  "root_directories": [
+    ".vs",
+    "Bussiness",
+    "Center.Server",
+    "Center.Service",
+    "DDTank 3.0.sln",
+    "Database",
+    "Fighting.Server",
+    "Fighting.Service",
+    "Game.Base",
+    "Game.Logic",
+    "Game.Server",
+    "GameAdmin",
+    "README.md",
+    "Request.sln",
+    "Road.Flash",
+    "Road.Service",
+    "Source Flash",
+    "Source Launcher",
+    "SqlDataProvider",
+    "Tank.Data",
+    "Tank.Flash",
+    "Tank.Request",
+    "libdll",
+    "packages"
+  ],
+  "top_level_file_counts": {
+    "Source Flash": 2779,
+    "Road.Service": 2767,
+    "Source Launcher": 2755,
+    "Fighting.Service": 2751,
+    "Game.Server": 857,
+    "Game.Logic": 745,
+    "Tank.Request": 537,
+    "GameAdmin": 521,
+    "SqlDataProvider": 446,
+    "Tank.Flash": 199,
+    "Bussiness": 157,
+    "Tank.Data": 122,
+    "Center.Server": 99,
+    "Center.Service": 97,
+    "Game.Base": 97,
+    "Fighting.Server": 88,
+    "packages": 49,
+    "Road.Flash": 31,
+    ".vs": 18,
+    "libdll": 4,
+    "Database": 3,
+    "DDTank 3.0.sln": 1,
+    "README.md": 1,
+    "Request.sln": 1
+  },
+  "extension_counts": {
+    ".bomb": 4120,
+    ".as": 2517,
+    ".cs": 2458,
+    ".php": 2269,
+    ".map": 1186,
+    ".dll": 466,
+    ".png": 367,
+    ".xml": 350,
+    ".pdb": 148,
+    ".swf": 140,
+    ".ashx": 131,
+    ".cache": 105,
+    ".json": 80,
+    ".md": 57,
+    ".aspx": 52,
+    ".js": 47,
+    "[no extension]": 46,
+    ".config": 44,
+    ".css": 44,
+    ".txt": 43,
+    ".jpg": 30,
+    ".exe": 25,
+    ".copycomplete": 23,
+    ".resx": 23,
+    ".resources": 23,
+    ".editorconfig": 20,
+    ".csproj": 19,
+    ".buildwithskipanalyzers": 19,
+    ".bak": 17,
+    ".gif": 16,
+    ".user": 15,
+    ".props": 11,
+    ".targets": 11,
+    ".up2date": 11,
+    ".htm": 11,
+    ".ico": 10,
+    ".sln": 9,
+    ".data": 9,
+    ".nupkg": 9,
+    ".db": 8,
+    ".p7s": 8,
+    ".snapedata": 6,
+    ".sol": 6,
+    ".xsd": 6,
+    ".v2": 5,
+    ".rar": 5,
+    ".stub": 5,
+    ".vsidx": 4,
+    ".asax": 4,
+    ".html": 4,
+    ".settings": 4,
+    ".eot": 4,
+    ".svg": 4,
+    ".ttf": 4,
+    ".woff": 4,
+    ".bin": 3,
+    ".nrproj": 3,
+    ".log": 3,
+    ".suo": 3,
+    ".rarr": 3,
+    ".datasource": 3,
+    ".dbml": 2,
+    ".layout": 2,
+    ".master": 2,
+    ".htc": 2,
+    ".pubxml": 2,
+    ".force": 2,
+    ".crproj": 2,
+    ".wav": 2,
+    ".bat": 2,
+    ".zip": 2,
+    ".svcinfo": 2,
+    ".v1": 1,
+    ".ini": 1,
+    ".mdf": 1,
+    ".ldf": 1,
+    ".fakesconfig": 1,
+    ".xslt": 1,
+    ".prefs": 1,
+    ".licenses": 1,
+    ".uscmmyrovxsorna580": 1,
+    ".ocx": 1,
+    ".licx": 1,
+    ".tgfmj05oxyclrck8w5": 1,
+    ".lock": 1,
+    ".rst": 1,
+    ".dist": 1,
+    ".neon": 1,
+    ".nuspec": 1,
+    ".cur": 1,
+    ".wsdl": 1,
+    ".svcmap": 1,
+    ".disco": 1,
+    ".transform": 1,
+    ".ps1": 1
+  },
+  "exclusions_policy": "Files are indexed; generated/vendor/build paths are flagged, not silently discarded.",
+  "scan_note": "This is a path/metadata inventory. It does not claim semantic understanding of every file.",
+  "extension_count": 95,
+  "largest_extensions": [
+    [
+      ".bomb",
+      4120
+    ],
+    [
+      ".as",
+      2517
+    ],
+    [
+      ".cs",
+      2458
+    ],
+    [
+      ".php",
+      2269
+    ],
+    [
+      ".map",
+      1186
+    ],
+    [
+      ".dll",
+      466
+    ],
+    [
+      ".png",
+      367
+    ],
+    [
+      ".xml",
+      350
+    ],
+    [
+      ".pdb",
+      148
+    ],
+    [
+      ".swf",
+      140
+    ],
+    [
+      ".ashx",
+      131
+    ],
+    [
+      ".cache",
+      105
+    ],
+    [
+      ".json",
+      80
+    ],
+    [
+      ".md",
+      57
+    ],
+    [
+      ".aspx",
+      52
+    ],
+    [
+      ".js",
+      47
+    ],
+    [
+      "[no extension]",
+      46
+    ],
+    [
+      ".config",
+      44
+    ],
+    [
+      ".css",
+      44
+    ],
+    [
+      ".txt",
+      43
+    ],
+    [
+      ".jpg",
+      30
+    ],
+    [
+      ".exe",
+      25
+    ],
+    [
+      ".copycomplete",
+      23
+    ],
+    [
+      ".resx",
+      23
+    ],
+    [
+      ".resources",
+      23
+    ]
+  ],
+  "top_level_modules": [
+    {
+      "root": "Source Flash",
+      "file_count": 2779,
+      "classification": "candidate: Flash client/source"
+    },
+    {
+      "root": "Road.Service",
+      "file_count": 2767,
+      "classification": "candidate: road service"
+    },
+    {
+      "root": "Source Launcher",
+      "file_count": 2755,
+      "classification": "candidate: launcher/client"
+    },
+    {
+      "root": "Fighting.Service",
+      "file_count": 2751,
+      "classification": "candidate: fighting service"
+    },
+    {
+      "root": "Game.Server",
+      "file_count": 857,
+      "classification": "candidate: game server"
+    },
+    {
+      "root": "Game.Logic",
+      "file_count": 745,
+      "classification": "candidate: game logic"
+    },
+    {
+      "root": "Tank.Request",
+      "file_count": 537,
+      "classification": "candidate: request/API"
+    },
+    {
+      "root": "GameAdmin",
+      "file_count": 521,
+      "classification": "candidate: administration"
+    },
+    {
+      "root": "SqlDataProvider",
+      "file_count": 446,
+      "classification": "candidate: SQL data provider"
+    },
+    {
+      "root": "Tank.Flash",
+      "file_count": 199,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "Bussiness",
+      "file_count": 157,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "Tank.Data",
+      "file_count": 122,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "Center.Server",
+      "file_count": 99,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "Center.Service",
+      "file_count": 97,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "Game.Base",
+      "file_count": 97,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "Fighting.Server",
+      "file_count": 88,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "packages",
+      "file_count": 49,
+      "classification": "vendor dependencies"
+    },
+    {
+      "root": "Road.Flash",
+      "file_count": 31,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": ".vs",
+      "file_count": 18,
+      "classification": "IDE metadata"
+    },
+    {
+      "root": "libdll",
+      "file_count": 4,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "Database",
+      "file_count": 3,
+      "classification": "candidate: database scripts"
+    },
+    {
+      "root": "DDTank 3.0.sln",
+      "file_count": 1,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "README.md",
+      "file_count": 1,
+      "classification": "unclassified; inspect project files"
+    },
+    {
+      "root": "Request.sln",
+      "file_count": 1,
+      "classification": "unclassified; inspect project files"
+    }
+  ]
+}
