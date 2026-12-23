@@ -382,6 +382,12 @@ It is strongly suggestive that the Loading SWF maps the `user` and `key` query p
 
 This `Tank.Flash/index.htm` → `LoginGame.aspx` route is distinct from the Windows launcher/PHP route documented in section 15. Both routes stage a server-issued credential through `CreateLogin.aspx` and then launch Flash, but they use different upstream authentication code and must not be merged into one assumed flow.
 
+
+
+### Separate legacy `index.aspx` entry point
+
+`Tank.Flash/index.aspx` is not the same path as the interactive `index.htm` login flow above. Its markup embeds `Loading.swf` directly without a query string or FlashVars. Its code-behind sets a private `Content` property to the literal `kenken|123456`, but the inspected markup does not render that property into the SWF URL. Treat this page as a separate legacy/test entry point; it does not establish the `DDT.lunch()` argument mapping.
+
 ### Next investigation
 
 1. Decompile `Source Flash/FlashSV1/Loading.swf` and `DDT_Loading.swf` read-only; identify the document class and exact code that reads `user` / `key`, constructs or loads the DDT application, and calls `DDT.lunch()` or `startLoad()`.
