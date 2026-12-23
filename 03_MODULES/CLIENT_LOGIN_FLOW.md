@@ -428,3 +428,51 @@ This strongly supports the architecture that a loader reads URL/configuration va
 2. Decompile `Loading.swf` separately and compare its `Loading` class with the embedded `Loading` class in `DDT_Loading.swf`.
 3. Recover the original source trees identified by the SWF debug metadata if they exist in another branch, release archive, or upstream project.
 4. Only after bytecode/source verification, close the exact mapping from browser query parameters `user` / `key` to `DDT.lunch()` arguments `param2` / `param3`.
+
+
+## 22. Decompiled DDT_Loading bootstrap: URL key reaches DDT.lunch pass (2026-12-24)
+
+The missing ActionScript method bodies were recovered from a public decompilation repository and their binary provenance was checked against the immutable `Re-DDT` tree.
+
+### Binary identity check
+
+- In `Re-DDT`, `Source Flash/FlashSV1/DDT_Loading.swf` has Git blob SHA `edcc38f90de245e985eeebb59c199cf094f1a223` and size 1,037,625 bytes.
+- In the independently inspected repository `phucdz2kk4/Gunny`, the file `Tank.Flash/flash/DDT_Loading.swf` has the same Git blob SHA `edcc38f90de245e985eeebb59c199cf094f1a223` and the same size. This is an exact Git-object identity match, not merely a similar filename or version claim.
+- That repository includes FFDec-exported ActionScript at `ddt_loading_src/scripts/DDT_Loading.as` and `ddt_loading_src/scripts/NormalLuncher.as`. A second independent source mirror exists in `thurdev/ddtank-reborn/tools/as3-to-ts/extra-src/`; its `NormalLuncher.as` has the same relevant method body.
+- The decompiled source is therefore tied to the exact `DDT_Loading.swf` binary tracked by `Re-DDT`. This establishes the method-body mapping for that binary, but does not by itself establish that the browser page's separately named `Loading.swf` is the same file or that it invokes this loader in the deployed configuration.
+
+### Exact parameter flow in DDT_Loading.swf
+
+1. `DDT_Loading.__onConfigLoadComplete()` reads `stage.loaderInfo.parameters["user"]`; when present, it assigns the value to `this._user`.
+2. The same method reads `stage.loaderInfo.parameters["key"]`; when present, it assigns the value to `this._pass`.
+3. It calls `lunchNormal()`.
+4. `lunchNormal()` creates `NormalLuncher` and calls `lunch(this._config, this._user, this._pass, this._rid, this._baiduEnterCode)`.
+5. `NormalLuncher.lunch(config, user, pass, rid, ...)` assigns the received `user` to `this._user` and `pass` to `this._pass`.
+6. After the core module load completes, `NormalLuncher.__onloadCoreComplete()` creates the class named by `DDT_CLASS_PATH = "ddt.DDT"`, resolves `StartupResourceLoader`, and invokes:
+   `ddtInstance.lunch(this._config, this._user, this._pass, 2, this._rid, this._baiduEnterCode)`.
+
+### Conclusion and boundary
+
+For the exact `DDT_Loading.swf` binary present in `Re-DDT`, the following mapping is now directly verified from decompiled method bodies:
+
+`loaderInfo.parameters["user"] → DDT_Loading._user → NormalLuncher.lunch(user) → DDT.lunch(param2)`
+
+`loaderInfo.parameters["key"] → DDT_Loading._pass → NormalLuncher.lunch(pass) → DDT.lunch(param3)`
+
+This closes the previously open question about how this binary passes the URL `key` value into the DDT application's password-like argument. Combined with section 19, `DDT.lunch()` assigns that third argument to `AccountInfo.Password`.
+
+**Important remaining distinction:** section 20 documents the website page embedding `Loading.swf`, while this exact-source recovery is for `DDT_Loading.swf`. The Re-DDT tree contains both binaries and their blob identities differ. Do not silently treat them as interchangeable. The next required step is to inspect/decompile `Loading.swf` and establish whether/how it loads or delegates to this `DDT_Loading.swf` path. The end-to-end browser-page-to-DDT conclusion remains conditional on that separate handoff.
+
+### Evidence references
+
+- Exact binary: `KaraChicken/DDTank41`, `Re-DDT`, `Source Flash/FlashSV1/DDT_Loading.swf`, blob `edcc38f90de245e985eeebb59c199cf094f1a223`.
+- Matching binary path in the decompilation repository: `phucdz2kk4/Gunny`, commit `057c71aab877b42ebf08258aa5c642adc6a039ec`, `Tank.Flash/flash/DDT_Loading.swf`, same blob SHA.
+- Decompiled `DDT_Loading.as`: `phucdz2kk4/Gunny/ddt_loading_src/scripts/DDT_Loading.as`, blob `688b01b1f31dd8bac99d1bfa29b2cfc978b6b94f`.
+- Decompiled `NormalLuncher.as`: `phucdz2kk4/Gunny/ddt_loading_src/scripts/NormalLuncher.as`, blob `aacce8c23524953ad87cb208417564ad28961e07`.
+- Independent source mirror: `thurdev/ddtank-reborn/tools/as3-to-ts/extra-src/NormalLuncher.as`, blob `e27ab6b491cd8b6d17497f703a9cff058485267d`.
+
+### Next investigation
+
+1. Decompile the distinct `Source Flash/FlashSV1/Loading.swf` and inspect its document class and loading/delegation logic.
+2. Establish whether the browser embed URL in section 20 selects `Loading.swf`, `DDT_Loading.swf`, or a later-loaded module, using the actual configuration and loader code.
+3. Continue the independent SQL stored-procedure recovery; this SWF result does not resolve the SQL-side authentication questions.
