@@ -90,3 +90,13 @@ Trace the launcher/site RSA payload generation and inspect SQL authentication pr
 - Confirmed the separate `SP_Users_Login` overload accepts the actual password, but is not used by the inspected `BaseInterface.CreateLogin()` HTTP login path.
 - Located three SQL Server backups in the repository, but the available GitHub text-fetch path cannot retrieve binary backup contents. No stored-procedure body or backup metadata has been verified.
 - SQL authentication semantics remain unresolved pending isolated backup inspection or authoritative SQL scripts.
+
+
+## Additional SQL authentication findings
+
+- Recovered `SP_Users_LoginWeb` and `SP_Users_Active` procedure text from the tracked `Database/Player34.bak` SQL Server backup by read-only binary inspection.
+- `SP_Users_LoginWeb` selects by account name and nickname, does not compare a password, and does not reference its `@FirstValidate` parameter. Its C# caller supplies an empty `@Password`, which the procedure writes to the player's stored `PassWord` field for normal existing rows.
+- `SP_Users_Active` only creates a player row when no row for that account exists; it does not authenticate an existing account's password.
+- Combined with the unconditional `Login.ashx` branch and the call to `CreateLogin(name,newPwd,...)`, this confirms a source-level absence of original-password validation in the inspected HTTP pre-login path. Remote exploitability depends on endpoint exposure, RSA public-key provisioning, and deployment controls.
+- The SQL backup was not restored in an isolated SQL Server instance; triggers, permissions, compatibility, and live schema differences remain unverified.
+- `SP_Users_Login` and the membership/game backups remain to be examined.
