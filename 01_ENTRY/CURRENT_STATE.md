@@ -1,7 +1,7 @@
 # Current State
 
 ## Status
-Phase 3 — Special findings, runtime bootstrap, custom TCP transport, peer lifecycle, and initial direction-scoped packet catalogue documented. Payload/state-machine analysis and Flash login tracing remain in progress.
+Phase 3 — Special findings, runtime bootstrap, custom TCP transport, peer lifecycle, packet dispatch catalogue, and two-stage Flash login flow documented. SQL authentication semantics and client endpoint/key provisioning remain in progress.
 
 ## Source baseline
 - Repository: KaraChicken/DDTank41
@@ -15,25 +15,27 @@ Phase 3 — Special findings, runtime bootstrap, custom TCP transport, peer life
 - Generated FILE_INDEX.json and SCAN_MANIFEST.json.
 - Inspected DDTank 3.0.sln and Request.sln.
 - Inspected 19 .csproj files, including the backup GameAdmin project.
-- Confirmed ActionScript project metadata for Source Flash.
+- Confirmed ActionScript project metadata for Source Flash and identified its declared main application source as missing from the tracked tree.
 - Confirmed Composer metadata for Source Launcher/api.
 - Extracted an initial build-time ProjectReference map.
-- Added SPECIAL_FINDINGS.md covering distributed web surfaces, Flash/resource coupling, launcher API, database artifacts, configuration drift, exposed secrets, dynamic script compilation, and protocol/security concerns.
+- Added SPECIAL_FINDINGS.md covering distributed web surfaces, Flash/resource coupling, missing Flash entry source, launcher API, database artifacts, configuration drift, exposed secrets, dynamic script compilation, and protocol/security concerns.
 - Traced Road.Service, Center.Service, and Fighting.Service command-line entry points and startup actions.
 - Traced GameServer, CenterServer, and FightServer startup sequences.
 - Identified Game→Center and Game→Fighting connection directions from connector construction and BattleMgr setup.
 - Traced Game.Base TCP listener/client/connector and packet stream processing.
-- Documented the 20-byte packet header, framing/resynchronization, RSA login exchange, packet dispatch domains, and security review observations.
+- Documented the 20-byte packet header, framing/resynchronization, RSA peer login exchange, Game-client stream transform, and packet dispatch domains.
 - Traced Center server list loading, peer registration/state transitions, Game's Fighting peer loading, room registration, and reconnect behavior.
 - Added direction-scoped handler maps for Game↔Center and Game↔Fighting packet dispatch.
+- Traced Flash TCP login packet construction, Game UserLoginHandler, Game RSA/key synchronization, Center WCF credential validation, and Tank.Request pre-login credential staging.
 
 ## Not yet completed
+- Inspect SQL procedure `SP_Users_LoginWeb` and related authentication procedures from a safely restored database.
+- Trace launcher/site creation of the HTTP RSA payload and population of Flash AccountInfo.Key/Account/Password.
 - Complete Center packet payload schemas and state transitions.
 - Complete Fighting packet payload schemas and room/game state machine.
 - Repository-wide audit of Encryted/setKey/SetFsm call sites.
 - Complete room/game start, stop, result, and reward persistence flow.
-- Flash login/request lifecycle through Tank.Request and Center/Game services.
-- Full ActionScript symbol and resource dependency inventory.
+- Full ActionScript symbol/resource dependency inventory and recovery of the missing main application source.
 - PHP API route/controller analysis.
 - Database schema extraction and backup restore/compatibility validation.
 - Complete static call graph and cross-language data flow.
@@ -44,9 +46,11 @@ Phase 3 — Special findings, runtime bootstrap, custom TCP transport, peer life
 - GameServerConfig performs a database lookup for server metadata during configuration construction.
 - GameServer requires Center connectivity during startup; Fighting peer connections are configured with auto-reconnect.
 - Script recompilation and event registration are startup dependencies.
+- Game client sockets explicitly enable the custom 8-byte stream transform; this is not TLS.
 - The inspected custom TCP receive path does not visibly verify the packet checksum.
 - The inspected Center/Fighting peer login handlers do not visibly validate the shared-key/name field; surrounding controls remain to be audited.
+- Tank.Request pre-login contains an unconditional branch and stages a credential in Center; later Game TCP login validates that staged credential. The web pre-login security properties depend on a stored procedure that has not yet been inspected.
 - Checked-in configuration contains sensitive values; do not reproduce them in knowledge documents. Treat any real committed secrets as exposed and rotate them.
 
 ## Next step
-Trace packet payload layouts for Fighting room/game start-stop and result paths, then trace Center player-login approval and the Flash/Tank.Request session creation flow.
+Trace the launcher/site RSA payload generation and inspect SQL authentication procedures. In parallel, finish Game↔Fighting room/game payload schemas and identify the missing Flash main application source.

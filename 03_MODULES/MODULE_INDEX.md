@@ -8,14 +8,14 @@ This classification is based on observed top-level directories, solution members
 
 | Group | Observed projects / directories | Evidence | Status |
 |---|---|---|---|
-| Flash client source | `Source Flash` | ActionScript project metadata; main application `Source Flash.as`; source folder `src` | DISCOVERED |
+| Flash client source | `Source Flash` | ActionScript project metadata; many source modules; declared main application file is missing | PARTIAL |
 | Launcher family | `Source Launcher` | Gun321.Client, GunDaiVietLauncher, ZGunLauncher project files; launcher README | DISCOVERED |
-| Game runtime | `Game.Server`, `Game.Logic`, `Game.Base` | Included in main solution; source startup and references | ANALYZED-INITIAL |
+| Game runtime | `Game.Server`, `Game.Logic`, `Game.Base` | Included in main solution; source startup and client login flow | ANALYZED-INITIAL |
 | Road service host | `Road.Service` | Program/ConsoleStart creates and starts GameServer; service hosting action also exists | ANALYZED-INITIAL |
 | Fighting service | `Fighting.Service`, `Fighting.Server` | Program/ConsoleStart creates and starts FightServer | ANALYZED-INITIAL |
 | Center service | `Center.Service`, `Center.Server` | Program/ConsoleStart creates and starts CenterServer; WCF service startup | ANALYZED-INITIAL |
 | Shared business/data | `Bussiness`, `SqlDataProvider`, `Tank.Data` | Project files and project references | DISCOVERED |
-| Web/request endpoints | `Tank.Request` | Separate Request.sln; ASP.NET handler/page files and project references | DISCOVERED |
+| Web/request endpoints | `Tank.Request` | Separate Request.sln; ASP.NET handlers including Login.ashx | ANALYZED-INITIAL |
 | Admin web application | `GameAdmin` | AdminGunny.csproj, ASP.NET pages and Web.config | DISCOVERED |
 | Flash-related libraries | `Tank.Flash`, `Road.Flash` | Project files and references | DISCOVERED |
 | Launcher API | `Source Launcher/api` | composer.json identifies a PHP project and dependencies | DISCOVERED |
@@ -25,8 +25,9 @@ This classification is based on observed top-level directories, solution members
 
 - [RUNTIME_BOOTSTRAP.md](RUNTIME_BOOTSTRAP.md): executable startup paths, service roles, configured listeners, and peer connector topology.
 - [SERVER_PEER_LIFECYCLE.md](SERVER_PEER_LIFECYCLE.md): Center peer registration, Game↔Fighting bridge, room lifecycle, and reconnect behavior.
-- [PROTOCOL_TRANSPORT.md](PROTOCOL_TRANSPORT.md): TCP framing, packet header, RSA login exchange, packet dispatch domains, and security review observations.
+- [PROTOCOL_TRANSPORT.md](PROTOCOL_TRANSPORT.md): TCP framing, packet header, RSA login exchange, Game-client stream transform, and security review observations.
 - [PACKET_CATALOG.md](PACKET_CATALOG.md): initial packet handler maps for Game↔Center and Game↔Fighting, scoped by direction.
+- [CLIENT_LOGIN_FLOW.md](CLIENT_LOGIN_FLOW.md): Flash→Tank.Request→Center→Game login and credential handoff.
 
 ## Important distinction
 
@@ -34,8 +35,9 @@ The main solution `DDTank 3.0.sln` lists 11 projects. `Request.sln` lists 5 proj
 
 ## Next analysis
 
-- Trace packet payload schemas and state transitions.
+- Inspect SQL login stored procedures from a safely restored database.
+- Trace how launcher/site supplies RSA public key and account credential fields.
+- Catalogue packet payload schemas and state transitions.
 - Trace Game↔Fighting room/game lifecycle and reward persistence.
-- Audit packet integrity and optional stream encryption call sites.
-- Trace Flash login/request handlers and launcher integration.
-- Validate database schema and deployment artifacts.
+- Audit peer authentication and packet integrity.
+- Recover the missing Flash main application source.

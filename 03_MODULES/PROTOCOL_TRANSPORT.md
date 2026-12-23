@@ -47,8 +47,19 @@ TCP is a byte stream; the parser explicitly handles partial and coalesced packet
 
 The sender writes a checksum into the header. In the inspected receive path, `GSPacketIn.ReadHeader()` reads and discards the checksum field, and `StreamProcessor.ReceiveBytes()` does not compare it with a recomputed checksum before dispatch. This is a concrete integrity-validation concern in the reviewed path. Confirm whether another layer validates it before changing protocol behavior; do not assume the checksum currently protects received payloads.
 
-## 5. RSA login handshake
+## 5. RSA login handshakes
 
+There are distinct RSA handshakes for Game clients and server peers.
+
+### Game client
+- `GameClient` sets `Encryted = true`.
+- Flash `ByteSocket` also defaults to encrypted mode and starts with the shared initial 8-byte key.
+- Flash `GameSocketOut.sendLogin()` creates a timestamp, a random 8-byte stream key, and account/password text; it RSA-encrypts the login payload, sends the LOGIN packet, then switches the client stream key to the random value.
+- Game `UserLoginHandler` decrypts the login payload using `WorldMgr.RsaCryptor`, extracts the random 8-byte key, and calls `client.setKey()` before validating the account/password through Center WCF.
+
+This confirms the custom stream transform is active on the Game client connection. It is a proprietary stateful byte transform, not TLS.
+
+### Game ↔ Center and Game ↔ Fighting peers
 The Center and Fighting server-side `ServerClient.OnConnect()` implementations:
 - Generate an RSA key pair.
 - Send packet code 0 containing the public modulus and exponent.
@@ -59,7 +70,7 @@ Game-side connectors respond to packet code 0:
 - `LoginServerConnector` encrypts `serverId,serverName` and sends packet code 1 to Center.
 - `FightServerConnector` encrypts its configured `m_key` and sends packet code 1 to Fighting.
 
-The inspected code uses .NET RSA encryption with OAEP disabled. This documents the observed handshake only; it does not establish transport confidentiality or integrity for subsequent packets.
+The peer RSA exchange protects the login string in transit, but does not establish confidentiality or integrity for subsequent peer packets. No TLS is configured for these custom TCP socket paths in the inspected source.
 
 ## 6. Authentication validation concern
 
@@ -69,11 +80,13 @@ The reviewed Fighting `ServerClient.HandleLogin()` checks that the decrypted tex
 
 This may be an incomplete or legacy authentication design, but the inspected handlers do not demonstrate proof-of-possession of the configured shared key. Treat it as a high-priority security finding and trace all surrounding authentication/registration paths before remediation. Do not assume the XML `key` attribute alone authenticates a peer.
 
-## 7. Optional stream transformation
+## 7. Stream transform implementation
 
-`BaseClient` initializes `Encryted` to false. `StreamProcessor` contains conditional byte transformation using per-client 8-byte send/receive state, and `BaseClient.setKey()` / `SetFsm()` expose related state updates. The reviewed connector handshake paths do not themselves show these flags or keys being enabled. A repository-wide call-site audit is still required before concluding whether the transform is used by any client or deployment.
+`BaseClient` initializes its stream state using an 8-byte constant. The Game client explicitly enables `Encryted`, and `UserLoginHandler` replaces the initial key with the random 8-byte value sent inside the RSA-protected login payload. Flash `ByteSocket` mirrors the same key reset/synchronization flow and the matching send/receive transform.
 
-The WCF Center endpoint is configured with `netTcpBinding` security mode `None` in the checked-in Center.Service configuration. This is separate from the custom TCP packet protocol.
+The Game↔Center and Game↔Fighting peer connectors do not show the same `Encryted = true` activation in their reviewed constructors. Do not assume the Game-client transform also protects inter-service packets. A repository-wide audit of `Encryted`, `setKey`, and `SetFsm` remains necessary.
+
+The WCF Center endpoint is configured with `netTcpBinding` security mode `None` in the checked-in Center.Service configuration. This is separate from both custom TCP paths.
 
 ## 8. Initial packet domains
 
@@ -89,7 +102,7 @@ See [PACKET_CATALOG.md](PACKET_CATALOG.md) for the initial direction-scoped hand
 
 1. Trace every call site of `Encryted`, `setKey`, and `SetFsm` across the full source tree.
 2. Confirm whether checksum verification exists outside `StreamProcessor.ReceiveBytes()`.
-3. Determine whether server identity/shared-key validation is performed outside the inspected login handlers.
+3. Determine whether server identity/shared-key validation is performed outside the inspected peer login handlers.
 4. Document packet codes, payload field order, and state transitions for Game↔Center and Game↔Fighting.
-5. Identify the RSA key lifetime, replay protections, transport exposure, and whether any TLS tunnel is expected in deployment.
+5. Identify RSA key distribution, lifetime, replay protections, transport exposure, and whether any TLS tunnel is expected in deployment.
 6. Add protocol regression tests before changing packet framing, checksum, or encryption behavior.
