@@ -140,3 +140,17 @@ The tracked launcher provides a separate authentication/launch path:
 - Center ticket expiry: a periodic cleanup exists for `NotLogin` records. The validator method itself does not enforce expiry inline; cleanup cadence is controlled by configuration.
 - Launcher HTTPS validation: certificate validation is explicitly bypassed in the tracked client request helper. Treat as a high-priority transport security issue.
 - Launcher endpoint mapping: `/Launcher/Client` and `/Launcher/Client/PlayGame` server-side handlers remain unidentified; their relationship to the Tank.Request endpoints is unverified.
+
+
+## 15. Launcher PHP API and confirmed login bridge
+
+The PHP launcher API is present in `Source Launcher/api/`, resolving the earlier endpoint-location gap.
+
+- `login.php` validates account/password form fields, hashes the submitted password with uppercase MD5, queries `Mem_Account`, and returns XML containing active `Server_List` entries and launcher configuration. It does not inspect the launcher-supplied `key` parameter, and its account query does not visibly filter `IsBan`.
+- `playgame.php` repeats the account/password database check, loads the selected server row, generates a UUID, and calls that server's configured `LinkRequest` at `CreateLogin.aspx`. Its signed content is account, uppercase UUID, Unix timestamp, and an MD5 signature over those fields plus a configured shared key.
+- When `CreateLogin.aspx` returns `0`, `playgame.php` returns the server's `Loading.swf` URL with `user`, `key` (UUID), version, random constant, and config URL. This confirms the PHP → CreateLogin.aspx → PlayerManager cache → Flash launch handoff.
+- The launcher-supplied `key` parameter is also ignored by `playgame.php`; account validation is based on the database password comparison in this handler.
+- Flash `LoginStateView.creatLoginLoader()` generates a six-character lowercase temporary password, RSA-encrypts a payload containing account, current account password, temporary password, and selected nickname (preceded by a UTC timestamp structure), and posts it to `Tank.Request/Login.ashx`. It stores the same temporary password in `LoginAnalyzer.tempPassword`; successful login analysis copies it to `PlayerManager.Instance.Account.Password` for the later Game TCP login.
+- The PHP configuration contains hard-coded database credentials and integration secrets. Treat real committed values as exposed and rotate them; this document intentionally does not reproduce them.
+
+The remaining gap is the missing Flash main application/bootstrap source that reads the `Loading.swf` URL parameters and constructs `AccountInfo`, including its RSA public key. The PHP account queries also do not visibly include an `IsBan` predicate; confirm whether bans are enforced elsewhere before classifying that as a defect.
