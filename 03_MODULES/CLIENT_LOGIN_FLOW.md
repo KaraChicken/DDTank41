@@ -316,3 +316,33 @@ Until the recovered procedure text or a reproducible extraction artifact is atta
 2. Trace every call site of the password-taking `PlayerBussiness.LoginGame(username, password)` overload and determine whether any active web pre-login route uses it.
 3. Continue tracing the missing Flash bootstrap that supplies `AccountInfo.Account`, `AccountInfo.Password`, and `AccountInfo.Key`.
 4. Verify endpoint exposure and any upstream authentication/session boundary for `Login.ashx`; source code alone does not establish deployment reachability.
+
+
+## 19. Flash account bootstrap located in DDT.as (2026-12-24)
+
+The previous unresolved bootstrap boundary is now partially resolved by source inspection at the same immutable `Re-DDT` commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
+
+### Verified initialization chain
+
+- `Source Flash/src/ddt/DDT.as`, method `lunch(...)`: receives `param2` and `param3`, assigns them to instance fields `_user` and `_pass`, then calls `setup()`. It also calls `ConfigParaser.paras(...)` with stage `loaderInfo` and `_user`.
+- `DDT.startLoad(...)` is a second initialization entry on the class: it likewise assigns `param2` to `_user`, `param3` to `_pass`, parses configuration, then calls `setup()`.
+- `DDT.setup()`: if `_user` is empty, it redirects to the login path. Otherwise it creates `new AccountInfo()`, assigns `Account = _user`, `Password = _pass`, and assigns `Key = CrytoUtils.generateRsaKey(_loc1_, _loc2_)`; then it calls `PlayerManager.Instance.setup(accountInfo)`.
+- The RSA modulus string is hard-coded in `DDT.setup()` as `zRSdzFcnZjOCxDMkWUbuRgiOZIQlk7frZMhElQ0a7VqZI9VgU3+lwo0ghZLU3Gg63kOY2UyJ5vFpQdwJUQydsF337ZAUJz4rwGRt/MNL70wm71nGfmdPv4ING+DyJ3ZxFawwE1zSMjMOqQtY4IV8his/HlgXuUfIHVDK87nMNLc=`; the exponent string is `AQAB`.
+- `Source Flash/src/ddt/utils/CrytoUtils.as`: `generateRsaKey` Base64-decodes both strings, converts them to BigInteger values, and creates an `RSAKey`. `rsaEncry4` encrypts the supplied ByteArray with that key and Base64-encodes the result.
+- `Source Flash/src/ddt/manager/PlayerManager.as`: `setup(AccountInfo)` stores the object in `_account`; its `Account` getter returns the same object.
+- `Source Flash/src/login/LoginStateView.as`: consumes `PlayerManager.Instance.Account`, writes UTC date components followed by account, password, a generated six-character temporary password, and nickname into the request payload; encrypts it with `AccountInfo.Key`; posts it to `Login.ashx`.
+- `Source Flash/src/ddt/data/analyze/LoginAnalyzer.as`: after a successful HTTP response, replaces `PlayerManager.Instance.Account.Password` with the temporary password. This matches the subsequent staged Center credential model documented in section 18.
+
+### What is and is not resolved
+
+The source location that constructs `AccountInfo` and assigns its RSA public key is now identified: `DDT.setup()`. The key is embedded in the Flash source, rather than being parsed by `ConfigParaser` or `ServerConfigAnalyz`.
+
+The upstream caller that invokes `DDT.lunch()` or `DDT.startLoad()` and supplies the original `param2`/`param3` values is not yet identified. Therefore the source confirms where the values are stored and how they are used, but not the full upstream browser/loader handoff or the origin/authenticity of those values.
+
+`ConfigParaser.paras()` reads the Flash loader parameter `site` and parses site/path configuration; it does not initialize `AccountInfo` or set the RSA key. `StartupResourceLoader` loads server configuration and other resources after the account object has been set up; it is not the account bootstrap.
+
+### Next investigation
+
+1. Identify the caller of `DDT.lunch()` / `DDT.startLoad()` and trace where `param2` (username) and `param3` (password) originate, including the Loading SWF and browser embed/ExternalInterface boundary.
+2. Trace `PlayerManager.GetByUserIsFirst(name)` and the source of `newPwd` / login response handling end-to-end, ensuring the client/server password state transition is accurately represented.
+3. Separately recover the actual stored-procedure bodies from the SQL backups; the C# parameter contracts do not establish SQL-side authentication rules.
