@@ -94,3 +94,31 @@ Prioritize these checks before declaring a reproducible deployment:
 - The web pre-login concern is not a confirmed bypass until stored-procedure logic and upstream request provenance are reviewed.
 - Historical/previously observed URL references should be rechecked against the current source before being treated as live dependencies.
 - Runtime asset availability, external service availability, backup integrity, and production deployment topology remain UNVERIFIED.
+
+
+## 13. CreateLogin credential staging and legacy cache behavior
+
+Further source tracing identified the producer for `Tank.Request.PlayerManager` entries: `Tank.Request/CreateLogin.aspx.cs`.
+
+- The page decodes the `content` request parameter and calls `BaseInterface.UnEncryptLogin()`.
+- `UnEncryptLogin()` selects a site-specific `LoginKey_<site>` when configured, otherwise the general `LoginKey`. It verifies the signature as MD5 of the first three pipe-separated fields concatenated with that key. The first three fields are treated by the caller as account, password, and timestamp-like value.
+- No timestamp parsing, age limit, expiry, nonce, or replay check appears in `UnEncryptLogin()`.
+- After validation, the page trims/lowercases the account and password, applies site-prefix mapping through `GetNameBySite()`, then calls `PlayerManager.Add()`.
+- The `ValidLoginIP()` helper exists, but the call that would enforce it in `Page_Load()` is commented out.
+- `Global.Application_Start` invokes `PlayerManager.Setup()`, which reads the configured timeout and starts periodic removal of expired cache entries.
+
+The `PlayerManager` cache is not currently the actual password gate in `Login.ashx`: the `PlayerManager.Login(name, pwd)` call is commented out and the code executes `if (true)`. The handler uses `GetByUserIsFirst()` to compute `firstValidate`; after a successful existing-player login it calls `Update(name, newPwd)` but ignores the return value. `Update()` returns false when no cache entry exists. The cache therefore affects flow metadata/state, but its password comparison and timeout are not enforced by this HTTP handler.
+
+`LoginSelectList.ashx.cs` also reads a password parameter and discards it before querying login-list data by username. No authorization check is visible in that handler; external protection is unverified.
+
+### Security classification
+
+These are confirmed code observations, not proof of a working remote exploit:
+- IP allowlist enforcement is disabled at the `CreateLogin.aspx` call site.
+- The signed request's timestamp-like field is not checked for freshness in `UnEncryptLogin()`, creating a replay concern for captured valid signed content.
+- The HTTP login handler bypasses the legacy in-memory password comparison.
+- The original parsed password is not passed into `BaseInterface.CreateLogin()`; the handler passes `newPwd`.
+- Existing-account and account-activation outcomes depend on SQL procedures `SP_Users_LoginWeb` and `SP_Users_Active`, whose bodies have not been inspected.
+- Center validates the later TCP login against its in-memory staged account/password record. The inspected `ValidateLoginAndGetID()` neither checks record age nor consumes the record. `CreatePlayer()` assigns `LastTime`, but use of that timestamp elsewhere has not yet been exhaustively established.
+
+Do not label this a confirmed authentication bypass until the stored-procedure logic, signed-request caller, key custody, and deployment controls are audited. See [CLIENT_LOGIN_FLOW.md](../03_MODULES/CLIENT_LOGIN_FLOW.md).
