@@ -530,3 +530,58 @@ This closes the previously open browser-loader-to-DDT parameter mapping for the 
 
 1. Verify the exact deployed `config.xml` and server response shape for `LoginSelectList.ashx`; source proves the branch condition, but not which branch a particular account receives at runtime.
 2. Keep the SQL stored-procedure body recovery separate; the loader mapping does not resolve SQL-side authentication semantics.
+
+
+## 24. LoginSelectList role lookup and registration endpoints (2026-12-24)
+
+This section records the server-side role-list contract and separates the distinct account-registration and character-registration handlers. All source inspection in this section is against the immutable `Re-DDT` commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
+
+### LoginSelectList.ashx request and response
+
+- `Tank.Request/LoginSelectList.ashx.cs` reads and URL-decodes `Request["username"]` into the account-name variable.
+- It also reads and URL-decodes `Request["password"]`, but discards the result. No password comparison or authentication call occurs in this handler.
+- It calls `PlayerBussiness.GetUserLoginList(username)`.
+- If the returned array has length zero, the method returns from the `try`; the `finally` still executes and writes a `Result` element with `value="False"` and `message="Fail!"`.
+- Otherwise it iterates the returned `PlayerInfo[]`, adds a `FlashUtils.CreateUserLoginList(playerInfo)` item only when `NickName` is non-empty, then sets `value="True"` and `message="Success!"`.
+- The handler's root `Result` element only receives `value` and `message`. It does not set a root `total` attribute.
+
+### Database lookup and XML shape
+
+- `Bussiness/PlayerBussiness.cs`, `GetUserLoginList(string userName)`, creates one SQL parameter, `@UserName`, and invokes `SP_Users_LoginList` through `db.GetReader`.
+- Every returned row is converted through `InitPlayerInfo`; the handler itself does not select a character or calculate `IsFirst`.
+- `Road.Flash/Road.Flash/FlashUtils.cs`, `CreateUserLoginList(PlayerInfo info)`, serializes role fields including `ID`, `UserName`, `NickName`, `Grade`, `Repute`, `Sex`, `WinCount`, `TotalCount`, `IsFirst`, and `LastDate`.
+- `LastDate` is not read from the row in this serializer; it is emitted as `DateTime.Now.AddDays(-1.0)`. Therefore the current response does not expose the actual per-character last-login timestamp through this attribute.
+- The Flash `LoginSelectListAnalyzer` reads `Result.@total` into `totalCount`, reads `Item` children into its role vector, sorts by `LastDate`, and treats `value != "true"` as an analyzer error. Since the current Handler does not emit `total`, the client-side total count parses as zero. The role vector is populated from the actual `Item` elements and is not derived from `totalCount`.
+- Edge case: the handler sets `value="True"` when the database array is non-empty even if every row has an empty `NickName`, in which case it emits no `Item` elements. This differs from the zero-row case, which returns `value="False"`.
+
+### Registration endpoints are not interchangeable
+
+- `Tank.Flash/auth/register.ashx.cs` is a membership-account registration handler. It checks the session verification code, checks whether the username already exists, MD5-hashes the submitted password, and calls `MemberShipBussiness.CreateUsername(SiteTitle, username, password, email, "1", "MD5", sex)`. Its subsequent `PlayerBussiness.RegisterUser` character-creation block is commented out.
+- `Tank.Request/VisualizeRegister.ashx.cs` is a character-creation path. It reads `Name`, `Pass`, `NickName`, visual-style fields, and optional sex; validates required values, nickname byte length, and illegal characters; then calls `PlayerBussiness.RegisterPlayer`.
+- `PlayerBussiness.RegisterPlayer` calls stored procedure `SP_Users_RegisterNotValidate`, passing username, password, nickname, style IDs, colors, sex, and style validity days. Its return value is interpreted from the procedure return code.
+- `Tank.Request/AccountRegister.ashx.cs` is another distinct handler. It reads username/password, but the local variable `nickName` is also assigned from `Request["password"]`; it calls `PlayerBussiness.RegisterUser`, which invokes `SP_Account_Register`. Do not treat this as the VisualizeRegister character-creation path without tracing its caller.
+- `Tank.Request/API/Register.ashx.cs` is currently a stub: its former database registration body is commented out and its `finally` block writes literal `1`.
+
+### Authentication and evidence boundaries
+
+- The role-list endpoint is a username-keyed role lookup, not a second password check. The password parameter is accepted but unused.
+- The SQL implementation of `SP_Users_LoginList` is not present as readable SQL source in the tracked tree. The tree does contain database backup binaries: `Database/Db_Membership.bak`, `Database/Game34.bak`, and `Database/Player34.bak`. Their presence is evidence that backup artifacts exist, but their stored-procedure bodies have not yet been extracted or verified in this analysis.
+- This section does not establish the exact runtime call made by the decompiled `RegisterLuncher`; the corresponding ActionScript source is not tracked under `Source Flash/src`. The registration handlers above are independently verified server endpoints, not proof that a particular launcher invokes one of them.
+
+### Source references
+
+- `Tank.Request/LoginSelectList.ashx.cs`, blob `27ff57e1cc7b2766aadc0dd39c18bf9ae8102c3a`.
+- `Bussiness/PlayerBussiness.cs`, blob `1bfe75addb02dea990195d69e4fd5ef3b80eaba2`; relevant methods `GetUserLoginList`, `RegisterPlayer`, and `RegisterUser`.
+- `Road.Flash/Road.Flash/FlashUtils.cs`, blob `f7a912dca36081644fc5f631b8d875cc567dfd5e`.
+- `Source Flash/src/ddt/data/analyze/LoginSelectListAnalyzer.as`, blob `eb73e4040e26ebac74977558bd003a59846c592c`.
+- `Tank.Flash/auth/register.ashx.cs`, blob `5f1b070ad5b5bb63ad39b5bb873eb8b90699968c`.
+- `Tank.Request/VisualizeRegister.ashx.cs`, blob `9fa1f6f6b642b4d5f6a5101eabd54b6c76d1666b`.
+- `Tank.Request/AccountRegister.ashx.cs`, blob `bec9d3084d3c5de8ff2ff46ffc9b05050e7b1b36`.
+- `Tank.Request/API/Register.ashx.cs`, blob `a2bdeea42c3476bf081e61642be4a54057128734`.
+- Database backup artifacts: `Database/Db_Membership.bak` blob `6b4b09303f11440c92abd573a2dcefe344ab06de`; `Database/Game34.bak` blob `4cd5266afab94b648340c22a6dfaada6dd28e25b`; `Database/Player34.bak` blob `87ec1fb2f6b2fac0549d5b70aab2b38ebc76a956`.
+
+### Next investigation
+
+1. Recover and inspect the ActionScript implementation of `RegisterLuncher` from the exact matching loader binary or a binary-identical decompilation mirror, and record its actual request URLs and parameters.
+2. Determine whether the SQL Server backup artifacts can be restored or otherwise parsed in an isolated environment; prioritize extracting `SP_Users_LoginList`, `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_RegisterNotValidate`.
+3. Compare the actual stored-procedure definitions with the C# parameter bindings before making any claims about password verification or account activation.
