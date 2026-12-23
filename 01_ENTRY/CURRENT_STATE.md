@@ -55,6 +55,8 @@ Phase 3 — Special findings, runtime bootstrap, custom TCP transport, peer life
 ## Next step
 Trace the launcher/site RSA payload generation and inspect SQL authentication procedures. In parallel, finish Game↔Fighting room/game payload schemas and identify the missing Flash main application source.
 
+## Additional confirmed login tracing
+
 - Traced `Tank.Request/CreateLogin.aspx.cs` as the producer of `PlayerManager.Add()` entries.
 - Confirmed `CreateLogin.aspx` verifies an MD5 signature over account/password/timestamp-like value plus configured shared key, but does not check timestamp freshness in `UnEncryptLogin()`.
 - Confirmed the `CreateLogin.aspx` IP allowlist call is commented out.
