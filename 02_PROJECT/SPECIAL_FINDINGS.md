@@ -167,3 +167,30 @@ The C# caller contract is confirmed, but the stored-procedure bodies are not:
 Consequently, the existence of `SP_Users_Login` is not evidence that the HTTP `Login.ashx` route validates the original password. The decision logic inside `SP_Users_LoginWeb` and `SP_Users_Active` remains unknown.
 
 The repository has three SQL Server backup files (`Db_Membership.bak`, `Game34.bak`, `Player34.bak`) but no tracked SQL script, DACPAC, or BACPAC. The GitHub file-fetch interface cannot read the binary backup blobs (it accepts UTF-8 text only), so backup metadata and procedure definitions have not been inspected. Obtain the binary backups in an isolated environment and inspect/restore them with compatible SQL Server tooling before drawing conclusions; never restore them over a live game database.
+
+
+## 15. SQL procedure evidence changes the login security assessment
+
+The previously unknown player-database procedures were recovered from `Database/Player34.bak` by read-only inspection of its SQL Server backup contents (not by restoring the database).
+
+### Confirmed `SP_Users_LoginWeb` behavior
+
+- Selects `Sys_Users_Detail` by account name and nickname.
+- Does not compare the supplied password with a stored password.
+- Declares `@FirstValidate` but never references it in the recovered procedure body.
+- Updates the stored `PassWord` to the supplied `@Password` for normal existing rows. The C# caller supplies a literal empty string.
+- For `IsExist=0`, only reactivates the row when its forbid date is already in the past; a future forbid date does not take this update path.
+
+### Confirmed `SP_Users_Active` behavior
+
+- Refuses to insert if any player row already exists for the account name.
+- Otherwise creates a new player row and related fight/VIP/experience/daily-log records in a transaction.
+- Does not validate an existing account's prior password.
+
+### Security consequence
+
+The traced `Login.ashx` path ignores the parsed original password: its PlayerManager password check is commented out, it calls `CreateLogin(name,newPwd,...)`, and the SQL caller supplies `@Password=""`. The recovered `SP_Users_LoginWeb` body does not perform password authentication and does not use `@FirstValidate`. When the row is returned, `BaseInterface.CreateLogin()` stages the caller-supplied `newPwd` in Center, which is later checked by Game TCP LOGIN.
+
+This confirms a serious source-level authentication gap in the inspected HTTP pre-login path. It becomes a remotely exploitable account-takeover path if an untrusted caller can reach `Login.ashx` and construct its RSA-encrypted request; the corresponding public-key availability and deployment access controls still need confirmation. The separate Launcher PHP password check does not, by itself, prove that the subsequent `Login.ashx` call is bound to the authenticated launcher session.
+
+The procedure text was extracted from backup data, not verified by executing a restore. Triggers, SQL permissions, and runtime database differences remain unverified. See [CLIENT_LOGIN_FLOW.md](../03_MODULES/CLIENT_LOGIN_FLOW.md) for the complete call chain.
