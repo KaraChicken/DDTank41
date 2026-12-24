@@ -137,7 +137,7 @@ The tracked Re-DDT `Database` directory contains only `Player34.bak`, `Game34.ba
 
 The 549-module catalog is complete only for the three exported databases, not for all database dependencies referenced by this source tree. A fourth reporting/count database named `Db_Count` is a strong candidate for the missing CountBussiness procedures and five Log_* tables because the legacy backup web config explicitly names it and none of those objects exist in the three catalogs. This mapping remains a **reasonable inference**, not a confirmed database restore or object definition.
 
-The external repository also has a separate `research/6600/db/Db_Count6600` catalog for a different 6600-era version. It is a cross-version lead only; do not import its schema or procedure bodies as DDTank 4.1 facts.
+The external repository also has a separate `research/6600/db/Db_Count6600` catalog for a different 6600-era version. It is a cross-version lead only; do not import its schema or procedure bodies as DDTank 4.1 facts. A direct catalog parse of that 6600-era database shows 68 tables and 298 modules; its table list includes `Count_Content`, `Count_FightInfo`, `Count_SystemPay`, `Log_Fight`, `Log_Item`, `Log_Money`, and `Log_Server`. It does not expose the exact four CountBussiness procedure names in this DDTank41 source, and it does not list `Log_DropItem`. This supports the general fourth-count-database architecture, but is not evidence for DDTank 4.1 table columns or procedure bodies.
 
 ### New priority
 
