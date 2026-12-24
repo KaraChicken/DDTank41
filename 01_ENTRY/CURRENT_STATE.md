@@ -130,7 +130,7 @@ Continue SQL data-format reverse engineering by tracing AddStore and DeleteGoods
 - Source Flash/src/latentEnergy/LatentEnergyManager.as reads the same packet fields in the same order and assigns them to InventoryItemInfo. Source Flash/src/ddt/data/goods/InventoryItemInfo.as declares the two strings with default 0,0,0,0 and the end-time Date field.
 - AbstractInventory.UpdateItem only marks the changed inventory slot (or removes an item when Count <= 0); it does not call SQL. GamePlayer.UpdateItem delegates to the inventory.
 - GameServer.InitGlobalTimer schedules SaveTimerProc at Configuration.DBSaveInterval minutes. SaveTimerProc iterates online players and calls SaveIntoDatabase. GamePlayer.SaveIntoDatabase calls SaveToDatabase on EquipBag, PropBag, ConsortiaBag, BankBag, CardBag, and StoreBag.
-- PlayerInventory.SaveToDatabase persists dirty existing items with UpdateGoods and new items with AddGoods. Removed existing items in m_removedList are also sent through UpdateGoods; the list is cleared after the loop. PlayerInventory.RemoveItem sets IsExist=false and queues the item, so this observed removal path is a soft-state update rather than a call to SP_Users_Items_Delete. TakeOutItem queues an item after changing its place/bag location; its exact SQL meaning depends on the values passed by the stored procedure.
+- PlayerInventory.SaveToDatabase persists dirty existing items with UpdateGoods and new items with AddGoods. Removed existing items in m_removedList are also sent through UpdateGoods; the list is cleared after the loop. PlayerInventory.RemoveItem sets IsExist=false and queues the item. This earlier C#-only note described the caller state, not the final SQL effect; Section 51 later shows the matching Player34 T-SQL Update procedure physically deletes on the three-field sentinel. The C# / SQL parameter mismatch means successful runtime deletion is not established. TakeOutItem queues an item after changing its place/bag location; Section 51's exported SQL predicts a detached-row update when IsExist remains true.
 - PlayerInventory.SaveToDatabase ignores the bool results from AddGoods/UpdateGoods and clears m_removedList regardless. UpdateGoods itself sets IsDirty=false after RunProcedure even if that wrapper returns false. This is a confirmed persistence-retry weakness at the C# layer; the database-side result semantics remain unknown.
 - The normal PlayerInventory save loop does not use DeleteGoods. This does not prove that no other caller uses DeleteGoods.
 - Road.Flash/FlashUtils.CreateGoodsInfo emits a 24-attribute Item XML projection and omits the latent-energy fields and Blood. The Flash client receives live latent-energy changes through the separate LATENT_ENERGY packet path above. How latent-energy values are initially populated on login or inventory load remains unresolved.
@@ -217,7 +217,7 @@ Next: exhaustively trace all item-procedure callers (especially AddStore and Del
 
 
 
-## Exact SQL Server item procedures recovered from the matching Player34 backup — Section 51
+## Exact SQL Server item procedures from the matching Player34 backup export — Section 51
 
 - This supersedes the Section 50 caveat that only a translated MariaDB derivative was available. SQL Server T-SQL source files are present in the external restored-backup export at thurdev/ddtank-reborn/research/db/Project_Player34/schema/procedures/. The investigation did not itself restore the raw `.bak` or extract procedure bodies directly from its binary contents.
 - Backup identity is verified, not inferred: KaraChicken/DDTank41 FILE_INDEX.json records Database/Player34.bak blob SHA 87ec1fb2f6b2fac0549d5b70aab2b38ebc76a956 and size 15,894,016 bytes. The pnkl1999/DDTank41 Git tree at commit 7fcb55290e4c7aabd6887d3c1ccd2621b5080924 records the exact same path, blob SHA, and size. This is the same commit SHA used as the Re-DDT source baseline. The ddtank-reborn research HOWTO documents restoring vendor/DDTank41/Database/Player34.bak as Project_Player34; its 00-summary says the export was generated from restored SQL Server backups and identifies Player34 as SQL Server 2019 (v904), backup date 2022-09-14, with 73 tables, 307 procedures, 15 views, 8 functions in its summary (the later catalog parse records 7 scalar functions), and 0 triggers.
@@ -685,10 +685,29 @@ The three public `BeginExecuteNonQuery` overloads do not share the same executio
 - Translated MariaDB derivative: corroborative cross-version evidence only; superseded for the five item procedures where Section 51's SQL Server T-SQL export is available.
 - Unrecovered Game34/Db_Membership bodies, count procedures, log-table schema, live database state, permissions, and deployment-specific modifications: UNKNOWN until separately evidenced.
 
-### Cleanup actions still outstanding
+### Cleanup actions recorded at the time of this audit
 
-- Add a supersession banner to `03_MODULES/SQL_ITEM_PERSISTENCE.md` pointing to CURRENT_STATE Sections 50–51 and retain it only as the C# call-contract companion.
-- Correct the stale direct-binary-extraction wording in CURRENT_STATE and SPECIAL_FINDINGS; preserve the historical correction trail rather than deleting provenance history.
-- Update the opening CURRENT_STATE status and MODULE_INDEX next-step notes to reflect that Player34 item procedure/schema export exists, while other database areas remain incomplete.
-- Reconcile the duplicated SQL-authentication status in CLIENT_LOGIN_FLOW so the earlier “evidence conflict unresolved” text is explicitly superseded by the later independent-export section, without upgrading that export to direct raw-backup extraction.
-- Re-DDT remains read-only. This audit is committed only to AI-KNOWLEDGE.
+The documentation cleanup was subsequently completed and verified in Section 60. The audit findings above remain as a historical record of what was inconsistent at that point. Re-DDT remains read-only; all cleanup changes were committed only to AI-KNOWLEDGE.
+
+
+## Section 60 — Cross-document evidence reconciliation (2026-12-24)
+
+### Documentation updates completed
+
+- Updated the opening status to distinguish the Player34 item SQL evidence and external login SQL-export evidence from the still-unreconstructed majority of database modules and the unknown live-deployment state.
+- Corrected the login-procedure provenance in CURRENT_STATE and SPECIAL_FINDINGS: the SQL bodies came from the external `thurdev/ddt-reborn` restored-backup export; raw `.bak` binary-string inspection exposed object-name metadata only. The Player34 backup blob identity match supports provenance but does not mean this investigation directly extracted SQL bodies from the backup.
+- Corrected the canonical catalog counts to 510 procedures, 22 views, 15 scalar functions, and 2 table-valued functions. The earlier Project_Player34 count of 8 scalar functions / aggregate 16 is superseded by the later direct catalog-module parse recording 7 / aggregate 15.
+- Added a supersession banner and updated the item removal interpretation in SQL_ITEM_PERSISTENCE.md. The C# caller queues a three-field sentinel; the exported Player34 Update procedure's matching branch is a physical DELETE, while SP_Users_Items_Delete itself is a soft delete. The C# / SQL parameter mismatch still prevents claiming successful runtime persistence.
+- Updated MODULE_INDEX to direct future work toward repository-wide procedure-call reconciliation and safe validation of the external export.
+- Reconciled the earlier Section 43 item-removal wording as historical C#-only interpretation, superseded by Section 51's SQL-side evidence.
+
+### Verification boundaries
+
+- The external SQL export remains strong database-side evidence, not proof of the currently deployed database or build.
+- The raw Player34 backup has not been independently restored or parsed in this investigation; Game34 and Db_Membership procedure bodies remain unreconstructed here.
+- The login-flow document's earlier contradictory sections are explicitly marked as superseded by its later independent-export section; raw-backup extraction provenance is not upgraded.
+- No changes were made to Re-DDT or main. The only target remains AI-KNOWLEDGE.
+
+### Next research target
+
+Continue repository-wide SQL call-site reconciliation against the 549 catalogued modules (510 procedures, 22 views, 15 scalar functions, 2 table-valued functions), then prioritize unresolved database contexts: CountBussiness's four count procedures, ItemRecordBussiness's five bulk-copy tables, and Game34 / Db_Membership call sites. Preserve the distinction between external export evidence and live deployment facts.
