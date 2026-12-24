@@ -711,3 +711,28 @@ The documentation cleanup was subsequently completed and verified in Section 60.
 ### Next research target
 
 Continue repository-wide SQL call-site reconciliation against the 549 catalogued modules (510 procedures, 22 views, 15 scalar functions, 2 table-valued functions), then prioritize unresolved database contexts: CountBussiness's four count procedures, ItemRecordBussiness's five bulk-copy tables, and Game34 / Db_Membership call sites. Preserve the distinction between external export evidence and live deployment facts.
+
+
+## Section 61 — SQL logging/count persistence audit (2026-12-24)
+
+Detailed module record: `03_MODULES/SQL_LOG_PERSISTENCE.md`.
+
+### Confirmed source findings
+
+1. **Two distinct write channels.** `CountBussiness` calls four stored procedures through `SqlHelper`; `ItemRecordBussiness` uses SqlBulkCopy for `Log_Item`, `Log_Money`, `Log_Fight`, `Log_DropItem`, and `Log_Server`. Their configuration and transaction paths are separate.
+2. **Runtime config gap.** Tracked Road.Service Debug/Release executable configs and Center.Service Debug/Release executable configs do not define `countDb`, although both service processes reach ItemRecordBussiness. The only inspected tracked config containing `countDb` is `GameAdmin/Backup/Web.config`, which is a different application. ItemRecordBussiness constructs SqlBulkCopy before its local try block. This is a high-confidence deployment/configuration defect candidate, not proof of the live process config.
+3. **Game record timer not instantiated in GameServer.** `GameServer.InitGlobalTimer` only changes `m_saveRecordTimer` if already non-null; no assignment/construction of that timer exists in the inspected GameServer class. `SaveRecordProc` has no call site in that class, and `GameServer.Stop` disposes the timer if present but does not issue a final SaveRecordProc call.
+4. **Center Log_Server producer omission.** CenterServer does create a periodic record timer and calls LogMgr.Save. However, Center.Server's LogMgr increments RegCount from ActivePlayer, then resets it during Save and passes m_LogServer to BulkCopy without creating a DataRow. A scan of all Center.Server C# files found no m_LogServer.Rows.Add call.
+5. **Log_Money mapping drift.** The Game LogMgr DataTable has 16 columns. Its 16-value LogMoneyAdd overload supplies Offer and Medal in the reverse order of the DataTable column definitions. ItemRecordBussiness maps only source ordinals 0–14, and several ordinals map to destination columns with different names/semantics; source ordinal 15 is unmapped. The older overload constructs a 15-element array but does not append it to the DataTable.
+
+### Confidence and unknowns
+
+- The C# timer, producer, and ordinal mapping observations are directly source-confirmed at Re-DDT commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
+- Missing `countDb` in tracked service configs creates a high-risk null connection-string path; actual deployment may inject or replace configuration outside the repository.
+- Target Log_* table DDL is not yet recovered, so no claim is made about final SQL column types or exact server-side insertion outcome.
+- CountBussiness.SetConfig and all four count procedure call sites are not yet fully reconciled. The Road.Service `CountRecord=true` setting alone does not prove the static CountBussiness fields are initialized.
+- External code could theoretically populate the public Center m_LogServer DataTable or invoke GameServer.SaveRecordProc; no such tracked call site was found in the inspected modules.
+
+### Next investigation
+
+Trace CountBussiness.SetConfig and its four public method call sites across all projects; recover the exact DDL for the five Log_* tables; reconcile LogMoneyAdd overload callers; inspect runtime configuration provenance; and then map every discovered procedure/table operation to the 549 catalogued database modules. Re-DDT remains read-only; this research is committed only to AI-KNOWLEDGE.
