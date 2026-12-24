@@ -12,7 +12,7 @@ Status: C# producer, scheduling, bulk-copy mappings, and tracked runtime configu
 
 | C# method | Procedure | Input contract |
 |---|---|---|
-| `InsertContentCount` | `Modify_Count_Content` | 23 values from `clientInfos`, followed by operation literal `Insert` |
+| `InsertContentCount` | `Modify_Count_Content` | 21 `clientInfos` values (including the concatenated `ScreenWidth + ScreenHeight` string), followed by operation literal `Insert` — 22 arguments total |
 | `InsertGameInfo` | `SP_Insert_Count_FightInfo` | app/sub/server IDs, begin/end, user count, map, money, gold, users |
 | `InsertServerInfo` | `SP_Insert_Count_Server` | app/sub/server IDs, user count, game count, timestamp |
 | `InsertSystemPayCount` | `SP_Insert_Count_SystemPay` | app/sub IDs, consumer, money, gold, consumer types, timestamp |
