@@ -557,3 +557,78 @@ The three public `BeginExecuteNonQuery` overloads do not share the same executio
 - Trace the origin and lifecycle of the connection string passed to SetConfig, then map each count procedure against the three recovered catalogs without assigning an unverified database.
 - Continue the separate ItemRecordBussiness caller/configuration trace for `countDb` and the five bulk-copy destinations.
 - Re-DDT remains read-only. This section is committed only to AI-KNOWLEDGE.
+
+
+## Section 58 — ItemRecordBussiness callers and periodic log persistence pipeline
+
+### Exact source boundary
+
+- Application sources are read from the immutable Re-DDT baseline commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
+- Files and blob identities:
+  - `Game.Server/Statics/LogMgr.cs`: `ce23bee60367cddebec688358d171bd73ec8b18e`
+  - `Game.Server/GameServer.cs`: `f9a2f9bad74ce4f269501341bfc6fa816d9820fd`
+  - `Center.Server/Statics/LogMgr.cs`: `b8929cb7b1ab24173f6805c1fc9c55489ff069a8`
+  - `Center.Server/CenterServer.cs`: `18499f99a55d701eba8db52d9f1d6580509108ff`
+  - `Center.Server/CenterServerConfig.cs`: `6cfe47810c0145987501beac90d92af96f29cacb`
+  - `Bussiness/ItemRecordBussiness.cs`: `92b61bf6ae85a8dbdad31abb665073729cebf3db`
+
+### Confirmed Game.Server log pipeline
+
+- `Game.Server.GameServer.InitGlobalTimer` configures the record-save timer from `Configuration.SaveRecordInterval * 60 * 1000`.
+- `GameServer.SaveRecordProc` invokes `Game.Server.Statics.LogMgr.Save()`.
+- `LogMgr.Save()` creates one `ItemRecordBussiness` instance and calls the save methods for:
+  - `Log_Item`
+  - `Log_Money`
+  - `Log_Fight`
+  - `Log_DropItem`
+- Those methods route to `ItemRecordBussiness.LogItemDb`, `LogMoneyDb`, `LogFightDb`, and `LogDropItemDb`, each using SqlBulkCopy with `ConfigurationManager.AppSettings["countDb"]`.
+- The log manager maintains in-memory DataTables and passes them to the bulk-copy methods. The DataTables are initialized with explicit column definitions; their order is significant because ItemRecordBussiness maps source columns by ordinal to destination column names.
+- This establishes a concrete Game.Server caller chain: timer -> SaveRecordProc -> LogMgr.Save -> ItemRecordBussiness -> SqlBulkCopy -> four Log_* tables.
+
+### Confirmed Center.Server log pipeline
+
+- `Center.Server.CenterServer` configures a separate save-record timer using `_config.SaveRecordInterval * 60 * 1000`.
+- Its `SaveRecordProc` invokes `Center.Server.Statics.LogMgr.Save()`.
+- Center LogMgr creates an `ItemRecordBussiness` and calls `LogServerDb(m_LogServer)`.
+- `LogServerDb` bulk-copies into the fifth destination, `Log_Server`, also using `ConfigurationManager.AppSettings["countDb"]`.
+- Center LogMgr's DataTable defines the source columns `ApplicationId`, `SubId`, `EnterTime`, `Online`, and `Reg`; ItemRecordBussiness maps those source ordinals to the destination names.
+- This establishes a separate Center.Server caller chain: timer -> SaveRecordProc -> Center LogMgr.Save -> ItemRecordBussiness.LogServerDb -> SqlBulkCopy -> Log_Server.
+
+### Consolidated bulk-copy destination inventory
+
+| Caller subsystem | Destination | Source columns mapped by ordinal |
+|---|---|---|
+| Game.Server | Log_Item | ApplicationId, SubId, LineId, EnterTime, UserId, Operation, ItemName, ItemID, AddItem, BeginProperty, EndProperty, Result |
+| Game.Server | Log_Money | ApplicationId, SubId, LineId, MastType, SonType, UserId, EnterTime, Moneys, Gold, GiftToken, Offer, OtherPay, GoodId, ShopId, Datas |
+| Game.Server | Log_Fight | ApplicationId, SubId, LineId, RoomId, RoomType, FightType, ChangeTeam, PlayBegin, PlayEnd, UserCount, MapId, TeamA, TeamB, PlayResult, WinTeam, Detail |
+| Game.Server | Log_DropItem | ApplicationId, SubId, LineId, UserId, ItemId, TemplateID, DropId, DropData, EnterTime |
+| Center.Server | Log_Server | ApplicationId, SubId, EnterTime, Online, Reg |
+
+- The exact SQL table definitions and destination column types/nullability/indexes are not established by the C# mappings alone. They must be matched to a recovered catalog or another verified schema source.
+- SqlBulkCopy uses `SqlBulkCopyOptions.UseInternalTransaction` in these methods, so each bulk-copy operation requests an internal transaction. This does not establish a single transaction spanning all five tables or both server processes.
+
+### Failure and data-retention behavior to investigate
+
+- The Game.Server and Center.Server log managers retain rows in in-memory DataTables until the bulk-copy methods act on them.
+- The ItemRecordBussiness methods generally clear their DataTables in finally blocks after the write attempt; the methods return false on failure. Therefore a failed write can still discard the in-memory batch. This is a source-level data-loss risk, not proof of a production incident.
+- The five bulk-copy methods suppress or log exceptions rather than propagating them to the timer caller. Some methods only log when the log level is enabled; `LogMoneyDb` suppresses exceptions without logging.
+- The periodic save interval is configured independently in Game.Server and Center.Server. The actual deployed interval values and whether timer callbacks overlap require configuration/runtime validation.
+
+### Relationship to CountBussiness
+
+- This confirms ItemRecordBussiness is actively wired into two server-side periodic log pipelines in the source tree.
+- It does not establish any call to `CountBussiness.SetConfig` or prove that CountBussiness's injected connection string equals the `countDb` appSetting.
+- The count-procedure subsystem and the SqlBulkCopy log subsystem remain separate until a configuration source explicitly links them.
+
+### Confirmed / inferred / unknown
+
+- Confirmed: Game.Server and Center.Server each invoke ItemRecordBussiness from periodic LogMgr.Save pipelines; all five Log_* destinations and their source-column ordinal mappings; use of SqlBulkCopy with UseInternalTransaction.
+- Strongly inferred: a SqlBulkCopy exception can lead to loss of the current in-memory batch because the DataTables are cleared in finally blocks even on failure.
+- Unknown: the deployed countDb value, actual destination database, exact destination table schemas, runtime save intervals, and whether operational deployment patches change these paths.
+
+### Next investigation
+
+- Match the five Log_* destination schemas to all recovered SQL catalogs and any remaining database artifacts; do not assume they belong to Player34, Game34, or Membership.
+- Trace every `CountBussiness` reference and `SetConfig` call separately from the confirmed ItemRecordBussiness path.
+- Inspect all timer callback and shutdown paths for ordering, overlap, flush guarantees, and whether unsaved in-memory batches can be lost.
+- Re-DDT remains read-only. This section is committed only to AI-KNOWLEDGE.
