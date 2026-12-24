@@ -482,3 +482,78 @@ The three catalog JSON files at reference commit 3fb6dd212765dc142f2d5d78ff0e3ad
 - The full 2,458-file tree is available, but a complete repository-wide call-site parse is still pending. Next audit all database wrapper consumers and helper APIs, including `DAL.SqlHelper`, then classify literal procedure names against the 549 restored modules and parse direct SQL text for table/view/function references.
 - Continue tracing CountBussiness.SetConfig, the separate count connection string, ItemRecordBussiness callers, and possible additional count/log backups. Preserve the distinction between CountBussiness's injected SqlHelper connection and ItemRecordBussiness's `countDb` appSetting.
 - Re-DDT remains read-only. This section is committed only to AI-KNOWLEDGE.
+
+
+## Section 57 — DAL.SqlHelper execution semantics and stored-procedure parameter discovery
+
+### Exact source boundary
+
+- Application sources are read from the immutable Re-DDT baseline commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
+- Files and blob identities:
+  - `SqlDataProvider/DAL/SqlHelper.cs`: `e7bf430cc3b1a16d71c3372eedbb99311277c297`
+  - `SqlDataProvider/DAL/SqlHelperParameterCache.cs`: `8cae70af2b8bbc8a9b88f525f640c13b5ac35671`
+  - `Bussiness/CountBussiness.cs`: `e1ab4b2f3296d11e56cde72cb74894090e75ac34`
+  - `Bussiness/ItemRecordBussiness.cs`: `92b61bf6ae85a8dbdad31abb665073729cebf3db`
+  - `Game.Server/GameServerConfig.cs`: `a430e57b4dfb5708728c361e70a23777b83579df`
+  - `Road.Service/App.config`: `4a3d23cac1fc94b98a2f1af57f0233075ac57bb0`
+  - `Tank.Request/Web.config`: `456a77cda6ac6a43ebb1e36c06fcca6a383e9aa0`
+- Research branch was verified before writing at `ab7d5d316b558738fb9d944eed1e9ffc4a16c866`. Only AI-KNOWLEDGE is modified.
+
+### SqlHelper API surface
+
+- Public static method inventory from the source contains these execution families:
+  - `ExecuteNonQuery`
+  - `ExecuteDataset`
+  - `ExecuteReader`
+  - `ExecuteScalar`
+  - `ExecuteXmlReader`
+  - `BeginExecuteNonQuery`
+  - plus `AssignParameterValues` overloads.
+- Most execution families have overloads for connection strings, existing `SqlConnection`, or `SqlTransaction`; the command-text overloads accept `CommandType` and therefore support both `StoredProcedure` and `Text`.
+- The helper is consequently a general ADO.NET execution layer, not merely a stored-procedure wrapper. A full database dependency inventory must include direct SQL text, result shape, transaction use, and bulk-copy operations in addition to procedure names.
+- `PrepareCommand` opens the supplied connection if needed, sets command text/type and optional transaction, then attaches the supplied parameter array.
+
+### Confirmed BeginExecuteNonQuery naming/behavior discrepancy
+
+The three public `BeginExecuteNonQuery` overloads do not share the same execution semantics:
+
+1. `BeginExecuteNonQuery(SqlConnection, CommandType, string, SqlParameter[])` invokes `SqlCommand.BeginExecuteNonQuery()`.
+2. `BeginExecuteNonQuery(string connectionString, CommandType, string, SqlParameter[])` opens a connection but delegates to `ExecuteNonQuery`, which invokes synchronous `SqlCommand.ExecuteNonQuery()`.
+3. `BeginExecuteNonQuery(string connectionString, string spName, object[])` discovers/assigns parameters and then delegates to synchronous `ExecuteNonQuery`; its no-parameter branch also calls synchronous `ExecuteNonQuery`.
+
+- `Bussiness.CountBussiness` calls overload 3 for all four literal procedure names: `Modify_Count_Content`, `SP_Insert_Count_FightInfo`, `SP_Insert_Count_Server`, and `SP_Insert_Count_SystemPay`.
+- Therefore those CountBussiness calls are synchronous in this source revision despite the method name. They should not be classified as asynchronous database writes.
+- The true `SqlConnection` overload starts asynchronous execution but returns void, keeps the command only in a local variable, clears its parameters immediately, and provides no callback/state/completion handling in this helper. This is a confirmed implementation risk requiring a separate runtime/API compatibility review; actual failure behavior is not asserted here.
+- CountBussiness catches exceptions around each call and logs them. Its caller-visible behavior therefore differs from an uncaught SQL exception path.
+
+### Stored-procedure parameter discovery and cache
+
+- `SqlHelperParameterCache.DiscoverSpParameterSet` opens a SQL connection, sets `CommandType.StoredProcedure`, and calls `SqlCommandBuilder.DeriveParameters`.
+- The return-value parameter is removed by default.
+- Cache keys combine the connection string and procedure name; the optional return-value mode adds a suffix.
+- The cache is a synchronized static Hashtable. Returned parameter arrays are cloned before use.
+- `AssignParameterValues(SqlParameter[], object[])` requires the number of supplied values to equal the discovered parameter count; otherwise it throws `ArgumentException("Parameter count does not match Parameter Value count.")`.
+- This is a separate invocation mode from manually supplied `SqlParameter[]` used by `Sql_DbObject`. Future C#/SQL signature reconciliation must identify which mode each call site uses.
+- The first call for a procedure/connection key performs metadata discovery against the live database. Consequently, behavior can depend on the actual target database's procedure signature, not only the checked-in source catalog.
+
+### Count subsystem boundaries retained
+
+- `CountBussiness.SetConfig(connectionString, appID, subID, serverID, countRecord)` only assigns static fields. It does not itself read a configuration file or construct a connection string.
+- `Game.Server/GameServerConfig.cs` declares an `AppID` and a `CountRecord` configuration property, but the inspected `GameServerConfig.Load`, `GameServer.Start`, `Road.Service` startup paths do not establish a `CountBussiness.SetConfig` call.
+- `Road.Service/App.config` contains `CountRecord=true`; `Tank.Request/Web.config` contains `CountRecord=false`. These settings alone do not prove that either host calls `CountBussiness.SetConfig`, nor do they identify the injected count connection string.
+- The complete repository-wide call-site search for `CountBussiness.SetConfig` remains open. No claim is made that the method has zero callers.
+- `ItemRecordBussiness` continues to use the separate `ConfigurationManager.AppSettings["countDb"]` connection string for SqlBulkCopy into five Log_* tables. This is not the same mechanism as CountBussiness's injected static `ConnectionString`.
+- Do not infer that the CountBussiness connection and ItemRecordBussiness `countDb` point to the same database.
+
+### Confirmed / inferred / unknown
+
+- Confirmed: SqlHelper method families and overload bodies; the three distinct BeginExecuteNonQuery behaviors; CountBussiness's use of the string/SP-name overload; DeriveParameters/cache/clone/parameter-count behavior; separate countDb use in ItemRecordBussiness.
+- Strongly inferred: CountBussiness calls can block their calling thread while SQL executes, because their exact overload resolves to synchronous ExecuteNonQuery.
+- Unknown: all SetConfig call sites, the runtime source/value of the injected CountBussiness connection string, the target database and schemas for the four count procedures, whether the true async SqlConnection overload is used elsewhere, and whether deployed binaries/configuration differ from this source baseline.
+
+### Next investigation
+
+- Complete a repository-wide reference scan for `CountBussiness.SetConfig`, `CountBussiness`, and all `SqlHelper` entry points, including dynamic/indirect calls.
+- Trace the origin and lifecycle of the connection string passed to SetConfig, then map each count procedure against the three recovered catalogs without assigning an unverified database.
+- Continue the separate ItemRecordBussiness caller/configuration trace for `countDb` and the five bulk-copy destinations.
+- Re-DDT remains read-only. This section is committed only to AI-KNOWLEDGE.
