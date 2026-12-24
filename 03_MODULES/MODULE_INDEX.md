@@ -29,7 +29,8 @@ This classification is based on observed top-level directories, solution members
 - [PACKET_CATALOG.md](PACKET_CATALOG.md): initial packet handler maps for Game↔Center and Game↔Fighting, scoped by direction.
 - [CLIENT_LOGIN_FLOW.md](CLIENT_LOGIN_FLOW.md): Flash→Tank.Request→Center→Game login and credential handoff.
 - [SQL_ITEM_PERSISTENCE.md](SQL_ITEM_PERSISTENCE.md): item C# Add/Store/Update/Delete/Read call contracts, ItemInfo row mapping, inventory lifecycle, Sql_DbObject execution semantics, and DDT-web comparison. SQL-side Player34 procedure/table evidence and the C# parameter mismatch are recorded in Sections 50–51 of `01_ENTRY/CURRENT_STATE.md`.
-- [SQL_LOG_PERSISTENCE.md](SQL_LOG_PERSISTENCE.md): CountBussiness stored-procedure channel, ItemRecordBussiness SqlBulkCopy tables, Game/Center log producers and timers, missing tracked `countDb` runtime setting, and Log_Money ordinal mapping discrepancies (Section 61).
+- [SQL_LOG_PERSISTENCE.md](SQL_LOG_PERSISTENCE.md): CountBussiness stored-procedure channel, ItemRecordBussiness SqlBulkCopy tables, Game/Center log producers and timers, missing tracked `countDb` runtime setting, and Log_Money ordinal mapping discrepancies (Sections 61–62).
+- [全系統重構研究.md](../04_REFACTOR/全系統重構研究.md): 中文全系統重構研究，涵蓋服務端、協定、登入、PHP／ASP.NET、Flash、Launcher、腳本、建置、風險及分階段遷移方案。此文件中的目標架構與階段均為提案，非已實作現況。
 
 ## Important distinction
 
@@ -37,14 +38,14 @@ The main solution `DDTank 3.0.sln` lists 11 projects. `Request.sln` lists 5 proj
 
 ## Next analysis
 
-- Trace all CountBussiness.SetConfig and four count-procedure callers; establish whether the static connection/config fields are initialized in the active service path.
-- Recover the missing fourth reporting/count database candidate `Db_Count` (backup/export/deployment package); reconcile its four CountBussiness procedures and five Log_* tables, then compare DDL with ItemRecordBussiness ordinal mappings and actual service config.
-- Trace every LogMoneyAdd overload caller and confirm whether the GameServer record timer is initialized by any derived/external code.
-- Complete repository-wide call-site reconciliation for the five Player34 item procedures; identify whether the parameter mismatch is addressed by another build/schema.
-- Validate the external Player34 T-SQL export against an independently restored copy if a safe SQL Server environment becomes available; do not assume live-deployment equivalence.
-- Continue the three-database inventory (510 procedures, 22 views, 15 scalar functions, 2 table-valued functions) and add the suspected `Db_Count` catalog only when authoritative DDTank 4.1 evidence is recovered.
-- Trace how launcher/site supplies RSA public key and account credential fields.
-- Catalogue packet payload schemas and state transitions.
-- Trace Game↔Fighting room/game lifecycle and reward persistence.
-- Audit peer authentication and packet integrity.
-- Recover the missing Flash main application source.
+- Continue non-SQL system research: PHP Launcher API and desktop launcher call chains; Tank.Request and GameAdmin endpoint authorization and side effects; Game↔Center and Game↔Fighting payload/state machines; Flash bootstrap/assets; script runtime; build/deployment reproducibility.
+- Complete repository-wide audit of Timer, ThreadPool, Socket, WCF, encryption toggles, static/global state, and shutdown/resource lifecycles.
+- Trace all CountBussiness.SetConfig and four count-procedure callers; recover the suspected fourth reporting database only from authoritative DDTank 4.1 evidence.
+- Reconcile all LogMoneyAdd overload callers and GameServer record timer initialization.
+- Complete repository-wide call-site reconciliation for the five Player34 item procedures and their C# parameter contracts.
+- Validate external Player34 T-SQL export against an independently restored copy if a safe SQL Server environment becomes available; do not assume live-deployment equivalence.
+- Continue the three-database inventory (510 procedures, 22 views, 15 scalar functions, 2 table-valued functions), and add Db_Count only when authoritative DDTank 4.1 evidence is recovered.
+- Recover or explain the missing Flash main application source and complete Flash class/SWF/resource dependency inventory.
+- Catalogue full packet payload schemas and state transitions; trace Game↔Fighting room/game/reward lifecycle.
+- Audit peer authentication, packet integrity, launcher TLS validation, and all web/API authorization boundaries.
+- Use `04_REFACTOR/全系統重構研究.md` as a proposal document only; update its priorities when new source evidence changes dependency or risk assessments.
