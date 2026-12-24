@@ -31,6 +31,14 @@ This classification is based on observed top-level directories, solution members
 - [SQL_ITEM_PERSISTENCE.md](SQL_ITEM_PERSISTENCE.md): item C# Add/Store/Update/Delete/Read call contracts, ItemInfo row mapping, inventory lifecycle, Sql_DbObject execution semantics, and DDT-web comparison. SQL-side Player34 procedure/table evidence and the C# parameter mismatch are recorded in Sections 50–51 of `01_ENTRY/CURRENT_STATE.md`.
 - [SQL_LOG_PERSISTENCE.md](SQL_LOG_PERSISTENCE.md): CountBussiness stored-procedure channel, ItemRecordBussiness SqlBulkCopy tables, Game/Center log producers and timers, missing tracked `countDb` runtime setting, and Log_Money ordinal mapping discrepancies (Sections 61–62).
 - [全系統重構研究.md](../04_REFACTOR/全系統重構研究.md): 中文全系統重構研究，涵蓋服務端、協定、登入、PHP／ASP.NET、Flash、Launcher、腳本、建置、風險及分階段遷移方案。此文件中的目標架構與階段均為提案，非已實作現況。
+- [LAUNCHER_API_AUDIT.md](LAUNCHER_API_AUDIT.md): PHP Launcher API 13 個 endpoint、Eloquent／SQL Server、Launcher XML 契約、角色查詢、CreateLogin、支付／轉點及客戶端安全行為的初步追查（Section 64）。
+
+## Parallel modernization track: Nuxt.js + SQLite
+
+此路線只研究新系統設計，不取代原始碼還原研究。
+- [05_NUXT_SQLITE/README.md](../05_NUXT_SQLITE/README.md): Nuxt 4 + Nitro + SQLite 目標架構、部署限制、安全、API、交易與分階段實作。
+- [05_NUXT_SQLITE/DATA_MODEL.md](../05_NUXT_SQLITE/DATA_MODEL.md): 新系統帳號、session、server catalog、launch ticket、payment order、ledger 與 audit 概念模型。
+- [05_NUXT_SQLITE/MIGRATION_MATRIX.md](../05_NUXT_SQLITE/MIGRATION_MATRIX.md): 舊 Launcher API 到新模組的遷移對照、優先級與切換閘門。
 
 ## Important distinction
 
@@ -38,7 +46,8 @@ The main solution `DDTank 3.0.sln` lists 11 projects. `Request.sln` lists 5 proj
 
 ## Next analysis
 
-- Continue non-SQL system research: PHP Launcher API and desktop launcher call chains; Tank.Request and GameAdmin endpoint authorization and side effects; Game↔Center and Game↔Fighting payload/state machines; Flash bootstrap/assets; script runtime; build/deployment reproducibility.
+- Continue original reverse-engineering route: complete PHP class.account method-to-SQL/SOAP mapping; Tank.Request and GameAdmin endpoint authorization/side effects; Game↔Center and Game↔Fighting payload/state machines; Flash bootstrap/assets; script runtime; build/deployment reproducibility.
+- In parallel, execute NUXT-SQLITE N0 PoC: Nuxt 4 + Node runtime, SQLite driver comparison, migration runner, WAL/foreign-key/busy-timeout configuration, backup/restore, and write-contention benchmark. Keep it isolated from legacy production data.
 - Complete repository-wide audit of Timer, ThreadPool, Socket, WCF, encryption toggles, static/global state, and shutdown/resource lifecycles.
 - Trace all CountBussiness.SetConfig and four count-procedure callers; recover the suspected fourth reporting database only from authoritative DDTank 4.1 evidence.
 - Reconcile all LogMoneyAdd overload callers and GameServer record timer initialization.
