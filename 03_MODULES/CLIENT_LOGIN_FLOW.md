@@ -749,7 +749,7 @@ The client sends an MD5 digest of its current account password-like value as `ke
 
 ## 27. SQL web-login procedures recovered from independent schema snapshot (2026-12-24)
 
-This section records SQL procedure bodies recovered from the independent `thurdev/ddtank-reborn` Project_Player34 schema snapshot. These definitions materially clarify the C# call path, but their provenance is not yet tied byte-for-byte to `KaraChicken/DDTank41/Database/Player34.bak`. They are corroborating SQL source, not a claim that this repository's backup has already been restored or extracted.
+This section records SQL procedure bodies from the independent `thurdev/ddtank-reborn` Project_Player34 schema export. The Re-DDT `Database/Player34.bak` blob identity is matched by Git blob SHA to the source backup referenced by the external export's documented restore workflow. This establishes a strong backup-provenance link, but the present investigation did not itself restore the raw backup or extract each procedure body from its binary bytes; the SQL text is sourced from the external restored-backup export, not direct raw-file extraction performed here.
 
 ### SP_Users_LoginWeb
 
