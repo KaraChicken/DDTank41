@@ -171,7 +171,7 @@ The repository has three SQL Server backup files (`Db_Membership.bak`, `Game34.b
 
 ## 15. SQL procedure evidence changes the login security assessment
 
-The previously unknown player-database procedures were recovered from `Database/Player34.bak` by read-only inspection of its SQL Server backup contents (not by restoring the database).
+The previously unknown player-database procedures were obtained from the independent `thurdev/ddt-reborn` Project_Player34 schema export (commit `3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00`). The external project documents a restore/export workflow for `Player34.bak`, and the backup blob identity matches the Re-DDT baseline. This investigation did not itself restore the raw backup or extract procedure bodies directly from its binary contents.
 
 ### Confirmed `SP_Users_LoginWeb` behavior
 
@@ -193,7 +193,7 @@ The traced `Login.ashx` path ignores the parsed original password: its PlayerMan
 
 This confirms a serious source-level authentication gap in the inspected HTTP pre-login path. It becomes a remotely exploitable account-takeover path if an untrusted caller can reach `Login.ashx` and construct its RSA-encrypted request; the corresponding public-key availability and deployment access controls still need confirmation. The separate Launcher PHP password check does not, by itself, prove that the subsequent `Login.ashx` call is bound to the authenticated launcher session.
 
-The procedure text was extracted from backup data, not verified by executing a restore. Triggers, SQL permissions, and runtime database differences remain unverified. See [CLIENT_LOGIN_FLOW.md](../03_MODULES/CLIENT_LOGIN_FLOW.md) for the complete call chain.
+The procedure text comes from the external restored-backup export; it was not independently re-executed against a restored SQL Server instance in this investigation. Triggers, SQL permissions, and runtime database differences remain unverified. See [CLIENT_LOGIN_FLOW.md](../03_MODULES/CLIENT_LOGIN_FLOW.md) for the complete call chain.
 
 
 ## Additional Flash bootstrap boundary
@@ -206,4 +206,4 @@ The procedure text was extracted from backup data, not verified by executing a r
 
 ## SQL backup inspection status
 
-The tracked tree contains `Db_Membership.bak`, `Game34.bak`, and `Player34.bak`. Binary-string inspection of `Player34.bak` confirms object-name metadata for `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login`; it does not reveal their procedure bodies or behavior. No corresponding standalone SQL scripts were found in the source tree. Authentication semantics remain unverified pending an isolated SQL Server restore or authoritative procedure scripts.
+The tracked tree contains `Db_Membership.bak`, `Game34.bak`, and `Player34.bak`. Binary-string inspection of `Player34.bak` confirms object-name metadata for `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login`; it does not reveal their procedure bodies. Procedure definitions are separately available from the external `thurdev/ddt-reborn` restored-backup export, as documented in Section 15 and `CLIENT_LOGIN_FLOW.md`. The direct raw-backup extraction remains unperformed, and equivalence with any live deployment remains unverified.
