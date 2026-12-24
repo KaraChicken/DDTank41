@@ -118,3 +118,29 @@ Source: `Center.Server/Statics/LogMgr.cs`, `Center.Server/CenterService.cs`, `Ce
 - Whether the Log_Money ordinal contract reflects a stale target schema or a producer regression.
 
 Next: trace every CountBussiness.SetConfig and method caller; recover the exact Log_* table DDL; compare Debug/Release configs against deployment artifacts; inspect all LogMoneyAdd overload call sites; then reconcile the five log table schemas against the SQL export/catalog.
+
+
+## 7. Section 62 — Cross-check against the three restored SQL catalogs
+
+The external DDTank 4.1 export at `thurdev/ddtank-reborn` commit `3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00` contains only these three database catalogs: Project_Player34, Project_Game34, and Db_Membership. Their module counts are the 549 catalogued objects recorded in CURRENT_STATE Section 53.
+
+A direct parse of all three `schema/catalog.json` files produced these results:
+
+- None of the four CountBussiness procedure names is present in any of the three catalogs: `Modify_Count_Content`, `SP_Insert_Count_FightInfo`, `SP_Insert_Count_Server`, `SP_Insert_Count_SystemPay`.
+- None of the five ItemRecordBussiness destination tables is present in any of the three table catalogs: `Log_Item`, `Log_Money`, `Log_Fight`, `Log_DropItem`, `Log_Server`.
+- Similar-but-not-identical tables do exist: Player34 has `Sys_Users_Log`, `Sys_Users_Record`, and `Fight_Record`; Game34 has `Item_Record`, `ItemRecordType`, and `Fight_Record`. These do not satisfy the C# BulkCopy destination names and must not be substituted without evidence.
+- The external `research/db/00-summary.md` explicitly lists `SP_Insert_Count_FightInfo`, `SP_Insert_Count_Server`, and `SP_Insert_Count_SystemPay` among C#-referenced procedure names missing from the three restored DB catalogs. Its missing-name list does not include `Modify_Count_Content`; the direct catalog parse nevertheless confirms that this fourth name is also absent. Treat this as a coverage discrepancy in that summary, not proof that the procedure exists elsewhere.
+
+The tracked Re-DDT `Database` directory contains only `Player34.bak`, `Game34.bak`, and `Db_Membership.bak`; there is no `Db_Count.bak`. The external `GameAdmin/Backup/Web.config` contains a `countDb` connection setting whose catalog name is `Db_Count`, but that is a separate backup web-application config, not a Road.Service or Center.Service executable config.
+
+### Updated interpretation
+
+The 549-module catalog is complete only for the three exported databases, not for all database dependencies referenced by this source tree. A fourth reporting/count database named `Db_Count` is a strong candidate for the missing CountBussiness procedures and five Log_* tables because the legacy backup web config explicitly names it and none of those objects exist in the three catalogs. This mapping remains a **reasonable inference**, not a confirmed database restore or object definition.
+
+The external repository also has a separate `research/6600/db/Db_Count6600` catalog for a different 6600-era version. It is a cross-version lead only; do not import its schema or procedure bodies as DDTank 4.1 facts.
+
+### New priority
+
+1. Find an authoritative DDTank 4.1 `Db_Count` backup, SQL export, or deployment package. The Re-DDT tree currently has no such backup.
+2. Reconcile the four CountBussiness procedure names and five Log_* tables against that fourth database if recovered.
+3. Until then, keep the 549-module inventory explicitly scoped to Player34, Game34, and Membership; do not describe it as the complete SQL object universe for the application.
