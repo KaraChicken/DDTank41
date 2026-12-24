@@ -152,3 +152,47 @@
 ## 6. 結論
 
 Launcher PHP API 是會員入口與遊戲啟動／金流的整合層，不只是靜態網站。它把會員 DB、各遊戲 DB、Center WCF、Flash URL 與第三方支付串接在一起。新系統應先拆分身分、伺服器目錄、遊戲票證、角色讀取、支付與管理稽核責任，並以 adapter 保留舊契約。任何支付、轉點或遊戲資料寫入切換，都必須在原研究線補齊 SQL／WCF 交易與副作用後才可規劃。
+
+
+## 7. class.account.php 方法層與 Launcher 記錄補充（Section 66）
+
+### 7.1 方法分組（來源確認）
+
+`class.account.php` 至少可分為以下責任：
+- Session／identity：`isLogin`、`createSession`、`removeSession`、`login`、`loginSocial`、`connectSocial`、`createSocial`。
+- Member profile：`getUserInfo`、`getUserID`、`getUserInfoByField`、`getFullname`、`getUserInfoByEmail`。
+- Game character query：`getPlayerInfo`、`getPlayerInfoByUserID`、`getListPlayerInfo`。
+- Member history／card／Momo logs：`log`、`logCard`、`logMomo`、`findMomoByTransId`。
+- Wallet／VIP：`addCoin`、`removeCoin`、`removeMoney`、`addNumberField`、`getAmountReceived`、`getChargeConfig`、`updateInfo`。
+- Game DB side effects：`chargeMoney`、`sendMail`、`addItemBag`、`getEventInfo`、`updateCoinGame`、`getCoinGame`。
+- Launcher key：`createKeyLauncher`、`getKeyLauncher`。
+
+已檢視 endpoint 對 class.account 的呼叫分布：
+- `exchange.php`：getPlayerInfoByUserID、removeCoin、log、chargeMoney。
+- `recharge.php`：getAmountReceived、logCard、addCoin、log、addNumberField、getUserInfo、updateInfo。
+- `chargecallback.php`：getAmountReceived、addCoin、log、addNumberField、getUserInfo、updateInfo。
+- `rechargemomo.php`：findMomoByTransId、getAmountReceived、addCoin、logMomo、log、addNumberField、getUserInfo、updateInfo。
+其他已掃描 endpoint 沒有直接呼叫 `$account->method()` 的匹配結果；不代表沒有透過其他 helper／static call 間接使用。
+
+### 7.2 已確認的帳務一致性風險
+
+- `addCoin` 對 Money、MoneyEvent、可選 TotalMoney 分開執行 Eloquent increment；沒有在此方法內包 transaction。之後查詢 TotalMoney 並可能更新 VIPLevel。方法在更新結果未逐一檢查的情況下回傳 true。
+- `removeCoin` 直接 decrement Money，沒有在方法內加餘額下限條件或檢查 affected rows，然後回傳 true。
+- `addNumberField` 動態選擇欄位並 increment，沒有在方法內驗證 affected rows，然後回傳 true。
+- `chargeMoney` 以 `SELECT COUNT(*)` 計算 ChargeID，再以 MD5(count) 建立識別碼並 INSERT Charge_Money；若併發執行，count-based ID 有競爭／重複風險。
+- `updateCoinGame` 先 SELECT 是否存在，再決定 UPDATE 或 INSERT，屬 read-then-write；沒有顯示交易或唯一衝突處理，且最終無論 query 是否成功都回傳 true。
+- `logCard` 將卡片 serial 與 passcard 欄位一併寫入 Log_Card；來源可證明有儲存卡片敏感資料的行為。是否為真實支付卡密、保留多久及 DB 權限未知。新系統不得保存可再次使用的完整卡密，應只保留 provider reference、遮罩資料及稽核所需欄位。
+- `getUserInfoByField`、`removeMoney` 等方法將欄位名稱插入 SQL identifier 位置；需追查每個 caller 的欄位來源並建立 allowlist，不能只因 value parameter 已參數化就視為 identifier 安全。
+- `addItemBag` 對 Mem_Bag 做查詢後合併或新增，尚未見併發防重／唯一約束／transaction 保護；需再核對表 schema 與 caller。
+
+以上是方法內可見的 source-level transaction／回傳值問題；資料庫 trigger、constraint、外層 transaction 或 caller retry 尚未完整排除。
+
+### 7.3 Launcher 明文憑證寫入日誌
+
+`Launcher/Forms/Login.cs` 的登入 POST 前，呼叫 `DDTStaticFunc.AddUpdateLogs` 記錄帳號、密碼、key 與 URL；失敗回應分支也將帳號、密碼、key 與 response 記錄。這是來源直接可證實的敏感憑證日誌風險，嚴重程度高於單純本機密碼保存問題。
+
+需進一步追查 `AddUpdateLogs` 寫入位置、檔案 ACL、日誌輪替、錯誤回報上傳路徑與既有日誌是否被打包。任何實際部署若曾產生這類日誌，應按憑證暴露事件處理；不得將既有日誌提交或複製到研究文件。
+
+### 7.4 重構輸入
+
+新系統帳務 service 必須將「扣款／加款、ledger entry、支付事件、訂單狀態、outbox」放在一致且可重試的狀態機中。單一 SQLite transaction 只處理本地資料；呼叫遊戲 DB／Center WCF 的動作必須經 outbox 與 idempotency key。任何餘額方法都必須檢查餘額條件、affected rows、唯一約束與交易結果。
