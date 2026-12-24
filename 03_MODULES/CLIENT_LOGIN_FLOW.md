@@ -1233,3 +1233,49 @@ Not established: the production Flash binary's source provenance, runtime endpoi
 - `Game.Server/Packets/Packets/AbstractPacketLib.cs`: LOGIN success response serialization.
 
 No SQL backup files were inspected. No files in `Re-DDT` / `main` were modified.
+
+## 37. Server-list port transformation and RSA key-path audit (2026-12-24)
+
+### Server-list port transformation: both sides traced
+
+The earlier unexplained client-side `+69` has now been traced to a matching server-side `-69`:
+
+1. `Bussiness/ServiceBussiness.GetServerList()` calls stored procedure `SP_Service_List` and maps its returned `Port` column into `ServerInfo.Port`. The method also reads the server row's ID, IP, name, state, online count, capacity/room values, RSA field, and level limits. The stored procedure body and actual database row values remain unverified.
+2. `Center.Server/ServerMgr.Start()` loads the service rows through `ServiceBussiness.GetServerList()`, initializes each loaded server's in-memory `State = 1` and `Online = 0`, and stores it in the Center server list. `ReLoadServerList()` refreshes the corresponding in-memory fields from the same database-backed service list.
+3. `Center.Server/CenterService.GetServerList()` exposes ID, name, IP, Port, state, level limits, and online count through the Center service DTO.
+4. `Tank.Request/ServerList.ashx.cs` obtains that DTO list through `CenterServiceClient.GetServerList()`, skips rows with `State == -1`, and serializes each remaining row with `s.Port - 69`.
+5. `Source Flash/src/ddt/data/analyze/ServerListAnalyzer.as` copies the XML item properties into `ServerInfo` and then applies `Port = Port + 69`.
+
+Thus, for a row passing through this exact endpoint/parser pair, the arithmetic transformations cancel: `(database Port - 69) + 69 = database Port`. The final client-side port equals the Port supplied by `SP_Service_List`, subject to the endpoint and XML actually being this route. The origin of the database Port values, and whether the configured endpoint is the deployed endpoint, remain unverified.
+
+### HTTP web-login RSA key: source/config correspondence confirmed
+
+- `Source Flash/src/ddt/DDT.as` embeds a public RSA modulus and exponent when it builds the account's RSA key.
+- `Tank.Request/Web.config` contains an appSetting named `privateKey` with a complete RSA private-key XML value. The private-key value is intentionally not reproduced in this knowledge record.
+- `Tank.Request/StaticFunction.cs` reads `ConfigurationSettings.AppSettings["privateKey"]` and passes it to `CryptoHelper.GetRSACrypto()`.
+- `Road.Flash/Road.Flash/CryptoHelper.cs` imports that XML key using `RSACryptoServiceProvider.FromXmlString()`; `Tank.Request/Login.ashx.cs` decrypts the incoming `p` parameter through `StaticFunction.RsaCryptor`.
+- A direct value comparison (without reproducing the key material) confirms that the modulus in this Web.config private key equals the public modulus embedded in `DDT.as`. This ties the checked-in Flash public key to the HTTP `Tank.Request/Login.ashx` private-key configuration at this source revision.
+- Security note: a complete RSA private key is committed in the tracked `Tank.Request/Web.config`. This is confirmed source-controlled private-key material, not merely a public key. Whether this exact key was ever used in a live deployment is not established here. If it was used outside a test environment, treat it as compromised and rotate it; removing it from the current file alone would not erase it from Git history.
+
+### Separate Game socket LOGIN RSA path: not yet tied to the same key
+
+- `Game.Server/Managers/WorldMgr.Init()` initializes its RSA decryptor from `GameServer.Instance.Configuration.PrivateKey`.
+- `Game.Server/GameServerConfig.cs` declares a `PrivateKey` configuration property, and the server uses that value for Game socket LOGIN decryption in `UserLoginHandler`.
+- The checked-in tree at the baseline does not contain a Game Server deployment config file/value that establishes which private key is supplied to this property. Therefore, the HTTP Web.config key match above must not be generalized to the Game socket login path. The Game socket RSA key correspondence remains UNVERIFIED.
+- The RSA key values were not copied into this record. No repository files outside `AI-KNOWLEDGE` were changed.
+
+### Evidence files at Re-DDT baseline `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`
+
+- `Bussiness/ServiceBussiness.cs`: `GetServerList()` and stored procedure call `SP_Service_List`.
+- `Center.Server/ServerMgr.cs`: initial server-list load and refresh.
+- `Center.Server/CenterService.cs`: Center service DTO projection.
+- `Tank.Request/ServerList.ashx.cs`: HTTP XML endpoint and Port minus 69.
+- `Source Flash/src/ddt/data/analyze/ServerListAnalyzer.as`: XML parsing and Port plus 69.
+- `Source Flash/src/ddt/DDT.as`: embedded Flash RSA public key.
+- `Tank.Request/Web.config`: configured HTTP login private key (value intentionally redacted from this record).
+- `Tank.Request/StaticFunction.cs`: appSettings lookup for `privateKey`.
+- `Road.Flash/Road.Flash/CryptoHelper.cs`: RSA XML import and decryption helper.
+- `Tank.Request/Login.ashx.cs`: HTTP login request decryption.
+- `Game.Server/Managers/WorldMgr.cs`, `Game.Server/GameServerConfig.cs`, and `Game.Server/Packets/Client/UserLoginHandler.cs`: separate Game socket RSA configuration and decrypt path.
+
+No SQL backup restoration or stored-procedure body analysis was performed. The body of `SP_Service_List` remains unknown.
