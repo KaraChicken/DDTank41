@@ -853,3 +853,49 @@ The cleanup formula appears dimensionally inconsistent with the configuration's 
 1. Trace the exact Game↔Center connector packet sequence and confirm whether any alternate login path bypasses the Center claim transition.
 2. Verify the deployed Center configuration value and timer cadence; compare the intended minute-to-tick conversion with the checked-in expression.
 3. Continue recovering the original `Player34.bak` procedure bodies so the SQL-side trust boundary can be compared against the independent schema snapshot.
+
+## 29. Adjacent HTTP login-list and credential configuration review (2026-12-24)
+
+This pass deliberately skips the three SQL Server backup files and continues with source files adjacent to the login handoff.
+
+### LoginSelectList authorization surface
+
+Source-traced behavior:
+
+- `Tank.Request/LoginSelectList.ashx.cs` reads `username` and `password`, but the decoded password is discarded.
+- It calls `PlayerBussiness.GetUserLoginList(username)`; that method sends only `@UserName` to `SP_Users_LoginList`.
+- For each returned row with a non-empty nickname, `FlashUtils.CreateUserLoginList()` serializes the player ID, username, nickname, grade, repute, sex, win/total/escape counts, consortium name, rename flags, VIP status/level, first-login flag, and a generated LastDate value.
+- The handler implements `IHttpHandler` only. No account/password comparison, session identity check, request signature, or authorization branch is visible in this handler.
+
+Classification: confirmed source-level absence of authentication in this handler and confirmed disclosure fields. Whether the endpoint is reachable by an untrusted caller, whether the SQL procedure applies additional row restrictions, and whether deployment routing/network controls protect it remain unverified. Do not label it a confirmed unauthenticated data leak until those boundaries are checked.
+
+### Credential material in tracked configuration
+
+- `Tank.Request/StaticFunction.cs` loads the RSA private key from the `privateKey` application setting.
+- The tracked `Tank.Request/Web.config` contains that private-key setting, database connection strings with credentials, and login/integration shared-key settings.
+- The tracked `Tank.Flash/Web.config` also contains a database connection string with credentials.
+- Secret values are intentionally omitted from this knowledge base. If any committed value is active in a deployed environment, treat it as exposed to repository readers and rotate it. Removing a value in a later commit does not remove it from Git history; move secrets to protected deployment configuration and review repository access/history.
+
+Classification: confirmed secret material is present in tracked configuration files. Whether the values are still valid or used in production is unverified.
+
+### Evidence locations on Re-DDT
+
+The following files were read from `Re-DDT` at commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`:
+
+- `Tank.Request/LoginSelectList.ashx.cs`: password parameter is discarded; list query is keyed only by username.
+- `Bussiness/PlayerBussiness.cs`: `GetUserLoginList()` calls `SP_Users_LoginList` with only `@UserName`.
+- `Road.Flash/Road.Flash/FlashUtils.cs`: exact role metadata serialized in each list item.
+- `Tank.Request/StaticFunction.cs`: RSA private key is loaded from application configuration.
+- `Tank.Request/Web.config` and `Tank.Flash/Web.config`: tracked credential-bearing settings.
+- `Tank.Request/CreateLogin.aspx.cs` and `Bussiness/Interface/BaseInterface.cs`: IP allowlist call remains commented; signed timestamp-like field is not checked for freshness by `UnEncryptLogin()`.
+
+No files in `Re-DDT` were modified.
+
+### Next source-only tracing tasks
+
+1. Trace the client call site and exact request construction for `LoginSelectList.ashx`; establish whether it is used in the current Flash login flow.
+2. Trace the Loading/bootstrap path that supplies `AccountInfo.Key`, account identity, and password to Flash; establish whether the web RSA public key is distributed safely.
+3. Map every consumer of the credential-bearing settings and determine which values are deployment-specific, stale, or active before recommending rotation.
+4. Continue tracing the Game↔Center approval/rejection path and pending-client cleanup without touching the SQL backup files.
+
+Status remains ANALYZED, not VERIFIED as an exploitable issue: handler behavior and tracked secret presence are source-confirmed; runtime reachability, database-side restrictions, and active secret validity remain unverified.
