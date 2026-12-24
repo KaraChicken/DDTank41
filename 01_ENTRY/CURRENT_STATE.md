@@ -887,3 +887,40 @@ The 549-module count is the total for Project_Player34, Project_Game34, and Db_M
 - 追查所有 Launcher 變體與 API URL 設定來源。
 - 追查 CreateLogin／Center／Game ticket state machine，設計相容性測試。
 - 原研究線持續追查 Tank.Request、GameAdmin、Game↔Center、Game↔Fighting、Flash 與 build/deployment，不得因新路線而中止。
+
+
+## Section 66 — Launcher 帳務方法與憑證日誌風險補充（2026-12-24）
+
+詳細文件：`03_MODULES/LAUNCHER_API_AUDIT.md` Section 7。
+
+### 已證實的來源行為
+
+1. `class.account.php` 的責任包含 session／identity、member profile、game character query、history／payment logs、wallet／VIP、game DB side effects、launcher keys。
+2. 已掃描的 PHP endpoint 中，`exchange.php` 呼叫 getPlayerInfoByUserID／removeCoin／log／chargeMoney；`recharge.php`、`chargecallback.php`、`rechargemomo.php` 各自呼叫不同組合的 wallet、log、VIP 方法。
+3. `addCoin` 對 Money、MoneyEvent、可選 TotalMoney 分開 increment，未在方法內顯示 transaction；更新結果未逐一檢查仍回傳 true。
+4. `removeCoin` decrement Money，方法內未顯示餘額下限條件或 affected-row check，並回傳 true。
+5. `addNumberField` 動態欄位 increment，未顯示 affected-row check，並回傳 true。
+6. `chargeMoney` 以 Charge_Money 的 COUNT(*) 產生 MD5 ChargeID，再 INSERT；併發時存在 ID collision／race candidate。
+7. `updateCoinGame` 先 SELECT 再 UPDATE／INSERT，未顯示交易或唯一衝突處理，最終回傳 true。
+8. `logCard` 將 serial 與 passcard 欄位寫入 Log_Card；敏感支付資料保留策略未知。
+9. `getUserInfoByField`、`removeMoney` 等方法將欄位名稱插入 SQL identifier，需追查 caller 並建立 allowlist。
+10. `Login.cs` 登入 POST 前及失敗回應路徑，將帳號、密碼、key 等資訊交給 AddUpdateLogs 記錄。這是 source-confirmed sensitive credential logging risk。
+11. `addItemBag` 的合併／新增流程可見查詢後更新或新增；併發防重與 transaction 保護尚未證實。
+
+### 證據界線
+
+- 以上為固定來源 commit 中方法本體與已掃描 endpoint caller 的直接觀察。
+- 外層 transaction、資料庫 trigger／constraint、部署日誌 ACL、日誌輪替與實際產生的 log files 尚未確認。
+- 不在知識文件中複製 repo 設定檔內的 credential values 或實際日誌中的密碼／key。
+- 若正式環境曾使用這些憑證日誌，需依憑證暴露事件流程處理；是否曾產生日誌及是否外洩未知。
+
+### 新路線影響
+
+Nuxt／SQLite 路線必須以 transaction + append-only ledger + idempotency + outbox 重新設計 wallet/payment；不能照搬目前 addCoin／removeCoin 的回傳語義。完整卡密不得存入新資料庫。新 Launcher 不得記錄密碼、session token 或登入簽章材料。
+
+### 下一步
+
+1. 追查 AddUpdateLogs 的實際落盤位置與錯誤日誌上傳路徑。
+2. 完成 class.account 的 method-to-table、transaction、SOAP side effect matrix。
+3. 追查 Tank.Request 全端點與 GameAdmin 的認證／授權／副作用。
+4. 繼續 Nuxt N0 PoC 的 driver、migration、WAL、備份還原與寫入壓測設計。
