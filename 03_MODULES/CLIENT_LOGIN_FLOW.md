@@ -1100,3 +1100,48 @@ The same certificate-validation callback pattern is also present in `ControlMgr.
 - `Source Launcher/Launcher/Properties/Resources.resx`: checked-in HTTPS host and endpoint paths.
 
 No SQL backup files were inspected in this pass. No files in `Re-DDT` were modified.
+
+
+## 23. Cross-repository ActionScript source identity verification (2026-12-24)
+
+### Verification baseline
+
+- The `main` branch of `KaraChicken/DDTank41` resolves to commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`, matching the immutable Re-DDT source baseline used throughout this document.
+- The independent `AI-KNOWLEDGE` branch remains separate; its pre-update HEAD was `c6c53b20c2b7e224e3e8f7865f9bc8545e0df6f6`.
+- Comparisons below use Git blob SHA values returned by fetching the actual files. Matching blob SHA means identical file contents, not merely similar class names or behavior.
+
+### Exact matches across repositories
+
+The following six ActionScript files in `KaraChicken/DDTank41` (`main`) have the same blob SHA as the corresponding files in both `pnkl1999/DDTank41` at commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924` and `nguyenhuuninhneu/DDTank41` (default branch):
+
+| File | Git blob SHA |
+|---|---|
+| `Source Flash/src/ddt/DDT.as` | `bd27bc7dbecc6347023f8ddd1a3633236dfb1bc9` |
+| `Source Flash/src/login/LoginStateView.as` | `9cecad646ab0146270a60d91d23a60433e43ae8d` |
+| `Source Flash/src/ddt/data/AccountInfo.as` | `1ed0272f530701f807d0698df7d3c90a1c2b15ff` |
+| `Source Flash/src/ddt/manager/PlayerManager.as` | `c28d4275228a680ac555dc519d6b047c5fff1889` |
+| `Source Flash/src/ddt/manager/ServerManager.as` | `5411d8e9a29a649a872d351551acc41cbdcf2129` |
+| `Source Flash/src/ddt/manager/GameSocketOut.as` | `d5c7615311b18a77c38e34e0f4984e686803faec` |
+
+A third independent mirror, `AloneInAbyss/ddtank-server-files-remake`, was also checked: its `DDT.as`, `LoginStateView.as`, and `AccountInfo.as` have the same respective blob SHA values listed above. The remaining three files were not checked in that repository during this pass.
+
+### Interpretation and scope
+
+- The six-file identity match establishes that these repositories contain byte-for-byte identical copies of the listed Flash client source files at the checked refs.
+- The `DDT.as` / `LoginStateView.as` / `AccountInfo.as` findings already documented in this file can therefore be cross-referenced to the two additional repositories without treating them as independent behavioral implementations; identical blobs are duplicate source evidence, not independent corroboration of runtime behavior.
+- `PlayerManager.as`, `ServerManager.as`, and `GameSocketOut.as` are now verified as the exact source files used by the existing login-flow analysis baseline. Their behavior should be traced from these files and then compared against the corresponding server-side handlers in the same commit.
+- This check does not prove that the deployed `Loading.swf` was compiled from these six source files, nor that the compiled SWF is reproducible from the tracked ActionScript tree. The loader/bootstrap binary boundary and missing project entry source remain separate questions.
+- No files in `Re-DDT` / `main` were modified. This section is recorded only in `AI-KNOWLEDGE`.
+
+### Source references
+
+- `KaraChicken/DDTank41` baseline commit: https://github.com/KaraChicken/DDTank41/tree/7fcb55290e4c7aabd6887d3c1ccd2621b5080924
+- `pnkl1999/DDTank41` baseline commit: https://github.com/pnkl1999/DDTank41/tree/7fcb55290e4c7aabd6887d3c1ccd2621b5080924
+- `nguyenhuuninhneu/DDTank41`: https://github.com/nguyenhuuninhneu/DDTank41
+- `AloneInAbyss/ddtank-server-files-remake`: https://github.com/AloneInAbyss/ddtank-server-files-remake
+
+### Next tracing tasks
+
+1. Trace `ServerManager.as` and `GameSocketOut.as` method-by-method, then compare packet IDs, fields, and state transitions with the matching `Game.Server` and `Center.Server` handlers.
+2. Extend blob-identity comparison to the remaining Flash `src/` tree and relevant loader/decompiled-source repositories; record differing files separately rather than assuming all forks are identical.
+3. Keep compiled-SWF provenance distinct from AS3 source identity until the exact SWF-to-source build relationship is demonstrated.
