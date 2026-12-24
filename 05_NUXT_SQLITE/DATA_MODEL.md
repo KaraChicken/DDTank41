@@ -1,4 +1,4 @@
-# Nuxt.js + SQLite 資料模型草案
+# 第二章｜Nuxt.js + SQLite 資料模型草案
 
 
 > 狀態：概念 schema；不是舊 DDTank SQL schema 的還原，也尚未經 migration／負載測試。
