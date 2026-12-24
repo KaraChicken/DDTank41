@@ -1,7 +1,7 @@
 # Current State
 
 ## Status
-Phase 3 — Special findings, runtime bootstrap, custom TCP transport, peer lifecycle, packet dispatch catalogue, and two-stage Flash login flow documented. SQL authentication semantics and client endpoint/key provisioning remain in progress.
+Phase 4 — SQL data-format reverse engineering in progress. Runtime bootstrap, custom TCP transport, peer lifecycle, packet dispatch catalogue, and two-stage Flash login flow are documented; item persistence contracts are now mapped at the C# boundary, while stored-procedure bodies and database constraints remain unverified.
 
 ## Source baseline
 - Repository: KaraChicken/DDTank41
@@ -53,7 +53,7 @@ Phase 3 — Special findings, runtime bootstrap, custom TCP transport, peer life
 - Checked-in configuration contains sensitive values; do not reproduce them in knowledge documents. Treat any real committed secrets as exposed and rotate them.
 
 ## Next step
-Trace the launcher/site RSA payload generation and inspect SQL authentication procedures. In parallel, finish Game↔Fighting room/game payload schemas and identify the missing Flash main application source.
+Continue SQL data-format reverse engineering by tracing every caller of AddGoods, AddStore, UpdateGoods, and DeleteGoods, then compare the item field mappings with Flash serialization and other repositories. Inspect only tracked SQL source/scripts; the excluded .bak files remain untouched. In parallel, continue the remaining login, packet-schema, and room/game lifecycle work.
 
 ## Additional confirmed login tracing
 
@@ -107,3 +107,18 @@ Trace the launcher/site RSA payload generation and inspect SQL authentication pr
 - Narrowed the Flash bootstrap boundary: `AccountInfo` holds account/password/RSA key, and `PlayerManager.setup(AccountInfo)` stores it. `ConfigParaser.paras()` only consumes the `site` URL parameter and XML configuration; it does not build AccountInfo or map the launcher `user`/`key` parameters.
 - Confirmed the downstream HTTP login uses that already-initialized AccountInfo to RSA-encrypt account, password, generated temporary password, and selected nickname.
 - Inspected the SQL backup artifacts at the binary-string level. `Player34.bak` contains object-name metadata for `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login`; this is not a procedure-body extraction. Their authentication behavior remains unverified until a compatible isolated SQL Server restore or authoritative SQL scripts are available.
+
+
+## SQL item persistence progress — Section 42
+
+- Source baseline remains KaraChicken/DDTank41 / Re-DDT / 7fcb55290e4c7aabd6887d3c1ccd2621b5080924.
+- In Bussiness/PlayerBussiness.cs, AddGoods(ItemInfo) calls SP_Users_Items_Add with 39 parameters: @ItemID is Output and the remaining 38 are supplied from ItemInfo.
+- AddStore(ItemInfo) calls the same procedure with only 14 parameters: Output @ItemID, plus @UserID, @TemplateID, @Place, @AgilityCompose, @AttackCompose, @BeginDate, @Color, @Count, @DefendCompose, @IsBinds, @IsExist, @IsJudge, and @LuckCompose. The procedure's defaults/omitted-parameter behavior is not verified.
+- UpdateGoods(ItemInfo) calls SP_Users_Items_Update with 40 input parameters. It includes @RemoveDate and has no explicit Output or ReturnValue parameter.
+- DeleteGoods(int) calls SP_Users_Items_Delete with only @ID.
+- GetUserItem(int) and GetUserItemSingle(int) call SP_Users_Items_All(@UserID) and SP_Users_Items_Single(@ID), respectively. Both result paths use InitItem(SqlDataReader).
+- InitItem maps the common item identity, ownership, template, placement, count, appearance, bind/exist/use/judge flags, composition, strengthening, holes, expiry/removal, and gold-time fields. It additionally reads Blood (C# int), latentEnergyCurStr (string), latentEnergyNewStr (string), and latentEnergyEndTime (DateTime).
+- SqlDataProvider/BaseClass/Sql_DbObject.cs::RunProcedure opens a connection, executes a StoredProcedure with ExecuteNonQuery(), returns false on connection-open failure or SqlException, closes the connection, and otherwise returns true. This wrapper does not start a transaction, inspect affected-row counts, or interpret a stored-procedure return code. This does not establish whether a procedure body starts its own transaction.
+- The item reader uses ExecuteReader(CommandBehavior.CloseConnection); caller methods close readers in finally blocks. InitItem directly casts most fields, so required result-column names and compatible non-null values are expected by this mapper.
+- Cross-repository comparison: KaraChicken/DDT-web / main / Source Server/Bussiness/PlayerBussiness.cs has 35-parameter AddGoods, 36-parameter UpdateGoods, and the same 14-parameter AddStore. Its inspected InitItem mapping does not include the four newer Re-DDT fields above. This is a source-level version difference, not proof of the deployed database schema.
+- No stored-procedure body, table DDL, SQL type length, nullability, default, index, uniqueness constraint, trigger, or transaction behavior has been established from this C# inspection. The excluded database backup files were not read.
