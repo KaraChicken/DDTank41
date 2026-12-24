@@ -764,3 +764,43 @@ The three catalogs do contain differently named log/record tables (`Sys_Users_Lo
 ### Updated scope
 
 The 549-module count is the total for Project_Player34, Project_Game34, and Db_Membership only. It is not yet the complete SQL object universe referenced by the application. Continue the overall inventory with a fourth-database recovery track for Db_Count.
+
+
+## Section 63 — 全系統非 SQL 研究範圍擴充與重構研究文件（2026-12-24）
+
+### 來源樹盤點
+
+以固定來源基準 `Re-DDT` / `7fcb55290e4c7aabd6887d3c1ccd2621b5080924` 的遞迴 Git Tree 重新盤點：
+- Tree entries：17,426，GitHub 回報 `truncated=false`。
+- 主要副檔名數量：C# `.cs` 2,458；ActionScript `.as` 2,517；PHP `.php` 2,269；`.csproj` 19；`.sln` 9；`.config` 43；Markdown `.md` 57。
+- 這些是檔案／目錄盤點結果，不代表語義分析完成。來源樹含 Visual Studio 暫存、編譯輸出、第三方套件、資源與資料檔。
+- 主方案 `DDTank 3.0.sln` 列 11 個專案，`Request.sln` 列 5 個專案且有重疊；其他專案不完全包含在這兩個 solution 中。
+
+### 已辨識非 SQL 系統面向
+
+1. **服務端拓樸**：Road.Service host GameServer；Center.Service host CenterServer；Fighting.Service host FightServer。Game 與 Center 使用自訂 TCP peer protocol，Game 與 Fighting 透過另一組 TCP connector 溝通；Center 另有 WCF 服務。
+2. **啟動依賴**：GameServer 啟動包含 DB-backed server metadata、腳本編譯／註冊、manager 初始化與 Center 連線；服務啟動順序仍不可直接等同部署操作手冊。
+3. **網路協定**：已初步記錄 20-byte header、stream framing、RSA login exchange、Game client 的 8-byte stream transform；這個 transform 不是 TLS。checksum 驗證及 peer identity enforcement 仍需擴大驗證。
+4. **登入鏈路**：Flash → Tank.Request → Center credential staging → Game TCP login 已有初步文件；Launcher PHP API 與 Flash main bootstrap 仍有缺口。
+5. **客戶端／啟動器／Web**：Source Flash 有大量 ActionScript；Source Launcher 有多個桌面 launcher 與 PHP API；Tank.Request 與 GameAdmin 為 ASP.NET 系統。GameAdmin、PHP 全路由、Tank.Request 全端點尚未完整分析。
+6. **腳本／資源／建置**：啟動流程會重新編譯及註冊腳本；Flash 專案宣告的 main application source 未在 tracked tree 找到。多方案、多專案及大量二進位／資源檔需要分別盤點。
+7. **重構方向**：新增中文文件 `04_REFACTOR/全系統重構研究.md`，將原系統行為還原與重構提案分開，涵蓋系統分層、設定、排程、日誌、協定、資料存取、Web/API、安全、建置、測試與分階段遷移。
+
+### 證據界線
+
+- Tree 數量與主要專案目錄為直接 Git Tree 證據。
+- 服務拓樸、TCP framing、登入鏈路等是既有模組文件所記錄的來源追蹤結論；完整業務狀態機尚未完成。
+- PHP／Admin／完整 Flash 資源載入／完整 Fighting 戰鬥流程／部署腳本與可重現建置仍屬待研究，不可標記為已完成。
+- `04_REFACTOR/全系統重構研究.md` 的架構分層、Phase 0–5、驗收指標及風險排序均為研究提案，不是已實作方案。
+- Re-DDT 與 main 保持唯讀；研究文件只提交至 AI-KNOWLEDGE。
+
+### 下一步研究優先序
+
+1. PHP Launcher API 全路由、桌面 Launcher 的登入／選服／更新呼叫鏈。
+2. Tank.Request 全端點與 GameAdmin 權限／資料副作用。
+3. Game↔Center 玩家狀態與登入 packet payload。
+4. Game↔Fighting 房間建立、開始、停止、結算與獎勵完整狀態機。
+5. 全 repo Timer、ThreadPool、Socket、WCF、加密切換與靜態全域狀態盤點。
+6. Flash 主入口缺失原因、SWF 載入順序、資源與封包欄位對應。
+7. 腳本編譯／事件註冊、專案依賴、第三方 DLL 與可重現建置。
+8. 同步持續既有 SQL／C# 呼叫端契約及 Db_Count 追查。
