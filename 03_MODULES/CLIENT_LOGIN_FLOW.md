@@ -935,3 +935,42 @@ Classification: confirmed source/config contract mismatch. Whether this route is
 - `Tank.Request/CreateLogin.aspx.cs` and `Bussiness/Interface/BaseInterface.cs`: receiving endpoint and expected signature field position.
 
 No SQL backup files were inspected in this pass. No files in `Re-DDT` were modified.
+
+## 31. Game↔Center denial path can retain a pending GameClient (2026-12-24)
+
+This source-only pass followed the Game login request after Center validation and inspected the denial cleanup path.
+
+### Order of operations
+
+1. Game.Server/Packets/Client/UserLoginHandler.cs validates the account/password through BaseInterface.LoginGame().
+2. Before Center has approved the session, the handler assigns client.Player = new GamePlayer(...), inserts the client into Game.Server.Managers.LoginMgr with LoginMgr.Add(...), and sends the player ID to Center using LoginServerConnector.SendAllowUserLogin(...).
+3. Center's ServerClient.HandleUserLogin() calls Center.Server.LoginMgr.TryLoginPlayer(). It sends an approval boolean back to Game.
+4. In Game.Server.LoginServerConnector.HandleAllowUserLogin(), a false approval causes an immediate return. That branch does not remove the pending Game LoginMgr entry, clear client.Player, or disconnect the client.
+5. Game.Server.Managers.LoginMgr.ContainsUser(string account) scans registered clients and returns true when a client's attached Player.Account matches the account. This means the pending entry can block a subsequent login attempt for the same account.
+6. Game.Server.GameClient.OnDisconnect() is the path that clears the corresponding LoginMgr entry, but the Center-denial branch does not itself cause a disconnect.
+7. Game.Server.GameServer.PingCheck() disconnects stale clients only when gameClient.Player == null. For a pending login, Player has already been assigned, so this timeout branch does not clean it up.
+
+### Interaction with Center state and expiry
+
+- Center.Server.LoginMgr.TryLoginPlayer() returns false when no staged player record exists. It also returns false when CurrentServer is already non-null and the record is not in the Play state. The Play branch sends a kick-off to the current server; the other rejection cases do not send that kick-off.
+- CenterServer.LoginLapseTimerProc() removes expired records only while their state is NotLogin. A record already moved to Logining is not removed by that branch; its LastTime is refreshed.
+- A race is possible between successful WCF credential validation and the later Game→Center claim: if the Center cleanup removes a still-NotLogin staged record in that interval, TryLoginPlayer() can reject the claim as missing. The Game denial path then leaves its pending client registered.
+- Other denials caused by an already active/logining session may later be resolved by the existing UserOffline/UserOnline notifications and retry/cleanup behavior. Therefore the stale-entry outcome depends on the exact rejection reason and subsequent peer events.
+
+### Classification
+
+Confirmed source behavior: the Game client is attached and registered before Center approval; a false approval does not clean it up; account-level duplicate detection sees the pending entry; and the periodic Game ping check does not time out a client whose Player field is already set.
+
+Conditional impact: a rejection without a later offline/online notification can leave a pending connection that blocks that account's retry until the client is disconnected by some other path. The Center expiry race is one plausible trigger, but no live runtime reproduction has been performed. Classify this as an ANALYZED login availability/cleanup defect, not an authentication bypass.
+
+### Re-DDT evidence at commit 7fcb55290e4c7aabd6887d3c1ccd2621b5080924
+
+- Game.Server/Packets/Client/UserLoginHandler.cs: assigns Player and adds LoginMgr entry before sending Center approval.
+- Game.Server/LoginServerConnector.cs: false approval returns without cleanup; offline notifications can trigger a retry when a pending entry exists.
+- Game.Server/Managers/LoginMgr.cs: account-level pending-entry detection and disconnect cleanup.
+- Game.Server/GameClient.cs: disconnect cleanup is tied to OnDisconnect.
+- Game.Server/GameServer.cs: PingCheck only checks stale PingTime when Player is null.
+- Center.Server/ServerClient.cs and Center.Server/LoginMgr.cs: Center approval response and TryLoginPlayer rejection conditions.
+- Center.Server/CenterServer.cs: periodic NotLogin expiry cleanup.
+
+No SQL backup files were inspected in this pass. No files in Re-DDT were modified.
