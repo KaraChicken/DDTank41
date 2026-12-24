@@ -1,7 +1,7 @@
 # Current State
 
 ## Status
-Phase 4 — SQL data-format reverse engineering in progress. Runtime bootstrap, custom TCP transport, peer lifecycle, packet dispatch catalogue, and two-stage Flash login flow are documented. Item persistence has both C# call-contract evidence and Player34 SQL Server procedure/schema evidence from an external restored-backup export; login procedures also have external SQL-export evidence. Most remaining database modules, live-deployment equivalence, permissions, and runtime database behavior remain unverified.
+Phase 4 — SQL data-format reverse engineering in progress. Runtime bootstrap, custom TCP transport, peer lifecycle, packet dispatch catalogue, and two-stage Flash login flow are documented. Item persistence has both C# call-contract evidence and Player34 SQL Server procedure/schema evidence from an external restored-backup export; login procedures also have external SQL-export evidence. Most remaining database modules, live-deployment equivalence, permissions, and runtime database behavior remain unverified. The 549-module inventory currently covers only Project_Player34, Project_Game34, and Db_Membership; a fourth `Db_Count` reporting database is a strong but unconfirmed dependency candidate.
 
 ## Source baseline
 - Repository: KaraChicken/DDTank41
