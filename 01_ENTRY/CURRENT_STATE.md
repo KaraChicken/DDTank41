@@ -272,3 +272,34 @@ Next: exhaustively trace all item-procedure callers (especially AddStore and Del
 - The external restored-backup summary identifies 50 C#-referenced procedure names absent from all three exported databases. This is a candidate compatibility gap list, not yet a final Re-DDT-specific reconciliation: it must be rerun against the exact baseline's full source tree, separated by database routing and distinguishing dead/commented calls from reachable calls.
 - Next steps: (1) hash-match Game34.bak and Db_Membership.bak to the restored export lineage; (2) enumerate all three catalogs and export complete table/column/key/default/identity metadata; (3) map every C# procedure call to its routed database and exact parameter signature; (4) inspect every SQL body for CRUD, transactions, dynamic SQL, cross-database references and result shape; (5) trace the missing membershipDb/countDb config and legacy GameAdmin dependencies; (6) build reproducible CREATE scripts and validate them against a clean SQL Server restore.
 - Source boundaries unchanged: Re-DDT remains read-only. This section is written only to AI-KNOWLEDGE. The three-database scope is an expansion of the reconstruction plan, not a modification to source code.
+
+
+## Section 53 — All three backup identities matched; membership routing and logging dependency
+
+### Exact backup identity is now verified for all three databases
+
+- Re-DDT baseline commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924` and the corresponding `pnkl1999/DDTank41` commit contain identical Git blob SHA and byte size for all three backup files:
+  - `Database/Player34.bak`: SHA `87ec1fb2f6b2fac0549d5b70aab2b38ebc76a956`, 15,894,016 bytes.
+  - `Database/Game34.bak`: SHA `4cd5266afab94b648340c22a6dfaada6dd28e25b`, 21,139,968 bytes.
+  - `Database/Db_Membership.bak`: SHA `6b4b09303f11440c92abd573a2dcefe344ab06de`, 5,263,872 bytes.
+- All three hashes/sizes also match the records in this repository's `AI-KNOWLEDGE/04_CODE_INDEX/FILE_INDEX.json`. This closes the backup identity gap left in Section 52: the three-database restored schema export is tied to the exact three backup blobs in the Re-DDT baseline, not merely to a similarly named DDTank database.
+- The export repository commit remains `thurdev/ddtank-reborn@3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00`; its research summary states that the schema files were generated from restored backups. The identity chain is therefore: Re-DDT baseline -> exact backup blob hashes -> matching backup blobs in the reference source lineage -> restored SQL Server export commit.
+
+### Membership database runtime route confirmed
+
+- `Tank.Flash/Web.config` defines the `membershipDb` appSettings key targeting `Db_Membership`.
+- `Bussiness.MemberShipBussiness` constructs `Sql_DbObject("AppConfig", "membershipDb")`; `Sql_DbObject` resolves AppConfig keys from `ConfigurationSettings.AppSettings`. Therefore membership operations route to Db_Membership when invoked by a process whose configuration contains this key.
+- `Tank.Flash/checkuser.ashx.cs` explicitly instantiates `MemberShipBussiness`, confirming the web login check is a concrete caller. This completes the expected login-site -> MemberShipBussiness -> Db_Membership route for that path.
+- Other MemberShipBussiness call sites and registration/password-reset flows still need a complete caller trace; do not assume every account endpoint uses this exact class.
+
+### Logging/count database is a separate unresolved dependency
+
+- `Bussiness.ItemRecordBussiness` uses `ConfigurationManager.AppSettings["countDb"]` as the SqlBulkCopy connection string. It writes to five destinations: `Log_DropItem`, `Log_Fight`, `Log_Item`, `Log_Money`, and `Log_Server`.
+- The inspected Road.Service, Center.Service, Fighting.Service, Tank.Request and Tank.Flash configurations do not expose a `countDb` key. The target database and its schema/backup are therefore unresolved; it may be configured by another host or may be a missing configuration in this source snapshot.
+- The three recovered backups are not yet evidence of a fourth count/log database. Do not silently map `countDb` to Project_Player34 or Project_Game34. Next locate every ItemRecordBussiness caller and all configuration variants, then search for a fourth log/count backup or external dependency.
+
+### Reconstruction implication
+
+- The three core database schemas can now be treated as exact-baseline backup recoveries at the file-identity level. Their restored DDL/procedure exports can be used as the primary reconstruction reference, subject to validation of extraction completeness and SQL Server restore.
+- Data export JSON under the reference repository's `vendor/_dbexport` is described as gitignored; the committed research material supplies schema and object definitions, not a complete tracked data dump. The original .bak files in Re-DDT remain the authoritative data-bearing artifacts. Restore them in an isolated SQL Server environment to validate row contents, module definitions, database options, users/permissions and any metadata omitted by the export.
+- Re-DDT remains read-only. This section is committed only to AI-KNOWLEDGE.
