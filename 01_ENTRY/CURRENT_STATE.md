@@ -389,3 +389,40 @@ Next: exhaustively trace all item-procedure callers (especially AddStore and Del
 - Build a per-call signature matrix: C# caller, routed database, procedure name, supplied parameter names/types/count, SQL signature names/types/count, missing/extra parameters, result-set usage, and source reachability.
 - Expand from PlayerBussiness into ConsortiaBussiness, ProduceBussiness, ActiveBussiness, MemberShipBussiness, and all remaining business classes.
 - Re-DDT remains read-only. This section is written only to AI-KNOWLEDGE.
+
+## Section 55 — Expanded literal SQL object inventory across five business classes
+
+### Extraction method and scope
+
+- Read the exact Re-DDT baseline files and extracted literal first-argument object names from calls to RunProcedure, GetReader, GetDataTable, GetDataSet and FillSqlDataReader, allowing for ref-reader overloads.
+- This is a literal-call inventory, not yet a final stored-procedure inventory: some names may be views or other SQL objects, and dynamic/computed procedure names may be missed. Calls may also be unreachable, commented, or legacy until call-graph analysis is completed.
+- Exact source blob identities: PlayerBussiness.cs 1bfe75addb02dea990195d69e4fd5ef3b80eaba2; ConsortiaBussiness.cs b3154d8be9226740815a467269bdb4380ef75f40; ProduceBussiness.cs 649990ff1b70c20009914a1acc95e7869e9abc29; ActiveBussiness.cs c9f88f7d5cdc639d6e0df8af16c61ca53b1c4466; MemberShipBussiness.cs 0ecd90b0f648ff005a11ee6d7c95631803c5bbe0.
+
+### Literal object-name counts
+
+- PlayerBussiness: 214 distinct literal SQL object names.
+- ConsortiaBussiness: 48 distinct literal SQL object names.
+- ProduceBussiness: 96 distinct literal SQL object names.
+- ActiveBussiness: 6 distinct literal SQL object names.
+- MemberShipBussiness: 10 distinct literal SQL object names.
+- These are per-class distinct-name counts, not additive unique database-object totals; the same object can be called by multiple classes. The extraction is materially broader than the earlier narrow RunProcedure-only estimate because it includes reader and table/data-set retrieval methods.
+
+### Confirmed routing inherited from the existing source/config analysis
+
+- PlayerBussiness and ConsortiaBussiness inherit BaseBussiness and route through conString to Project_Player34 in the inspected service configurations.
+- ProduceBussiness and ActiveBussiness inherit BaseCrossBussiness and route through crosszoneString to Project_Game34 in the inspected service configurations.
+- MemberShipBussiness uses the membershipDb key, and Tank.Flash config maps that key to Db_Membership. Its ten literal object names therefore belong to the membership database when invoked under that configuration.
+
+### Notable inventory observations
+
+- PlayerBussiness literal names include SP_Users_Items_Add, SP_Users_Items_Update, SP_Users_Items_Delete, SP_Users_Items_All and SP_Users_Items_Single, as well as V_Sys_Marry_Info. The latter is a view name, demonstrating why the extracted set must be classified by actual SQL object type rather than assumed to be all procedures.
+- ProduceBussiness contains a broad content/template read surface, including SP_Items_All, SP_Items_Single, SP_Shop_All, SP_Quest_All, SP_PetTemplateInfo_All and many related catalog readers. These are routed to Project_Game34 through BaseCrossBussiness.
+- MemberShipBussiness contains six account/membership calls previously noted plus four eStore-related calls: SP_eStore_All, SP_eStore_Desc, SP_eStore_Desc_Buy and SP_eStore_Desc_Sale. The earlier six-name count was incomplete because it omitted these four literal calls.
+- PlayerBussiness and ConsortiaBussiness share at least some object names (for example SP_Users_RenameConsortia), so future totals must be deduplicated by routed database and object name.
+
+### Completeness limitations and next work
+
+- This extraction only covers five business classes. Other callers may exist in service classes, managers, web/admin projects, and data-layer wrappers.
+- Regex extraction cannot guarantee discovery of dynamically composed names, stored procedure names passed through variables, SQL text executed directly, or indirect calls hidden behind helper methods.
+- Next: enumerate all C# files in the repository that invoke the database wrapper APIs; classify each literal name against the three SQL catalogs as procedure/view/function/missing; then extract argument arrays and compare parameter signatures. Also trace direct SQL text and SqlBulkCopy separately.
+- Re-DDT remains read-only. This section is written only to AI-KNOWLEDGE.
