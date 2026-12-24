@@ -426,3 +426,59 @@ Next: exhaustively trace all item-procedure callers (especially AddStore and Del
 - Regex extraction cannot guarantee discovery of dynamically composed names, stored procedure names passed through variables, SQL text executed directly, or indirect calls hidden behind helper methods.
 - Next: enumerate all C# files in the repository that invoke the database wrapper APIs; classify each literal name against the three SQL catalogs as procedure/view/function/missing; then extract argument arrays and compare parameter signatures. Also trace direct SQL text and SqlBulkCopy separately.
 - Re-DDT remains read-only. This section is written only to AI-KNOWLEDGE.
+
+## Section 56 — Repository-wide database access surface: wrapper API and count subsystem
+
+### Exact source boundary
+
+- Application source is read from Re-DDT baseline commit 7fcb55290e4c7aabd6887d3c1ccd2621b5080924. No source writes were made to Re-DDT.
+- The recursive Git tree is complete (GitHub reports `truncated=false`) and contains 17,426 entries, including 2,458 C# blobs. This establishes the scale of the full call-site audit; it does not mean all 2,458 files have already been fetched or parsed.
+- Core wrapper source: `SqlDataProvider/BaseClass/Sql_DbObject.cs`. The class is a general SQL executor, not merely a stored-procedure wrapper.
+
+### Sql_DbObject API classification
+
+- Connection constructors:
+  - `Sql_DbObject("AppConfig", key)` reads `ConfigurationSettings.AppSettings[key]`.
+  - `Sql_DbObject("WebConfig", key)` reads `ConfigurationManager.ConnectionStrings[key].ConnectionString`.
+  - Other constructor paths accept a connection string directly.
+- Stored-procedure execution methods include `RunProcedure(name)`, `RunProcedure(name, SqlParameter[])`, `GetReader(ref reader, name)`, `GetReader(ref reader, name, SqlParameter[])`, `GetDataSet(name, SqlParameter[])`, and corresponding data-table/data-set retrieval overloads in the class.
+- Text-command methods include `Exesqlcomm`, `GetRecordCount`, `GetDataTableBySqlcomm`, `GetDataSetBySqlcomm`, and `FillSqlDataReader`. They execute `CommandType.Text`; their SQL object/table dependencies cannot be reconstructed from a procedure-name inventory alone.
+- The parameterized stored-procedure overloads add only the supplied `SqlParameter[]` entries to `SqlCommand`. They do not derive or auto-populate omitted procedure parameters. This independently corroborates the Section 54 parameter-mismatch analysis.
+- Consequence for the audit: inventory must include (1) stored procedure calls, (2) literal and dynamic SQL text, (3) table/view references inside SQL text, and (4) bulk-copy destinations. A scan limited to `RunProcedure` is insufficient.
+
+### New count/log SQL subsystem discovered outside the five-class inventory
+
+- `Bussiness.CountBussiness.cs` is an additional database caller not included in Section 55's five-class extraction.
+- It does not use `Sql_DbObject`; it invokes `DAL.SqlHelper.BeginExecuteNonQuery` with a separately injected `ConnectionString` property.
+- Literal procedure names found in this class:
+  - `Modify_Count_Content`
+  - `SP_Insert_Count_FightInfo`
+  - `SP_Insert_Count_Server`
+  - `SP_Insert_Count_SystemPay`
+- `CountBussiness.SetConfig(connectionString, appID, subID, serverID, countRecord)` assigns the connection string and enables/disables count recording. Calls are guarded by `CountRecord`.
+- `Game.Server/GameServerConfig.cs` exposes a `CountRecord` configuration property. `Road.Service/App.config` contains `CountRecord=true`; `Tank.Request/Web.config` contains `CountRecord=false`.
+- In the inspected `Road.Service`, `Center.Service`, `Fighting.Service`, `Tank.Request` and `Tank.Flash` configuration files, no `countDb` key was found. The `countDb` key used by `ItemRecordBussiness` is a separate mechanism from CountBussiness's injected SqlHelper connection string.
+- The four procedure names above have not yet been matched to any of the three restored catalogs. They may belong to a distinct reporting/count database, but the target database and its schema remain unconfirmed. Do not assign them to Player34, Game34 or Membership without evidence.
+- The exact call sites that invoke `CountBussiness.SetConfig` and the implementation/configuration source of `DAL.SqlHelper` remain to be traced. The current scan has not established the actual connection string or the runtime host that supplies it.
+
+### Restored catalog module inventory cross-check
+
+The three catalog JSON files at reference commit 3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00 were parsed at the `modules` level. Counts by SQL object type:
+
+| Database | P (procedures) | V (views) | FN (scalar functions) | TF (table-valued functions) | Total modules |
+|---|---:|---:|---:|---:|---:|
+| Project_Player34 | 307 | 15 | 7 | 1 | 330 |
+| Project_Game34 | 158 | 0 | 8 | 1 | 167 |
+| Db_Membership | 45 | 7 | 0 | 0 | 52 |
+| Total | 510 | 22 | 15 | 2 | 549 |
+
+- The catalog's module type counts match the schema-export summary already recorded in Section 53. This is a direct catalog-level check, not yet a full C# call-name-to-module-name reconciliation.
+- Catalogs also contain tables separately (73 Player34, 104 Game34, 20 Membership); modules are not table counts.
+- The exact source backup identity linkage remains as recorded in Section 53.
+
+### Scope and next steps
+
+- Section 55's 214/48/96/6/10 distinct-name counts remain limited to the five named business classes; do not relabel them as repository-wide totals.
+- The full 2,458-file tree is available, but a complete repository-wide call-site parse is still pending. Next audit all database wrapper consumers and helper APIs, including `DAL.SqlHelper`, then classify literal procedure names against the 549 restored modules and parse direct SQL text for table/view/function references.
+- Continue tracing CountBussiness.SetConfig, the separate count connection string, ItemRecordBussiness callers, and possible additional count/log backups. Preserve the distinction between CountBussiness's injected SqlHelper connection and ItemRecordBussiness's `countDb` appSetting.
+- Re-DDT remains read-only. This section is committed only to AI-KNOWLEDGE.
