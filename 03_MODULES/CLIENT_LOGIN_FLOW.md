@@ -2,7 +2,9 @@
 
 Source baseline: `KaraChicken/DDTank41` / `Re-DDT` / `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`
 
-Status: SOURCE-TRACED LOGIN PATH WITH A PRE-LOGIN AUTHENTICATION QUESTION. The external launcher/site flow and database stored-procedure definitions remain unverified.
+Status: SOURCE-TRACED LOGIN PATH WITH EXTERNAL SQL-EXPORT CORROBORATION. The active C# caller path is confirmed; Player34 login procedure bodies are available from the independent restored-backup export in Section 27, but direct raw-backup extraction and live-deployment equivalence remain unverified.
+
+> **Evidence reconciliation:** Sections 16–17 and the earlier “Stored-procedure evidence conflict” note below are historical. Their claim that procedure bodies were extracted directly from raw `Player34.bak` bytes is incorrect provenance. Section 27 records the actual SQL source: the independent `thurdev/ddt-reborn` Project_Player34 export, whose documented restore workflow and matching Player34 backup blob identity support—but do not independently prove—the source lineage.
 
 ## 1. Flash TCP connection and login packet
 
@@ -209,18 +211,18 @@ The C# caller-side parameter contract is now confirmed from `Bussiness/PlayerBus
 - The active-player path calls `SP_Users_Active` with `@UserName`, `@PassWord` (the value supplied by `BaseInterface.CreateLogin`, which is the Flash-generated temporary password in the tracked HTTP flow), `@Sex`, `@ActiveIP`, `@Site`, player-stat/style fields, output `@UserID`, and a return-value parameter `@Result`.
 - A separate `PlayerBussiness.LoginGame(username,password)` overload calls `SP_Users_Login` with the actual username and password. The inspected `BaseInterface.CreateLogin()` path does not call this overload.
 
-This establishes a significant distinction: the presence of `SP_Users_Login` does not prove that the tracked `Login.ashx` path validates the user's original password. The actual allow/deny semantics of `SP_Users_LoginWeb` and `SP_Users_Active` remain unknown until their procedure bodies are inspected.
+This establishes a significant distinction: the presence of `SP_Users_Login` does not prove that the tracked `Login.ashx` path validates the user's original password. At the time this section was written, the SQL bodies had not yet been obtained; Section 27 later supplies external-export definitions for `SP_Users_LoginWeb` and `SP_Users_Active`, with provenance caveats.
 
 ### Backup inspection status
 
-The repository tree contains three database backups: `Database/Db_Membership.bak`, `Database/Game34.bak`, and `Database/Player34.bak`. No tracked `.sql`, `.dacpac`, or `.bacpac` scripts/artifacts were found. The GitHub file-fetch interface rejects these binary SQL backup blobs because it only accepts UTF-8 text; therefore no backup header, SQL Server version, database identity, backup metadata, or stored-procedure body has been read in this analysis session.
+The repository tree contains three database backups: `Database/Db_Membership.bak`, `Database/Game34.bak`, and `Database/Player34.bak`. No tracked `.sql`, `.dacpac`, or `.bacpac` scripts/artifacts were found in the Re-DDT source tree. This earlier source-only inspection could not read the binary backup bodies. Later work matched the Player34 backup blob identity and obtained its SQL procedure definitions from an external restored-backup export; this investigation still did not directly restore or parse the raw `.bak` bytes.
 
-Do not claim the procedures were inspected or infer their behavior from their names. The next valid step requires obtaining the backup bytes in a suitable isolated environment and using SQL Server backup metadata/restore tooling, or obtaining authoritative SQL scripts. Restore only to an isolated instance, never to a live game database.
+This was the correct restriction before the later external-export evidence in Section 27. Do not treat procedure names alone as behavioral evidence. The remaining validation step is to independently restore/inspect the raw backup in an isolated environment and compare it with the external export; never restore over a live game database.
 
 
-## 16. SQL authentication procedures recovered from Player34 backup
+## 16. Historical SQL authentication procedure note — provenance corrected by Section 27
 
-Evidence source: procedure text recovered from the tracked SQL Server backup `Database/Player34.bak` (backup blob SHA `87ec1fb2f6b2fac0549d5b70aab2b38ebc76a956`). This was a read-only binary inspection of backup contents, not a database restore. The recovered definitions identify the database backup as `Project_Player34`.
+The following procedure-body descriptions are retained as historical analysis, but their original claim that the SQL text was recovered by direct read-only binary inspection of `Database/Player34.bak` is incorrect. The actual source is the independent `thurdev/ddt-reborn` Project_Player34 restored-backup export, documented in Section 27. The Player34 backup blob identity matches the Re-DDT baseline, but this investigation did not directly extract procedure bodies from raw backup bytes.
 
 ### `SP_Users_LoginWeb`
 
@@ -261,7 +263,7 @@ Do not confuse the separate PHP launcher check with this HTTP handler: `Source L
 
 ### Remaining database caveats
 
-- `SP_Users_LoginWeb` and `SP_Users_Active` definitions were recovered from backup bytes, but the backups have not been restored in an isolated SQL Server instance. Runtime database compatibility, triggers, permissions, and other database-level controls remain unverified.
+- `SP_Users_LoginWeb` and `SP_Users_Active` definitions are present in the external restored-backup export documented in Section 27. The raw backup has not been independently restored or parsed in this investigation. Runtime database compatibility, triggers, permissions, and other database-level controls remain unverified.
 - `SP_Users_Login` is a separate procedure used by another C# overload; it is not the procedure called by the traced `CreateLogin()` HTTP pre-login path. Its full definition and call-site relevance remain to be examined.
 - `Db_Membership.bak` and `Game34.bak` were identified as SQL Server full-database backups by their media headers; their relevant schema/procedures have not yet been extracted.
 
@@ -280,7 +282,7 @@ The tracked source therefore confirms the data structure and downstream use, but
 
 ## 17. SQL backup artifact check
 
-The recursive source tree contains three SQL Server backup files: `Db_Membership.bak`, `Game34.bak`, and `Player34.bak`. A binary-string inspection of `Player34.bak` confirms that object-name metadata includes `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login`. This does not expose or validate their procedure bodies. No standalone `.sql` scripts for these procedures were found in the tracked tree. Their authentication semantics remain UNVERIFIED until the backup is restored in an isolated, compatible SQL Server environment or authoritative procedure definitions are supplied.
+The recursive source tree contains three SQL Server backup files: `Db_Membership.bak`, `Game34.bak`, and `Player34.bak`. A binary-string inspection of `Player34.bak` confirms that object-name metadata includes `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login`. This does not expose or validate their procedure bodies. No standalone `.sql` scripts for these procedures were found in the tracked tree. Their procedure bodies are documented in Section 27 from the external restored-backup export; direct raw-backup extraction and live-deployment equivalence remain UNVERIFIED.
 
 
 ## 18. Source re-verification: web pre-login credential flow (2026-12-23)
@@ -304,15 +306,13 @@ The inspected HTTP pre-login path does not visibly compare the parsed original `
 
 This is a confirmed source-level property of the inspected path. Whether an untrusted caller can reach and successfully exercise the path remains a deployment/external-authorization question; do not label the whole deployment exploitable without that evidence.
 
-### Stored-procedure evidence conflict — unresolved
+### Stored-procedure evidence conflict — resolved as a provenance correction
 
-Earlier text in this document (the duplicated section numbered 16, titled “SQL authentication procedures recovered from Player34 backup”) describes detailed bodies for `SP_Users_LoginWeb` and `SP_Users_Active`. The later section 17 explicitly says that only backup object-name metadata was inspected and that procedure bodies were not recovered. These statements conflict.
-
-Until the recovered procedure text or a reproducible extraction artifact is attached and independently checked, treat all detailed body-level claims about `SP_Users_LoginWeb` and `SP_Users_Active` as UNVERIFIED. The source-confirmed C# parameter contracts above remain valid independently of that conflict. Do not use the earlier section 16 procedure-body description as established evidence.
+The apparent conflict arose because an earlier section incorrectly described the SQL procedure bodies as directly extracted from raw `Player34.bak` bytes, while Section 17 correctly stated that binary-string inspection exposed object-name metadata only. Section 27 later documented the actual source: the independent `thurdev/ddt-reborn` Project_Player34 restored-backup export. Thus the procedure behavior is supported by external SQL text, but the direct raw-backup extraction claim is withdrawn. The C# caller facts remain independently source-confirmed; direct raw-backup validation and live-deployment equivalence remain open.
 
 ### Next investigation
 
-1. Resolve the SQL backup evidence conflict and recover the actual definitions for `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login` from a reproducible, read-only extraction or isolated SQL Server restore.
+1. Compare the Section 27 external-export definitions for `SP_Users_LoginWeb`, `SP_Users_Active`, and `SP_Users_Login` against an independently restored copy of the raw Player34 backup when a safe SQL Server environment is available.
 2. Trace every call site of the password-taking `PlayerBussiness.LoginGame(username, password)` overload and determine whether any active web pre-login route uses it.
 3. Continue tracing the missing Flash bootstrap that supplies `AccountInfo.Account`, `AccountInfo.Password`, and `AccountInfo.Key`.
 4. Verify endpoint exposure and any upstream authentication/session boundary for `Login.ashx`; source code alone does not establish deployment reachability.
