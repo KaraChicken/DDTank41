@@ -1,4 +1,6 @@
-# SQL Item Persistence — Section 42
+# SQL Item Persistence — Sections 42–51
+
+> **Evidence update:** This document began as a C# call-contract record. Its original statements that procedure bodies/table DDL were unverified and that the ordinary removal path was only a soft-state update are superseded by Sections 50–51 in `01_ENTRY/CURRENT_STATE.md`. Section 51 records SQL Server T-SQL procedure and table definitions from the external restored-backup export, with explicit provenance caveats and a confirmed C# / SQL parameter mismatch. Keep this file as the caller-side contract and lifecycle companion; use Section 51 as the current SQL-side evidence authority.
 
 ## Scope and source baseline
 
@@ -138,16 +140,16 @@ Comparison file: KaraChicken/DDT-web / main / Source Server/Bussiness/PlayerBuss
 
 Re-DDT therefore has four additional C#-visible item fields in its full Add/Update paths and row mapper compared with this DDT-web source snapshot. This is a code-version difference only; it does not prove the exact schema deployed in any database.
 
-## Unverified / explicitly not inferred
+## Remaining unverified / explicitly not inferred
 
-- Stored-procedure parameter declarations, SQL types, string lengths, defaults, and nullability.
-- Physical table names and column definitions.
-- Triggers, indexes, unique constraints, duplicate-item rules, and ownership validation.
-- Whether procedure bodies use explicit transactions or rollback behavior.
-- Whether return codes or affected-row counts are used inside the stored procedures.
-- Whether the four newer fields exist in every database snapshot or deployed environment.
+The following cannot be established from the C# source contract alone. Section 51 supplies SQL-side evidence for the five Player34 item procedures and `Sys_Users_Goods` in the external restored-backup export; it does not prove equivalence with every deployed database.
 
-No database backup files were read for this section.
+- Whether the exported SQL definitions match the live database or a separately patched deployment.
+- Whether SQL Server metadata, permissions, or runtime compatibility differ from the external export.
+- Whether other databases or versions define different item procedures, columns, defaults, or constraints.
+- Whether application-level authorization and external callers enforce ownership/slot invariants beyond the inspected code.
+
+The raw `.bak` was not directly restored or parsed in this investigation; procedure/schema text was obtained from the external export whose documented provenance and matching Player34 backup blob identity are recorded in Section 51.
 
 
 ## Item save lifecycle and Flash latent-energy path — Section 43
@@ -188,9 +190,9 @@ Persistence is deferred to the save cycle:
 
 ### Removal semantics observed in PlayerInventory
 
-PlayerInventory.RemoveItem sets IsExist=false and queues the existing item in m_removedList. The later save loop persists it through UpdateGoods, not SP_Users_Items_Delete. Therefore this observed inventory removal path is a soft-state update at the C# boundary.
+PlayerInventory.RemoveItem sets IsExist=false and queues the existing item in m_removedList. The later save loop persists it through UpdateGoods, not SP_Users_Items_Delete. At the C# boundary this is a queued update with a three-field deletion sentinel; Section 51's Player34 T-SQL export shows that `BagType=-1 AND Place=-1 AND IsExist=0` enters a physical DELETE branch. This is the intended SQL-side effect, not proof of successful runtime persistence: Section 51 also records a required-parameter mismatch between this Re-DDT caller and the exported procedure.
 
-TakeOutItem also queues an existing item, but AbstractInventory.TakeOutItem changes Place and BagType to -1; it does not set IsExist=false in that method. The stored procedure's interpretation of those values remains unknown.
+TakeOutItem also queues an existing item, but AbstractInventory.TakeOutItem changes Place and BagType to -1; it does not set IsExist=false in that method. Section 51's exported T-SQL Update branch therefore predicts an UPDATE/detached-row state rather than the sentinel DELETE branch. Runtime success remains subject to the same parameter mismatch caveat.
 
 The normal PlayerInventory.SaveToDatabase path does not call DeleteGoods. This does not establish that DeleteGoods has no other caller elsewhere in the repository.
 
