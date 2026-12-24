@@ -1319,3 +1319,96 @@ Not established: whether the checked-in host configuration was deployed unchange
 - `SqlDataProvider/Data/ServerInfo.cs`: C# service-row model.
 
 No SQL backup restoration or stored-procedure body analysis was performed. No files in `Re-DDT` / `main` were modified.
+
+
+## Section 39: SQL access surface inventory and evidence-based data-format specification (initial repository-wide pass)
+
+### Scope and baseline
+
+- Re-DDT remains read-only at baseline commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
+- This pass inspected the shared SQL access layer, the principal `Bussiness` data-access classes, the `Tank.Data` business/data layer, the Center server-list consumer, and the web endpoints that delegate into business classes.
+- The three `Database/*.bak` files were not opened, restored, or analyzed. No SWF or SQL decompiler was used.
+- This is an inventory of checked-in source-level SQL touchpoints, not a claim that every runtime code path or external library has been exhausted. Procedure bodies, database schemas, and live data remain outside the available evidence.
+
+### SQL connection / execution topology
+
+1. `Bussiness/BaseBussiness.cs` constructs `Sql_DbObject("AppConfig", "conString")`. `SqlDataProvider/BaseClass/Sql_DbObject.cs` resolves that mode through `.NET appSettings[conString]`. The checked-in `Road.Service/App.config` value was previously observed to target SQL catalog `Project_Player34`; this is a checked-in host configuration fact, not proof of a deployed runtime connection.
+2. `Bussiness/MemberShipBussiness.cs` uses a separate `AppConfig` key named `membershipDb`. Its actual target catalog is not established here.
+3. `Tank.Data/Tank/Data/BaseBussiness.cs` constructs `Sql_DbObject("WebConfig", "DefaultConnection")`, which resolves through `ConfigurationManager.ConnectionStrings["DefaultConnection"]`. Its target catalog must be assessed independently from the `Bussiness` connection.
+4. `Bussiness/CountBussiness.cs` bypasses `Sql_DbObject` and calls `DAL.SqlHelper.BeginExecuteNonQuery` with a connection string supplied at runtime through `SetConfig(connectionString, ...)`. This is a separate SQL execution path; the connection-string source and DAL implementation require further tracing.
+5. The common `Sql_DbObject` supports both `CommandType.StoredProcedure` and `CommandType.Text`. Stored-procedure methods include `RunProcedure`, `GetReader`, and `GetDataTable`; text methods include `Exesqlcomm`, `GetRecordCount`, `GetDataTableBySqlcomm`, `GetDataSetBySqlcomm`, and `FillSqlDataReader`. Parameterized overloads add supplied `SqlParameter` objects; callers can set output direction. A wrapper's existence does not prove that a particular call uses a transaction.
+6. `Tank.Data.BaseBussiness.GetColumnsName()` queries `INFORMATION_SCHEMA.COLUMNS`. Its `GetPage()` invokes `SP_CustomPage` with `@QueryStr`, `@QueryWhere`, `@PageSize`, `@PageCurrent`, `@FdShow`, `@FdOrder`, `@FdKey`, and output `@TotalRow`. The dynamic SQL behavior inside that procedure is unknown.
+
+### Confirmed source-level SQL touchpoint groups
+
+- `Bussiness/PlayerBussiness.cs`: broad account/player/game persistence surface, including login/activation, account registration, users, items, mail, auction, friends, marriage, quest, achievement, pet, farm, activity, VIP, ranking, and user-state procedures. This file contains a large number of distinct stored-procedure calls and result-reader mappings; each procedure must be catalogued individually before attempting SQL reconstruction.
+- `Bussiness/ConsortiaBussiness.cs`: consortium/guild creation, membership, applications, alliances, duties, equipment control, permissions, wealth, levels, and updates.
+- `Bussiness/ProduceBussiness.cs`: mostly configuration/template reads (cards, items, shops, quests, maps-related content, pets, rewards, strengthening, titles, totems, etc.) plus a small number of updates.
+- `Bussiness/ServiceBussiness.cs`: service list/config, server edition, rates, fight rates, and server statistics. Confirmed service procedure names include `SP_Service_List`, `SP_Service_ListByIP`, `SP_Service_Single`, `SP_Service_Update`, and `SP_Service_UpdateRSA`.
+- Other direct `Bussiness` classes observed: `ActiveBussiness`, `AreaBussiness`, `CookieInfoBussiness`, `ManageBussiness`, `MapBussiness`, `PveBussiness`, `UserInfoBussiness`, `OrderBussiness`, `MemberShipBussiness`, `CountBussiness`, and the shared paging bases. These are not assumed to be the only classes until the remaining repository scan is completed.
+- `Tank.Data/Tank/Data/PlayerBussiness.cs`: in addition to stored procedures, contains direct text SQL against `Active_Number`, `Sys_Users_Texp`, `Sys_Users_Goods`, `V_Sys_Users_Detail`, `Sys_Users_Detail`, `Sys_Users_Extra`, and `Sys_Active_System_Data`.
+- `Tank.Data/Tank/Data/ServerBussiness.cs`: direct `SELECT/INSERT/UPDATE/DELETE` statements against `Server_List` and `AreaConfig`.
+- `Tank.Data/Tank/Data/WebBussiness.cs`: direct text SQL against `Combine_Table`, `Languages`, `Url_Tank`, `Category`, `Table_Games`, `Table_Games_Design`, `Top`, and `Top_Award`.
+- `Tank.Request` endpoints such as `Login.ashx.cs` and `ServerList.ashx.cs` delegate through business/service layers rather than showing direct SQL in the inspected endpoint code. This does not make them SQL-independent; they are upstream callers of those layers.
+- `Center.Server/ServerMgr.cs` loads and reloads server data through `ServiceBussiness.GetServerList()`; it is a consumer of the SQL-backed business layer, not a separate direct SQL implementation in the inspected file.
+
+### Direct SQL table/column evidence (not inferred from C# model names)
+
+The following names are confirmed because they appear in literal SQL statements in tracked source. This establishes the referenced object/column names in the source query, not the complete database schema, constraints, indexes, triggers, or stored-procedure dependencies.
+
+- `Server_List`: literal insert/update column set `ID, Name, IP, Port, State, Online, Total, Room, Remark, RSA, MustLevel, LowestLevel, NewerServer, ZoneId`.
+- `AreaConfig`: literal insert/update column set `AreaID, AreaServer, AreaName, DataSource, Catalog, UserID, Password, CrossChatAllow, CrossPrivateChat, RequestUrl, Version`. No credential values are recorded here.
+- `Combine_Table`: `Name, Type, IdEntityColumn, ConditionColumn1..ConditionColumn4` (plus identity `ID` referenced by CRUD).
+- `Languages`: `Name, ShortName` (plus identity `ID`).
+- `Url_Tank`: `Name, Detail, Resource` (plus identity `ID`).
+- `Category`: `CategoryID, Name` (plus identity `ID`).
+- `Table_Games`: `Name, Type, Class, Keys, XmlName` (plus identity `ID`).
+- `Table_Games_Design`: `TableID, Name, Type, IdEntity, IsPrimary, IsNotNull, IsShowHide, TableGetMax, ColGetMax, Conditon, IntParse` (plus identity `ID`).
+- `Top`: `ZoneID, Type, Name, Detail, Condition1, Condition2, GetTable` (plus identity `ID`).
+- `Top_Award`: `TopID, Rank, TemplateID, Count, ValidDate, IsBinds, StrengthenLevel, AttackCompose, DefendCompose, AgilityCompose, LuckCompose, MagicAttack, MagicDefend, IsGold, GoldValidate`.
+- `Active_Number`: literal source reads/writes `AwardID, ActiveID, PullDown`; the source also reads its full row and computes a dynamic maximum column, so the full schema is not established.
+- Other literal names observed in direct SQL: `Sys_Users_Texp`, `Sys_Users_Goods`, `V_Sys_Users_Detail`, `Sys_Users_Detail`, `Sys_Users_Extra`, and `Sys_Active_System_Data`. Their complete column sets require additional line-by-line mapping.
+
+### SQL data-format specification to use for reconstruction
+
+Each discovered database object or stored procedure must be represented with the following record shape. This is a documentation format, not a claim about the original SQL DDL:
+
+| Field | Required content |
+|---|---|
+| Object ID | Stable identifier, e.g. `PROC:SP_Service_List` or `TABLE:dbo.Server_List` |
+| Object kind | Stored procedure / table / view / function / unknown |
+| Database context | Connection key and confirmed catalog, or `UNVERIFIED` |
+| Source callers | Exact project/file/method and line range |
+| SQL operation | SELECT / INSERT / UPDATE / DELETE / EXEC / unknown |
+| Parameters | Name, direction, C# type, explicit SqlDbType/size if present, default/null evidence |
+| Result columns | Exact reader/DataRow column name, C# conversion/property target, observed CLR type |
+| Candidate SQL type | Only when supported; otherwise `UNKNOWN` (do not equate C# int/string/bool with a proven SQL type) |
+| Nullability | NOT NULL / NULL / UNKNOWN, with evidence |
+| Keys and relations | PK/FK/unique/index only when directly observed; otherwise UNKNOWN |
+| Transaction behavior | Explicit begin/commit/rollback evidence, or UNKNOWN |
+| Error behavior | Return value, exception handling, output parameters, reader disposal |
+| Evidence grade | CONFIRMED-SOURCE / INFERRED / UNVERIFIED |
+| Reconstruction status | Exact / partial / candidate-only / blocked |
+| Notes | Dynamic SQL, string concatenation, identity handling, row-count assumptions, or security caveats |
+
+For each stored procedure, additionally record its call signature and row contract separately. Example based on `ServiceBussiness.GetServerList()`:
+
+- Procedure: `SP_Service_List` (name and call are CONFIRMED-SOURCE).
+- Input parameters: none supplied by this caller (does not prove the procedure has no optional/default parameters).
+- Result columns consumed: `ID, IP, Name, Online, Port, Remark, Room, State, Total, RSA, MustLevel, LowestLevel`.
+- C# reader conversions: `ID/Online/Port/Room/State/Total/MustLevel/LowestLevel` cast to `Int32`; `IP/Name/Remark/RSA` converted with `.ToString()`.
+- SQL types, nullability, table sources, joins, predicates, ordering, and transaction behavior: UNKNOWN until the procedure definition/schema is available.
+
+### Important cautions
+
+- A `SqlDataReader["Column"]` mapping proves a result-set column name and a C# conversion, not a base table column or SQL type.
+- A C# `int`, `string`, `bool`, `DateTime`, or `decimal` conversion is not sufficient by itself to assign `INT`, `NVARCHAR`, `BIT`, `DATETIME`, or `DECIMAL` in reconstructed DDL.
+- Literal direct SQL can establish referenced table/view names and columns, but `SELECT *` does not reveal the full schema.
+- Parameterized statements and concatenated SQL must be recorded distinctly. Some `Tank.Data` direct SQL paths concatenate identifiers/filter values into SQL text; those are source-level facts and should be separately assessed for injection risk, not silently normalized into parameterized SQL.
+- `@@IDENTITY` appears in several `Tank.Data/WebBussiness.cs` insert statements. Preserve that as observed behavior; do not replace it with `SCOPE_IDENTITY()` in a purported reconstruction.
+- No transaction guarantee, duplicate-item constraint, or rollback behavior can be inferred from the existence of a procedure call alone.
+- The actual bodies of the stored procedures listed above, their underlying tables, and their database-side constraints remain UNVERIFIED.
+
+### Next audit work
+
+Continue the repository-wide scan for remaining SQL entry points and connection-string providers, then catalogue the parameter/result mappings of each procedure family. Only after that should candidate DDL/procedure skeletons be drafted, with unknown SQL types and constraints left explicitly unresolved. The `Re-DDT/main` branch was not modified.
