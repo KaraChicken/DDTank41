@@ -1021,3 +1021,46 @@ The desktop Launcher → PHP playgame endpoint → CreateLogin registration → 
 - `Source Flash/src/ddt/data/AccountInfo.as`, `Source Flash/src/ddt/manager/PlayerManager.as`, and `Source Flash/src/login/LoginStateView.as`: account object storage and later RSA login request construction.
 
 No SQL backup files were inspected in this pass. No files in `Re-DDT` were modified.
+
+
+## 33. Reassessment: tracked Loading.swf candidate and dynamic LinkFlash mapping (2026-12-24)
+
+This pass corrected the prior Section 32 statement that the repository contains no tracked Loading.swf binary. The binary is present in the Re-DDT tree, but its role in the active Launcher path is not yet established. No SQL backup files were inspected.
+
+### Newly confirmed repository artifacts
+
+- The Re-DDT tree at commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924` contains `Source Flash/FlashSV1/Loading.swf` (188,475 bytes; blob `d11a9a57b0f820e27f8bec1eb3e116397e6a7463`).
+- The same folder contains `DDT_Loading.swf` (1,037,625 bytes; blob `edcc38f90de245e985eeebb59c199cf094f1a223`) and `Launcher.swf` (1,338,123 bytes; blob `1cb6096d2c2a4971e16beb263b5d70aef0655dd8`).
+- The ActionScript project metadata `Source Flash/.actionScriptProperties` declares `Source Flash.as` as its main application path, but that source file is not present in the Re-DDT tree. The available `Source Flash/src/ddt/DDT.as` is a class exposing `lunch(...)`; the project metadata alone does not prove that this class is the entry point of the tracked `Loading.swf`.
+- The checked-in `Source Flash/FlashSV1/config.xml` is an old/static configuration with loopback URLs and a fixed SITE value. It is not evidence that the active Launcher server serves this exact folder or this exact configuration.
+
+### Newly confirmed dynamic server mapping
+
+1. `Source Launcher/api/playgame.php` loads the selected row from the `ServerList` model and constructs the returned URL using `$serverInfo['LinkFlash'] . "Loading.swf?..."`. Therefore the Flash base URL is selected dynamically from the server-list database row, not hardcoded to `Source Flash/FlashSV1`.
+2. `Source Launcher/api/models/ServerList.php` maps the model to database table `Server_List`.
+3. `Source Launcher/api/login.php` returns the active server IDs and names to the Launcher, but does not return `LinkFlash`; the play endpoint resolves the selected row again on the server side.
+4. The Launcher takes the query part of the PHP response and assigns it to FlashVars, as already established in Section 32.
+
+### What this proves and what it does not
+
+- Confirmed: a tracked `Loading.swf` binary exists in the repository; Section 32's statement that no such binary is tracked was incorrect and is superseded by this section.
+- Confirmed: the PHP play endpoint appends `Loading.swf` to the database-provided `LinkFlash` base URL.
+- Not confirmed: the database value of `LinkFlash`, whether it points to `Source Flash/FlashSV1` or a deployed copy, and whether the tracked binary is byte-for-byte the one served to users.
+- Not confirmed: the internal FlashVars parsing and call into `DDT.lunch()`. The checked-in binary could potentially be inspected separately, but the source tree does not include the declared `Source Flash.as` bootstrap source. The ActionScript source currently proves only the `DDT.lunch()` contract, not the wrapper implementation.
+- Not confirmed: whether `Loading.swf`, `DDT_Loading.swf`, or another intermediate movie is loaded first in the deployed environment.
+
+### Classification and next evidence needed
+
+The repository contains a plausible Loading.swf candidate, but the active server-to-file mapping remains configuration-dependent. Keep the FlashVars-to-`DDT.lunch()` edge UNVERIFIED until one of the following is obtained: the actual `Server_List.LinkFlash` value for the selected server and a matching deployed file hash; the deployed `Loading.swf` binary; or source/runtime trace for the bootstrap wrapper. Do not infer the mapping from the folder name or the static config file.
+
+### Re-DDT evidence at commit 7fcb55290e4c7aabd6887d3c1ccd2621b5080924
+
+- `Source Flash/FlashSV1/Loading.swf`, `DDT_Loading.swf`, and `Launcher.swf`: tracked binary presence and blob metadata.
+- `Source Flash/.actionScriptProperties`: main application path declaration.
+- `Source Flash/FlashSV1/config.xml`: static configuration values; not proof of deployed mapping.
+- `Source Launcher/api/playgame.php`: dynamic `LinkFlash` URL construction.
+- `Source Launcher/api/models/ServerList.php`: `Server_List` model table mapping.
+- `Source Launcher/api/login.php`: Launcher server-list response fields.
+- `Source Launcher/Launcher/Forms/ServerList.cs` and `Source Launcher/Launcher/Forms/PlayGameInBox.cs`: FlashVars handoff.
+
+No SQL backup files were inspected in this pass. No files in `Re-DDT` were modified.
