@@ -53,7 +53,7 @@ Phase 4 — SQL data-format reverse engineering in progress. Runtime bootstrap, 
 - Checked-in configuration contains sensitive values; do not reproduce them in knowledge documents. Treat any real committed secrets as exposed and rotate them.
 
 ## Next step
-Continue SQL data-format reverse engineering by tracing AddStore and DeleteGoods call sites, finding how latent-energy fields are initially populated on Flash login/inventory load, and locating tracked SQL source/scripts. Then check item duplicate/ownership rules from callers. The excluded .bak files remain untouched. In parallel, continue the remaining login, packet-schema, and room/game lifecycle work.
+Continue SQL data-format reverse engineering by tracing AddStore and DeleteGoods call sites and item duplicate/ownership rules. The current Re-DDT tree has no tracked .sql files; the three database backup files remain untouched. Next compare any additional non-backup source repositories for procedure definitions and verify the GRID_GOODS latent-energy field-order defect against any parallel serializer/version. In parallel, continue the remaining login, packet-schema, and room/game lifecycle work.
 
 ## Additional confirmed login tracing
 
@@ -135,3 +135,13 @@ Continue SQL data-format reverse engineering by tracing AddStore and DeleteGoods
 - The normal PlayerInventory save loop does not use DeleteGoods. This does not prove that no other caller uses DeleteGoods.
 - Road.Flash/FlashUtils.CreateGoodsInfo emits a 24-attribute Item XML projection and omits the latent-energy fields and Blood. The Flash client receives live latent-energy changes through the separate LATENT_ENERGY packet path above. How latent-energy values are initially populated on login or inventory load remains unresolved.
 - No transaction wraps the PlayerInventory batch at the C# layer: the loop invokes separate RunProcedure calls, and the SQL wrapper opens/closes the connection for each call. Stored-procedure-internal transactions remain unknown.
+
+
+## Versioned legacy SQL layer and Flash inventory packet discrepancy — Sections 44–45
+
+- Tank.Data/Tank/Data/PlayerBussiness.cs is a separate versioned data-access implementation. Its AreaConfigInfo constructor copies config.Version into this.Version. AddGoods uses 28 parameters for Version 3.4, 36 for 3.6, and 55 in the default branch; UpdateGoods uses 29, 35, and 56 respectively. The 3.6 AddGoods branch hardcodes @Blood=0. The default branch contains additional fields such as bead, latent-energy, Damage/Guard/Bless, MagicAttack/MagicDefence, MagicExp/MagicLevel, curExp, and cellLocked.
+- Tank.Data.DeleteGoods directly executes DELETE dbo.[Sys_Users_Goods] WHERE ItemID = ...; GetAllItem/GetSigleItem also read Sys_Users_Goods, with InitItemInfo mapping reader column names to matching public ItemInfo properties. This is legacy evidence for the table name, not proof that current Re-DDT stored procedures target that table.
+- Tank.Data project provenance comment identifies a decompiled DDT36 assembly. Tank.Data is absent from DDTank 3.0.sln and Request.sln and no tracked current .csproj references it. Game.Server references Bussiness and SqlDataProvider instead. The 55/56 branch also references many members absent from the current SqlDataProvider/Data/ItemInfo.cs. Treat Tank.Data as a legacy compatibility reference, not the active Re-DDT runtime contract.
+- The Re-DDT tree contains no tracked .sql files. Database/Db_Membership.bak, Database/Game34.bak, and Database/Player34.bak were not read.
+- Self inventory load calls PlayerInventory.LoadFromDatabase, batches AddItemTo calls, then CommitChanges triggers UpdateChangedPlaces and SendUpdateInventorySlot (GRID_GOODS). Flash PlayerManager.__updateInventorySlot reads latentEnergyCurStr, latentEnergyNewStr, and latentEnergyEndTime in that order. However, AbstractPacketLib.SendUpdateInventorySlot writes latentEnergyCurStr twice for the first two string fields. Therefore GRID_GOODS load/refresh overwrites the Flash new-string field with the current string.
+- The separate ITEM_EQUIP snapshot path (SendUserEquip / Flash __itemEquip) writes and reads current string, new string, and end time in matching order. The LATENT_ENERGY action packet also carries the correct values and is sent after inventory.UpdateItem. Thus the GRID_GOODS mismatch remains a specific serializer defect, not a general latent-energy schema mismatch.

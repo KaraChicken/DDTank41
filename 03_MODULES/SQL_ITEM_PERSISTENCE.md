@@ -200,8 +200,54 @@ PlayerInventory.SaveToDatabase does not inspect the bool returned by AddGoods or
 
 The batch has no C#-level transaction: it calls the wrapper once per item, and RunProcedure opens and closes the SQL connection for each call. This does not rule out transactions internal to individual stored procedures.
 
-### Flash XML projection boundary
+### Flash inventory packet boundary and field-order discrepancy
 
-Road.Flash/Road.Flash/FlashUtils.cs::CreateGoodsInfo (line 155) emits a 24-attribute Item XML element. It includes identity, placement, count, composition, bind/use/judge state, strengthening level, valid date, and Hole1–Hole6. It does not emit Blood or the latent-energy fields.
+Road.Flash/Road.Flash/FlashUtils.cs::CreateGoodsInfo (line 155) emits a separate 24-attribute Item XML projection. It includes identity, placement, count, composition, bind/use/judge state, strengthening level, valid date, and Hole1–Hole6. It does not emit Blood or the latent-energy fields; this XML method is not the self-inventory load path.
 
-The separate LATENT_ENERGY packet confirms a live update channel for latent-energy values. Initial population of these fields during login or initial bag loading remains unresolved and is the next Flash/data-flow target.
+Self inventory loading follows PlayerInventory.LoadFromDatabase: it calls GetUserBagByType, batches AddItemTo calls between BeginChanges and CommitChanges, then PlayerInventory.UpdateChangedPlaces sends GRID_GOODS through SendUpdateInventorySlot. Flash PlayerManager.__updateInventorySlot reads the final three item fields as current string, new string, and end time.
+
+A concrete mismatch is present: AbstractPacketLib.SendUpdateInventorySlot writes itemAt.latentEnergyCurStr twice at lines 1595–1596, then writes the end time. Flash reads the second string into latentEnergyNewStr. Consequently, initial self-bag loading and later GRID_GOODS slot refreshes replace the client's new string with the current string.
+
+The separate ITEM_EQUIP snapshot path (AbstractPacketLib.SendUserEquip lines 1127–1129 and Flash PlayerManager.__itemEquip lines 462–464) writes and reads current string, new string, and end time in matching order. LatentEnergyHandler also sends the dedicated LATENT_ENERGY packet after inventory.UpdateItem; that packet carries the correct values and can correct the state immediately after a latent-energy action. A later unrelated GRID_GOODS refresh can reintroduce the mismatch.
+
+This is a confirmed source-level serialization defect; no runtime reproduction was performed.
+
+## Versioned legacy SQL layer — Section 44
+
+### Version-dependent procedure contracts
+
+Source: Tank.Data/Tank/Data/PlayerBussiness.cs.
+
+The AreaConfigInfo constructor copies AreaConfigInfo.Version to the PlayerBussiness Version field. The item methods then select parameter arrays by version:
+
+| Version branch | AddGoods | UpdateGoods |
+|---|---:|---:|
+| 3.4 | 28 | 29 |
+| 3.6 | 36 | 35 |
+| Default / other | 55 | 56 |
+
+The 3.6 AddGoods branch supplies @Blood as the constant integer 0. The default 55/56-parameter branches include fields absent from the current Re-DDT Bussiness implementation, including beadExp/beadLevel/beadIsLock, isShowBind, Damage, Guard, Blood, Bless, AdvanceDate, AvatarActivity, goodsLock, MagicAttack, MagicDefence, MagicExp, MagicLevel, curExp, and cellLocked, in addition to latent-energy fields.
+
+The 3.4 branch uses LianGrade and LianExp instead of the later strengthening/slot fields. These are version-specific call contracts, not interchangeable definitions of one stored procedure.
+
+### Legacy table access and delete implementation
+
+The same Tank.Data class:
+- Uses GetPage against Sys_Users_Goods for GetAllItem.
+- Uses SELECT * FROM dbo.Sys_Users_Goods for GetSigleItem.
+- Maps returned columns by matching each reader column name to a writable public ItemInfo property in InitItemInfo.
+- Implements DeleteGoods with direct SQL DELETE dbo.[Sys_Users_Goods] WHERE ItemID = ... rather than SP_Users_Items_Delete.
+
+This gives a legacy table-name candidate and a reflection-based column mapping pattern. It does not prove that current Re-DDT procedures use the same table.
+
+### Runtime relevance boundary
+
+The Tank.Data.csproj comment says it was exported from a decompiled DDT36 Tank.Data.dll. Tank.Data is not listed in DDTank 3.0.sln or Request.sln, and no tracked current .csproj references Tank.Data. Game.Server references Bussiness/Bussiness.csproj and SqlDataProvider/SqlDataProvider.csproj instead. In addition, the default Tank.Data parameter branch references multiple members (for example Bless, Damage, Guard, MagicAttack, MagicDefence, MagicExp, MagicLevel, curExp, and cellLocked) that are absent from the current SqlDataProvider/Data/ItemInfo.cs.
+
+Therefore, treat Tank.Data as a legacy compatibility/reference implementation, not as the active Re-DDT runtime SQL contract. Its actual Version values and external deployment usage have not been established.
+
+## Current repository SQL-source inventory — Section 45
+
+The Re-DDT tree contains no tracked files with the .sql extension and no .sqlproj. It contains three database backup files: Database/Db_Membership.bak, Database/Game34.bak, and Database/Player34.bak. These three database backups were not read, consistent with the investigation constraint.
+
+Stored-procedure bodies, physical table DDL, exact SQL data types/lengths, defaults, nullability, constraints, and procedure-internal transaction behavior therefore remain unverified.
