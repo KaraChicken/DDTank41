@@ -251,3 +251,11 @@ Therefore, treat Tank.Data as a legacy compatibility/reference implementation, n
 The Re-DDT tree contains no tracked files with the .sql extension and no .sqlproj. It contains three database backup files: Database/Db_Membership.bak, Database/Game34.bak, and Database/Player34.bak. These three database backups were not read, consistent with the investigation constraint.
 
 Stored-procedure bodies, physical table DDL, exact SQL data types/lengths, defaults, nullability, constraints, and procedure-internal transaction behavior therefore remain unverified.
+
+## Cross-repository table-name corroboration — Section 46
+
+The DDT-web repository contains only one tracked .sql file: Db/Query/Reset all Server.sql. It selects Db_Tank41 and issues DELETE statements against Sys_Users_Goods among other user-data tables. This is a reset script, not table DDL and not a Stored Procedure definition.
+
+Tank.Data/Tank/Data/PlayerBussiness.cs independently reads Sys_Users_Goods through GetAllItem/GetSigleItem and directly deletes rows from that table by ItemID.
+
+The table name Sys_Users_Goods is therefore corroborated by two separate legacy source paths and a tracked SQL reset script. It is a strong candidate for the physical item table behind the Re-DDT SP_Users_Items_* procedures, but the procedure bodies have not been inspected, so that relationship remains unproven.

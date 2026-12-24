@@ -145,3 +145,10 @@ Continue SQL data-format reverse engineering by tracing AddStore and DeleteGoods
 - The Re-DDT tree contains no tracked .sql files. Database/Db_Membership.bak, Database/Game34.bak, and Database/Player34.bak were not read.
 - Self inventory load calls PlayerInventory.LoadFromDatabase, batches AddItemTo calls, then CommitChanges triggers UpdateChangedPlaces and SendUpdateInventorySlot (GRID_GOODS). Flash PlayerManager.__updateInventorySlot reads latentEnergyCurStr, latentEnergyNewStr, and latentEnergyEndTime in that order. However, AbstractPacketLib.SendUpdateInventorySlot writes latentEnergyCurStr twice for the first two string fields. Therefore GRID_GOODS load/refresh overwrites the Flash new-string field with the current string.
 - The separate ITEM_EQUIP snapshot path (SendUserEquip / Flash __itemEquip) writes and reads current string, new string, and end time in matching order. The LATENT_ENERGY action packet also carries the correct values and is sent after inventory.UpdateItem. Thus the GRID_GOODS mismatch remains a specific serializer defect, not a general latent-energy schema mismatch.
+
+
+## Cross-repository table-name corroboration — Section 46
+
+- The only tracked .sql file found in KaraChicken/DDT-web/main is Db/Query/Reset all Server.sql. It selects Db_Tank41 and issues DELETE FROM Sys_Users_Goods as part of a reset script; it contains no table DDL or Stored Procedure definitions.
+- Tank.Data/Tank/Data/PlayerBussiness.cs independently uses Sys_Users_Goods in GetAllItem, SELECT * for GetSigleItem, and direct DeleteGoods.
+- Therefore Sys_Users_Goods is corroborated as a legacy item table name across a query implementation and a reset script. It remains a candidate for the underlying table used by Re-DDT's SP_Users_Items_* procedures; their actual bodies have not been obtained.
