@@ -303,3 +303,89 @@ Next: exhaustively trace all item-procedure callers (especially AddStore and Del
 - The three core database schemas can now be treated as exact-baseline backup recoveries at the file-identity level. Their restored DDL/procedure exports can be used as the primary reconstruction reference, subject to validation of extraction completeness and SQL Server restore.
 - Data export JSON under the reference repository's `vendor/_dbexport` is described as gitignored; the committed research material supplies schema and object definitions, not a complete tracked data dump. The original .bak files in Re-DDT remain the authoritative data-bearing artifacts. Restore them in an isolated SQL Server environment to validate row contents, module definitions, database options, users/permissions and any metadata omitted by the export.
 - Re-DDT remains read-only. This section is committed only to AI-KNOWLEDGE.
+
+## Section 54 — Exact item Add/Update procedure signature reconciliation
+
+### Sources and exact revision boundary
+
+- Application source is read from KaraChicken/DDTank41 branch Re-DDT, baseline commit 7fcb55290e4c7aabd6887d3c1ccd2621b5080924.
+- C# files checked: Bussiness/PlayerBussiness.cs (blob 1bfe75addb02dea990195d69e4fd5ef3b80eaba2); SqlDataProvider/BaseClass/Sql_DbObject.cs (blob d477245541af1ff344c25bde63aeed28379e82d6); SqlDataProvider/Data/ItemInfo.cs (blob 640f3a55c02e916748b0ca654918fb88e9bb3540).
+- SQL definitions are from thurdev/ddtank-reborn commit 3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00, tied to the exact Player34 backup blob identity documented in Section 53.
+- Counts below were parsed directly from the SQL CREATE PROCEDURE headers and cross-checked against literal C# SqlParameter declarations. Counts include output parameters.
+
+### SP_Users_Items_Update: exact signature and mismatch
+
+- SQL signature contains exactly 42 parameters:
+  1. @ItemID int
+  2. @UserID int
+  3. @TemplateID int
+  4. @Place int
+  5. @Count int
+  6. @IsJudge bit
+  7. @Color nvarchar(100)
+  8. @IsExist bit
+  9. @StrengthenLevel int
+  10. @AttackCompose int
+  11. @DefendCompose int
+  12. @LuckCompose int
+  13. @AgilityCompose int
+  14. @IsBinds bit
+  15. @BeginDate datetime
+  16. @ValidDate int
+  17. @BagType int
+  18. @Skin nvarchar(50)
+  19. @IsUsed bit
+  20. @RemoveDate datetime
+  21. @RemoveType int
+  22–27. @Hole1 through @Hole6 int
+  28. @StrengthenTimes int
+  29. @Hole5Level int
+  30. @Hole5Exp int
+  31. @Hole6Level int
+  32. @Hole6Exp int
+  33. @IsGold bit
+  34. @goldBeginTime datetime
+  35. @goldValidDate int
+  36. @StrengthenExp int
+  37. @Blood int
+  38. @latentEnergyCurStr nvarchar(50)
+  39. @latentEnergyNewStr nvarchar(50)
+  40. @latentEnergyEndTime datetime
+  41. @curExp int
+  42. @cellLocked bit
+- Re-DDT PlayerBussiness.UpdateGoods(ItemInfo) constructs exactly 40 SqlParameter objects. All names match the SQL signature except @curExp and @cellLocked. There are no extra C# parameters.
+- C# parameter order differs from SQL declaration order for some named parameters, but SqlParameter names are supplied; the confirmed interface defect is the two absent names, not the ordering difference.
+- SQL has no defaults for the two missing parameters. The procedure deletes when @BagType=-1 AND @Place=-1 AND @IsExist=0, otherwise updates by ItemID. Both branches still require full parameter binding.
+
+### SP_Users_Items_Add: exact signature and mismatch
+
+- SQL signature contains exactly 41 parameters: @ItemID int OUTPUT plus 40 required inputs. Inputs include @curExp int and @cellLocked bit; neither has a default.
+- Re-DDT PlayerBussiness.AddGoods(ItemInfo) constructs exactly 39 SqlParameter objects: @ItemID OUTPUT plus 38 named inputs. All supplied names match the SQL signature; the missing names are exactly @curExp and @cellLocked.
+- The SQL procedure inserts when the supplied ItemID is not already present, then assigns @@identity to @ItemID. Its INSERT includes both missing columns/values.
+
+### AddStore legacy wrapper
+
+- Re-DDT PlayerBussiness.AddStore(ItemInfo) constructs 14 SqlParameter objects and calls the same SP_Users_Items_Add.
+- Relative to the 41-parameter SQL signature, it omits 27 parameters. It supplies only @ItemID, @UserID, @TemplateID, @Place, @AgilityCompose, @AttackCompose, @BeginDate, @Color, @Count, @DefendCompose, @IsBinds, @IsExist, @IsJudge, and @LuckCompose.
+- No runtime caller has yet been established. Treat it as a confirmed incompatible wrapper, but do not classify it as active or dead until the full repository call-site search is complete.
+
+### Data model and execution consequence
+
+- ItemInfo.cs has fields/properties for the other item attributes checked, including StrengthenExp, Blood, and latent-energy values, but has no curExp or cellLocked property.
+- Sql_DbObject.RunProcedure(string, SqlParameter[]) creates a CommandType.StoredProcedure command and adds only supplied parameters. It does not call DeriveParameters or fill missing parameters. A SqlException is caught, logged, and returned as false.
+- Therefore, when this exact Re-DDT build is paired with the exact Player34 backup SQL definitions, AddGoods and UpdateGoods are expected to fail because required stored-procedure parameters are absent. AddStore would fail for its larger missing-parameter set if called.
+- UpdateGoods sets item.IsDirty=false after the procedure call without testing the returned bool. AddGoods likewise proceeds to read the output parameter and clear dirty state after RunProcedure returns. These caller behaviors create a retry/data-loss risk after a procedure failure. This is a source-level consequence; actual production behavior may differ if separately patched binaries or SQL definitions are deployed.
+
+### Correction and confidence
+
+- Exact counts are now confirmed: Update SQL 42 total versus UpdateGoods C# 40 total; Add SQL 41 total versus AddGoods C# 39 total. Use these counts in place of earlier tentative wording.
+- Confirmed: parameter names/counts, absence of the two ItemInfo properties, and RunProcedure's supplied-parameters-only behavior.
+- Strongly expected: the exact C# / exact backup combination fails on these calls due to missing required parameters.
+- Not yet proven: behavior of a live deployment that may use modified stored procedures, altered application binaries, or a different schema revision.
+
+### Next investigation
+
+- Extract all procedure call sites from the exact Re-DDT tree, including RunProcedure, GetReader, GetDataTable, GetDataSet, and overloads accepting literal procedure names.
+- Build a per-call signature matrix: C# caller, routed database, procedure name, supplied parameter names/types/count, SQL signature names/types/count, missing/extra parameters, result-set usage, and source reachability.
+- Expand from PlayerBussiness into ConsortiaBussiness, ProduceBussiness, ActiveBussiness, MemberShipBussiness, and all remaining business classes.
+- Re-DDT remains read-only. This section is written only to AI-KNOWLEDGE.
