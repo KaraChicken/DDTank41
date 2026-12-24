@@ -974,3 +974,50 @@ Conditional impact: a rejection without a later offline/online notification can 
 - Center.Server/CenterServer.cs: periodic NotLogin expiry cleanup.
 
 No SQL backup files were inspected in this pass. No files in Re-DDT were modified.
+
+
+## 32. PHP Launcher → FlashVars → Flash login bootstrap (2026-12-24)
+
+This pass traced the checked-in desktop Launcher path around the Flash loading entry. It did not inspect any SQL backup files.
+
+### Confirmed Launcher and PHP sequence
+
+1. `Source Launcher/Launcher/Forms/Login.cs` posts the entered account and password to the configured launcher login endpoint. On a successful response it calls `LoginMgr.Login(username, password)`, retaining the authenticated credentials in the launcher process.
+2. `Source Launcher/Launcher/Forms/ServerList.cs` posts `u`, `p`, `srv`, and a locally computed `key` value to `DDTStaticFunc.Host + Resources.PlayGame`. It treats a response beginning with `http` as the Flash launch URL.
+3. The same handler splits the response at `?`, assigns the first part to `DDTStaticFunc.Url`, assigns the query portion to `DDTStaticFunc.FlashVars`, and opens `PlayGameInBox`.
+4. `Source Launcher/Launcher/Forms/PlayGameInBox.cs` sets the embedded Flash control's Movie to `DDTStaticFunc.Url` and FlashVars to `DDTStaticFunc.FlashVars`, then starts playback. This confirms that the URL query returned by the server is forwarded as FlashVars by the desktop Launcher.
+5. `Source Launcher/api/playgame.php` validates the submitted account/password against the launcher membership database, loads the selected server configuration, generates a UUID-like temporary key, and calls that server's `CreateLogin.aspx` with the four-field payload: account, uppercase temporary key, timestamp, and MD5 signature. If CreateLogin returns `0`, it returns a URL shaped as `Loading.swf?user=...&key=...&v=...&rand=...&config=...`.
+
+### Confirmed Flash-side contract
+
+- `Source Flash/src/ddt/DDT.as` exposes `lunch(XML, user, pass, ...)`. It stores the second and third arguments in `_user` and `_pass`, then calls `ConfigParaser.paras(..., StageReferance.stage.loaderInfo, _user)` and `setup()`.
+- In `DDT.setup()`, the source constructs `AccountInfo`, assigns `Account = _user` and `Password = _pass`, creates an RSA key from the hardcoded public modulus/exponent in the Flash source, and passes the object to `PlayerManager.Instance.setup()`.
+- `Source Flash/src/ddt/data/AccountInfo.as` defines those Account, Password, and RSAKey fields. `PlayerManager.setup()` stores the supplied object.
+- `Source Flash/src/login/LoginStateView.as` later reads `PlayerManager.Instance.Account`, constructs the login payload from its Account and Password plus a random six-character value and selected role nickname, encrypts it with the stored RSA key, and posts it to `Login.ashx`.
+- `ConfigParaser.paras()` reads the `site` Flash parameter directly, but the shown DDT source does not itself read `user` or `key` from LoaderInfo. Those values enter DDT through the `lunch()` arguments.
+
+### Boundary: Loading.swf handoff remains unverified
+
+The repository tree contains ActionScript source under `Source Flash`, but no tracked `Loading.swf` binary or source for the loading/bootstrap wrapper that maps FlashVars `user` and `key` to the `DDT.lunch()` arguments. Therefore:
+
+- Confirmed: the desktop Launcher forwards the server-returned query string as FlashVars.
+- Confirmed: the PHP endpoint returns `user` and `key` parameters after a successful CreateLogin registration.
+- Confirmed: the DDT source expects user/password values as `lunch()` arguments and stores them in AccountInfo.
+- Not yet confirmed: the exact code in Loading.swf that parses FlashVars and invokes DDT.lunch(), or whether a different intermediate bootstrap performs that mapping.
+- Not yet confirmed: whether the deployed Flash binary and server configuration exactly match the checked-in source/configuration.
+
+### Classification
+
+The desktop Launcher → PHP playgame endpoint → CreateLogin registration → returned Loading.swf URL → Launcher FlashVars handoff is supported by checked-in source. The final FlashVars-to-`DDT.lunch()` mapping cannot be proven without the missing Loading.swf/bootstrap source or a matching runtime trace. Do not claim that mapping is fully verified.
+
+### Re-DDT evidence at commit 7fcb55290e4c7aabd6887d3c1ccd2621b5080924
+
+- `Source Launcher/Launcher/Forms/Login.cs`: launcher account login and LoginMgr credential retention.
+- `Source Launcher/Launcher/Forms/ServerList.cs`: selected-server play request, response URL parsing, and FlashVars assignment.
+- `Source Launcher/Launcher/Forms/PlayGameInBox.cs`: embedded Flash Movie and FlashVars assignment.
+- `Source Launcher/api/playgame.php`: membership credential validation, CreateLogin payload, and Loading.swf URL generation.
+- `Source Flash/src/ddt/DDT.as`: `lunch()` arguments and AccountInfo construction.
+- `Source Flash/src/ddt/data/ConfigParaser.as`: reads `site` from LoaderInfo parameters.
+- `Source Flash/src/ddt/data/AccountInfo.as`, `Source Flash/src/ddt/manager/PlayerManager.as`, and `Source Flash/src/login/LoginStateView.as`: account object storage and later RSA login request construction.
+
+No SQL backup files were inspected in this pass. No files in `Re-DDT` were modified.
