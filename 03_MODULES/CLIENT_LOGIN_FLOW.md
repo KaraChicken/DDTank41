@@ -1491,3 +1491,111 @@ The following counts are distinct procedure-like names extracted from the checke
 - `Center.Service/App.config`, `Fighting.Service/App.config`, `Road.Service/App.config`, `Tank.Request/Web.config`, `Tank.Flash/Web.config`, and `GameAdmin/Web.config`: connection-key presence only; secret values intentionally omitted.
 
 This section records source-level observations only. No SQL backup was opened/restored, no live database was queried, and no files in `Re-DDT/main` were modified.
+
+
+## Section 41: Player account/login row contract and direct player-data SQL
+
+### Scope and evidence boundary
+
+This pass deepened the player-domain source audit at the fixed Re-DDT baseline `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`. It covers the login and registration callers in `Bussiness/PlayerBussiness.cs`, the shared `InitPlayerInfo(SqlDataReader)` row mapper, and selected direct SQL paths in `Tank.Data/Tank/Data/PlayerBussiness.cs`.
+
+This section documents caller-side procedure signatures, consumed result columns, direct SQL text, and C# error behavior. It does not establish stored-procedure bodies, base-table layout beyond literal direct SQL, SQL types for inferred parameters, or database-side constraints/transactions.
+
+### Account login procedure contracts
+
+**`SP_Users_Login`**
+
+- Caller: `Bussiness.PlayerBussiness.LoginGame(string username, string password)`, source lines 4039-4070.
+- Parameters: `@UserName` and `@Password`, each created with `new SqlParameter(name, stringValue)`. Their CLR input values are strings; no explicit `SqlDbType` or size is supplied at this call site.
+- Execution: `db.GetReader(...)`; if the first row exists, it is passed to `InitPlayerInfo(reader)`. No row returns null.
+- Error behavior: exceptions are logged when logging is enabled; the method then returns null. Reader is closed in finally.
+- Result contract: all fields consumed by `InitPlayerInfo` below are required by this caller's row mapping. This is a consumed-column contract, not proof that the procedure returns only these columns.
+
+**`SP_Users_LoginWeb` overload A**
+
+- Caller: `LoginGame(username, ref isFirst, ref isExist, ref isError, firstValidate, ref forbidDate, nickname)`, source lines 4072-4113.
+- Parameters: `@UserName` string, `@Password` literal empty string, `@FirstValidate` bool, `@Nickname` string. No explicit SQL types/sizes are set at this call site.
+- Reads `IsFirst` as C# Int32, `IsExist` as Boolean, and `ForbidDate` as DateTime, then maps the same row through `InitPlayerInfo`.
+- If `isFirst > 1`, the caller decrements it before returning.
+- On exception it sets the caller's `isError = true`, logs conditionally, and returns null. Reader closes in finally.
+
+**`SP_Users_LoginWeb` overload B**
+
+- Caller: overload accepting `ref string nickname, string ActiveIP`, source lines 4115-4158.
+- Parameters: the same four parameters as overload A plus `@ActiveIP` string.
+- Reads the same `IsFirst`, `IsExist`, and `ForbidDate` columns, plus `NickName` as C# string; writes the latter back through the nickname reference.
+- It applies the same `isFirst > 1` decrement and error/reader handling.
+- These overloads prove two distinct caller signatures for the same procedure name. They do not prove the database procedure definition or whether the additional parameter has a default.
+
+### Shared PlayerInfo result-row contract
+
+`InitPlayerInfo(SqlDataReader)` is at `Bussiness/PlayerBussiness.cs`, source lines 3658-3808. It maps the following result columns into `PlayerInfo`; this list is the row contract consumed by the application:
+
+- Identity/account/profile: `Password, UserID, UserName, NickName, Sex, State, Hide, Colors, Style, Skin`.
+- Core player values: `Agility, Attack, hp, Defence, Gold, GP, Grade, Luck, Money, Repute, Offer, Win, Total, Escape, FightPower`.
+- Consortium: `IsConsortia, ConsortiaID, ConsortiaName, ReputeOffer, ConsortiaRepute, ConsortiaLevel, StoreLevel, ShopLevel, SmithLevel, ConsortiaHonor, RichesOffer, RichesRob, DutyLevel, DutyName, Right, ChairmanName, AddDayGP, AddDayOffer, AddWeekGP, AddWeekOffer, ConsortiaRiches, IsShowConsortia`.
+- Marriage: `IsMarried, SpouseID, SpouseName, MarryInfoID, IsCreatedMarryRoom, DayLoginCount, SelfMarryRoomID, IsGotRing`.
+- Account/security state: `PasswordTwo, IsBanChat, IsFirst, FailedPasswordAttemptCount, LastFindDate, AnswerSite, PasswordQuestion1, PasswordQuestion2`.
+- Progression/rewards: `CheckCount, Nimbus, LastAward, GiftToken, QuestSite, PvePermission, AchievementPoint, Medal, ChatCount, Honor, Score, EliteScore, evolutionGrade, evolutionExp, hardCurrency, petScore, accumulativeLoginDays, accumulativeAwardDays, honorId, damageScores, totemId, myHonor, MaxBuyHonor, necklaceExp, necklaceExpAdd`.
+- Spa/VIP/daily state: `SpaPubGoldRoomLimit, LastSpaDate, FightLabPermission, SpaPubMoneyRoomLimit, IsInSpaPubGoldToday, IsInSpaPubMoneyToday, LastWeekly, LastWeeklyVersion, BadgeID, typeVIP, VIPLevel, VIPExp, VIPExpireDay, VIPNextLevelDaysNeeded, LastVIPPackTime, CanTakeVipReward, WeaklessGuildProgressStr, IsOldPlayer, LastDate, VIPLastDate, OptionOnOff, isOldPlayerHasValidEquitAtLogin, badLuckNumber, OnlineTime, luckyNum, lastLuckyNumDate, lastLuckNum, NewDay, BoxGetDate, AlreadyGetBox, BoxProgression, GetBoxLevel, IsRecharged, IsGetAward`.
+- Apprenticeship/pet and extended state: `apprenticeshipState, masterID, masterOrApprentices, graduatesCount, honourOfMaster, freezesDate, charmGP, LastGetEgg, IsFistGetPet, LastRefreshPet, MoneyLock, ShopFinallyGottenTime`.
+
+Observed C# conversions in the mapper include direct casts to `int`, `bool`, `string`, `DateTime`, and `byte[]`, plus `Convert.ToByte` for `typeVIP`. Some fields explicitly branch on `DBNull.Value` and substitute defaults: `QuestSite`, `masterOrApprentices`, `honourOfMaster`, `freezesDate`, `charmGP`, `ShopFinallyGottenTime`, and `MoneyLock`. Other fields compare the indexed value to C# null rather than `DBNull.Value`; do not interpret those checks as proof of database nullability or reliable SQL NULL handling.
+
+Additional row logic: if `LastFindDate` is not today's date, the mapper sets `FailedPasswordAttemptCount = 5`; otherwise it reads the column as Int32. This is caller-side behavior, not evidence of a database default or update.
+
+The mapper's casts establish the expected CLR result representation only. They do not prove SQL column types, nullability, table ownership, or joins. The presence of `Password` and `PasswordTwo` in the row contract does not establish whether their stored values are plaintext, hashes, or another representation.
+
+### Activation and registration caller contracts
+
+**`SP_Users_Active`**
+
+- Caller: `ActivePlayer(...)`, source lines 15-75.
+- Supplies output `@UserID` explicitly declared `SqlDbType.Int`; value direction is Output.
+- Supplies `@Attack, @Colors, @ConsortiaID, @Defence, @Gold, @GP, @Grade, @Luck, @Money, @Style, @Agility, @State, @UserName, @PassWord, @Sex, @Hide, @ActiveIP, @Skin, @Site`.
+- Also creates `@Result` as `SqlDbType.Int` with direction ReturnValue.
+- After `RunProcedure`, it assigns the output `@UserID` to `player.ID` and returns the helper boolean. It does not inspect `@Result` in this method.
+- Exceptions are logged conditionally and return false. No caller-side transaction is visible here.
+
+**`SP_Users_RegisterNotValidate`**
+
+- Caller: `RegisterPlayer(...)`, source lines 4160-4214.
+- Supplies `@UserName, @PassWord, @NickName`; five base-style IDs `@BArmID, @BHairID, @BFaceID, @BClothID, @BHatID`; five gender-style IDs `@GArmID, @GHairID, @GFaceID, @GClothID, @GHatID`; color strings `@ArmColor, @HairColor, @FaceColor, @ClothColor, @HatColor`; `@Sex`, `@StyleDate`, and `@Result`.
+- The five style IDs are parsed from comma-separated input strings and passed as integers. `@Result` is explicitly `SqlDbType.Int` / ReturnValue.
+- Source-level anomaly: the `@HatColor` parameter is populated from the `clothColor` method argument, not `hatColor`. This is a confirmed caller mapping discrepancy; its runtime impact depends on procedure use and supplied values.
+- The method treats return code 0 as success; codes 2 and 3 map to localized messages. It does not prove what database checks correspond to those codes.
+
+**`SP_Users_RegisterNotValidate2`**
+
+- A second registration path supplies the common account/style/color fields plus `@ArmPic, @HairPic, @FacePic, @ClothPic, @HatPic, @CategoryID, @Attack, @Defence, @Agility, @Luck`; `@Result` is ReturnValue / Int.
+- Its `@HatColor` is also populated from `clothColor`, not `hatColor`.
+- Return code 0 is treated as success; codes 2 and 3 map to localized messages. This is separate from the first procedure and must not be merged into one guessed definition.
+
+### Direct SQL paths in Tank.Data player data layer
+
+The constructor/connection route is documented in Section 40. The following observations concern SQL text in `Tank.Data/Tank/Data/PlayerBussiness.cs`:
+
+- `Active_Number`: reads `SELECT *`, reads by concatenated `ActiveID`, inserts columns `AwardID, ActiveID, PullDown, GetDate, UserID, Mark` with parameterized values, and deletes by parameterized `AwardID` and `ActiveID`. A separate helper constructs `MAX(<columnName>)` and table name from caller-provided identifiers; identifiers are concatenated, not SQL parameters.
+- `Sys_Users_Texp`: reads `SELECT *` with a concatenated `where` fragment; update statement explicitly assigns `UserID, spdTexpExp, attTexpExp, defTexpExp, hpTexpExp, lukTexpExp, texpTaskCount, texpCount, texpTaskDate, magicAtkTexpExp, magicDefTexpExp, magicTexpCount` and filters by parameterized `ID`.
+- `Sys_Users_Goods`: reads `SELECT *` with concatenated `where`; item creation/update also uses `SP_Users_Items_Add` / `SP_Users_Items_Update` through this data layer. `DeleteGoods(itemID)` concatenates the integer item ID into a DELETE statement.
+- `V_Sys_Users_Detail`: `GetUserSingleByUserID` executes `SELECT * ... WHERE UserID = <integer>` by concatenating the integer value, then maps the row through a generic reader-to-object helper.
+- `Sys_Users_Detail`: `UpdateEditable` parameterizes the user ID and value, but concatenates the caller-provided `column` into the SET identifier and parameter name. The identifier is not protected by SQL parameterization.
+- `Sys_Users_Extra`: reads `SELECT *` with concatenated `swhere`; update explicitly assigns a broad set of activity/player extension fields and filters by parameterized `ID`.
+- `Sys_Active_System_Data`: reads `SELECT *` with concatenated `where`; update explicitly assigns activity score/count/time/state fields and filters by parameterized `ID`.
+
+Security interpretation: concatenated `where` fragments and identifiers are source-confirmed dynamic SQL surfaces. Whether they are exploitable depends on upstream control/validation of those strings, which was not established in this pass. The integer concatenations above are not equivalent to arbitrary string concatenation, but they remain literal SQL construction and should be recorded as such. The earlier Section 40 observation about `Exesqlcomm` returning true after non-exceptional execution remains relevant: its boolean is not an affected-row count.
+
+### Transaction, duplicate-item, and failure conclusions
+
+- The inspected login/activation/registration callers do not create an explicit transaction around these procedure calls.
+- This does not establish whether the procedures create their own transactions, whether database constraints prevent duplicate accounts/items, or whether partial updates are rolled back.
+- `RunProcedure` helper success and a procedure return code are separate signals. `ActivePlayer` returns the helper boolean and ignores its `@Result` return-value parameter; the registration callers instead interpret `@Result` after the helper call.
+- Login methods return null on no row or caught exception; web login methods additionally set `isError` on exception. Activation catches exceptions and returns false. Registration maps selected return codes to localized messages.
+- No SQL type, key, nullability, index, FK, unique constraint, trigger, or stored-procedure body is asserted in this section.
+
+### Evidence files and line ranges
+
+- `Bussiness/PlayerBussiness.cs`: login methods lines 4039-4158; registration lines 4160-4214 and second registration path around 6860-6910; activation lines 15-75; `InitPlayerInfo` lines 3658-3808.
+- `Tank.Data/Tank/Data/PlayerBussiness.cs`: direct SQL paths for `Active_Number`, `Sys_Users_Texp`, `Sys_Users_Goods`, `V_Sys_Users_Detail`, `Sys_Users_Detail`, `Sys_Users_Extra`, and `Sys_Active_System_Data`.
+
+This section is source-level evidence only. No SQL backup was opened/restored, no live database was queried, and no files in `Re-DDT/main` were modified.
