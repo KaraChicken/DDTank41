@@ -804,3 +804,86 @@ The 549-module count is the total for Project_Player34, Project_Game34, and Db_M
 6. Flash 主入口缺失原因、SWF 載入順序、資源與封包欄位對應。
 7. 腳本編譯／事件註冊、專案依賴、第三方 DLL 與可重現建置。
 8. 同步持續既有 SQL／C# 呼叫端契約及 Db_Count 追查。
+
+
+## Section 64 — Launcher PHP API 與桌面 Launcher 追查（2026-12-24）
+
+詳細文件：`03_MODULES/LAUNCHER_API_AUDIT.md`。
+
+### 已證實的來源行為
+
+1. `Source Launcher/api` 是 Composer PHP project，依賴 Illuminate Database／Events／Validation、Carbon、Ramsey UUID。
+2. 根目錄可見 13 個 endpoint：login、register、loadchars、playgame、getcash、changepassword、forgotpass、exchange、recharge、chargecallback、rechargemomo、rechargelogs、posterror。
+3. `autoload.php` 啟動 PHP session，載入 Composer、config、global 與 models；`global.php` 建立 Eloquent Capsule，預設使用 SQL Server driver。
+4. `login.php` 使用 uppercase MD5 查詢會員，成功後讀取 Server_List 並回傳 Play／List／Config XML；Launcher `ServerConfig.Init` 解析這些節點，構成相容契約。
+5. `loadchars.php` 先驗證會員，再從 Server_List 取得遊戲 DB 連線資料，直連遊戲 SQL Server 查詢 `Sys_Users_Detail`，回傳 pipe-delimited 角色清單。
+6. `playgame.php` 產生 UUID、timestamp、MD5 signature，呼叫目標服 `CreateLogin.aspx`，再回傳 Flash Loading.swf URL；需與 Tank.Request／Center／Game 完整驗證鏈比對。
+7. `register.php`、`changepassword.php` 使用 uppercase MD5 密碼格式；`forgotpass.php` 以帳號與電話比對後設定固定密碼並回傳該值。
+8. `chargecallback.php` 存在額外固定字串可跳過正常 callback signature 比對的 source branch；callback 再更新會員餘額、VIP 與卡片狀態。
+9. `recharge.php`、`rechargemomo.php` 可見 cURL 關閉 TLS peer／host verification 的設定；實際正式環境暴露面未知。
+10. `exchange.php` 先扣會員平台餘額，再透過 SOAP/WCF 呼叫 Center 發遊戲幣，屬跨 DB／WCF 分散式副作用。
+11. `posterror.php` base64 decode 後直接 append 本機 log file；已檢視方法未見明確 request size limit 或結構化驗證。
+12. Launcher `LoginMgr` 將帳號密碼 JSON 序列化後，以內嵌 local key 經 RC4 加密寫入本機檔案；這不是不可逆密碼雜湊。
+13. Launcher `ControlMgr` 的多個 HTTP 方法設置全域憑證驗證 callback，對憑證錯誤一律接受，為 source-confirmed TLS validation bypass。
+14. Launcher Login POST `DDTStaticFunc.LoginUrl`，`ServerConfig.Init` 解析 XML 的 Play／List／Slide／Config／Update，故新 API 改 JSON 前需有舊 client facade。
+
+### 證據界線與安全處理
+
+- 以上是固定 Re-DDT commit 的 source-level findings；正式部署是否使用相同設定、是否可由外部觸達、是否曾被利用均未知。
+- `config.php` 含敏感連線／服務設定，研究文件刻意不複製任何值；若部署曾使用 repo 中的值，應依 incident response 流程輪替。
+- 不推定所有 endpoint 都有相同 authentication、session、CSRF、rate limit 或 HTTPS 保護；需逐端點追查。
+- `class.account.php` 的完整方法副作用、SQL 交易與 SOAP 呼叫仍未完整盤點。
+
+### 對 Nuxt／SQLite 路線的設計輸入
+
+- 新路線應將 account/auth、server catalog、character read adapter、game launch ticket、payment、wallet ledger、admin audit 分成不同 service。
+- Server_List 中公開展示資訊與遊戲 DB credentials 必須拆分；憑證只留在 server-side secret configuration。
+- 角色查詢先唯讀 adapter；支付／轉點不得第一階段遷移。
+- 新 password hash、reset token、session、callback signature、idempotency 必須採新安全設計，不照搬舊實作。
+
+
+
+## Section 65 — Nuxt.js + SQLite 平行重構路線建立（2026-12-24）
+
+### 路線隔離
+
+新增獨立文件目錄 `05_NUXT_SQLITE/`，包含：
+- `README.md`：技術基線、目標架構、部署邊界、安全、API、交易、階段與 PoC 驗收。
+- `DATA_MODEL.md`：新系統概念資料模型。
+- `MIGRATION_MATRIX.md`：舊 Launcher PHP API 到新模組的功能映射與遷移閘門。
+
+這是 AI-KNOWLEDGE 中的平行研究線，不是對 Re-DDT 的修改，也不是已建置的新應用程式。原研究路線仍以「還原原始行為」為主；新路線以「設計可遷移的目標系統」為主。
+
+### 技術決策（初步）
+
+1. Nuxt 4 + TypeScript + Nitro，第一階段以 Node.js 長駐程序及持久化本機磁碟部署。
+2. SQLite 先限定在新 Launcher／Web／管理控制面、低至中等寫入量與單機部署。
+3. SQLite 只有單一 writer；WAL 改善 reader/writer 並行但不支援多主機共用同一 DB，也不適用網路檔案系統。
+4. 每條 connection 明確啟用 foreign keys；WAL、busy timeout、checkpoint、備份與還原均列入 PoC。
+5. Nitro 內建 database 目前文件標示 experimental，第一階段不將它當作正式核心依賴。
+6. Node `node:sqlite` 目前文件標示 Release Candidate；driver 最終選擇需以 Node LTS 版本、部署平台及 benchmark 決定。成熟 driver（如 better-sqlite3）列為 PoC 候選，但同步 I/O event-loop 阻塞須量測。
+7. 若未來需要多主機共用資料庫、高併發寫入或長交易，停止 SQLite 擴張，評估 PostgreSQL／其他 client-server DB。
+
+### 重要架構邊界
+
+- 第一階段不搬 Game／Center／Fighting 即時狀態、戰鬥同步、物品、貨幣與獎勵寫入。
+- 舊 SQL Server 先由 anti-corruption adapter 介接；新 UI 不直接依賴舊 DB schema。
+- 每個資料域必須指定唯一權威來源；禁止帳號／貨幣／物品任意雙寫。
+- 支付先建立 order、callback event、append-only ledger、outbox、idempotency 與 reconciliation；完成帳務權威決策前不接正式入帳。
+- 新系統密碼採 Argon2id 等現代 password hashing；舊 MD5 僅可能作短期登入遷移 adapter，不作新密碼儲存。
+- 新 session 使用 server-side state 與安全 cookie；game launch ticket 與 Web session 分開，需短效、一次性及防重放。
+- Nuxt API route 僅處理 HTTP 邊界；業務 service、SQLite repository、legacy adapter、支付 adapter 分層。
+
+### 證據分類
+
+- **已證實**：舊 PHP API endpoints、Eloquent SQL Server connection、Launcher XML parser、loadchars direct game DB access、playgame CreateLogin call、MD5 password flow、forgotpass fixed reset、callback signature bypass branch、Launcher TLS validation bypass、local RC4 saved password path。
+- **官方技術限制**：SQLite single-writer／WAL host constraint／foreign key enforcement；Nitro database experimental；Node SQLite API release-candidate status（以本次查閱文件版本為準）。
+- **重構提案**：Nuxt app skeleton、schema、API routes、driver adapter、auth/session、payment ledger、phase plan。尚未建立程式碼或測試。
+
+### 後續
+
+- 先完成 N0 PoC，再決定 driver 與部署拓樸。
+- 完成 PHP `class.account.php` method-to-SQL／SOAP mapping，並把實際舊資料契約對應到新 DTO。
+- 追查所有 Launcher 變體與 API URL 設定來源。
+- 追查 CreateLogin／Center／Game ticket state machine，設計相容性測試。
+- 原研究線持續追查 Tank.Request、GameAdmin、Game↔Center、Game↔Fighting、Flash 與 build/deployment，不得因新路線而中止。
