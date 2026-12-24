@@ -1145,3 +1145,42 @@ A third independent mirror, `AloneInAbyss/ddtank-server-files-remake`, was also 
 1. Trace `ServerManager.as` and `GameSocketOut.as` method-by-method, then compare packet IDs, fields, and state transitions with the matching `Game.Server` and `Center.Server` handlers.
 2. Extend blob-identity comparison to the remaining Flash `src/` tree and relevant loader/decompiled-source repositories; record differing files separately rather than assuming all forks are identical.
 3. Keep compiled-SWF provenance distinct from AS3 source identity until the exact SWF-to-source build relationship is demonstrated.
+
+## 35. Full Flash ActionScript source-tree identity comparison (2026-12-24)
+
+### Comparison method and baseline
+
+- Target repository: `KaraChicken/DDTank41`, `main`, commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
+- Compared the complete recursive Git tree under `Source Flash/src/`, matching each file by exact repository-relative path and Git blob SHA.
+- The target subtree contains 2,518 files: 2,517 `.as` files and one `.bak` file. The recursive tree responses were not truncated.
+
+### Full-tree results
+
+| Repository and ref | Files in subtree | Identical blobs | Different | Missing | Extra |
+|---|---:|---:|---:|---:|---:|
+| `pnkl1999/DDTank41` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924` | 2,518 | 2,518 | 0 | 0 | 0 |
+| `nguyenhuuninhneu/DDTank41` default branch, tree `83ffc8d5a047987c8c9b21f10bba8318142af9a4` | 2,518 | 2,518 | 0 | 0 | 0 |
+| `AloneInAbyss/ddtank-server-files-remake` `main`, tree `fcf67e3f519bf14a7003aa81ea916b8793db57ac` | 2,518 | 2,518 | 0 | 0 | 0 |
+
+All three comparison repositories match the target on every path and blob SHA in this subtree. No differing, missing, or additional paths were found.
+
+### Interpretation and limits
+
+- This supersedes Section 23's partial six-file comparison and its statement that only three files had been checked in the AloneInAbyss repository. The complete `Source Flash/src/` subtree has now been compared in all three mirrors.
+- The four repositories contain byte-for-byte identical copies of this ActionScript source subtree at the checked refs. These are duplicate copies of one source snapshot, not four independent implementations and not independent confirmation of runtime behavior.
+- This result establishes source-tree identity only. It does not establish which repository was the original source, the historical direction of copying, that the tracked SWF binaries were built from these AS3 files, or that any of the checked binaries match the deployed files.
+- The single `.bak` file under this source subtree was counted and compared by blob SHA only; no SQL backup restoration or stored-procedure inference was performed.
+- No files in `Re-DDT` / `main` were modified. This result is recorded only in `AI-KNOWLEDGE`.
+
+### Source references
+
+- `KaraChicken/DDTank41` baseline: https://github.com/KaraChicken/DDTank41/tree/7fcb55290e4c7aabd6887d3c1ccd2621b5080924
+- `pnkl1999/DDTank41` matching baseline: https://github.com/pnkl1999/DDTank41/tree/7fcb55290e4c7aabd6887d3c1ccd2621b5080924
+- `nguyenhuuninhneu/DDTank41`: https://github.com/nguyenhuuninhneu/DDTank41
+- `AloneInAbyss/ddtank-server-files-remake`: https://github.com/AloneInAbyss/ddtank-server-files-remake
+
+### Next tracing tasks
+
+1. Use the now-established common source snapshot to trace `ServerManager.as` and `GameSocketOut.as` method-by-method, mapping packet IDs, fields, and state transitions to the matching `Game.Server` and `Center.Server` handlers.
+2. Separately compare loader binaries, project metadata, and any decompiled bootstrap source; do not infer SWF build provenance from AS3 blob identity.
+3. Keep the three SQL stored-procedure definitions and their transactional/duplicate-item/failure semantics marked UNVERIFIED until authoritative SQL definitions are available.
