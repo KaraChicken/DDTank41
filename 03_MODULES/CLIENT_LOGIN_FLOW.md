@@ -1184,3 +1184,52 @@ All three comparison repositories match the target on every path and blob SHA in
 1. Use the now-established common source snapshot to trace `ServerManager.as` and `GameSocketOut.as` method-by-method, mapping packet IDs, fields, and state transitions to the matching `Game.Server` and `Center.Server` handlers.
 2. Separately compare loader binaries, project metadata, and any decompiled bootstrap source; do not infer SWF build provenance from AS3 blob identity.
 3. Keep the three SQL stored-procedure definitions and their transactional/duplicate-item/failure semantics marked UNVERIFIED until authoritative SQL definitions are available.
+
+## 36. Flash LOGIN request and successful-login response contract cross-check (2026-12-24)
+
+This pass used the byte-identical Flash source snapshot established in Section 35 and compared its login packet serialization/deserialization against the server implementation at the same Re-DDT baseline. No SQL backup files were inspected.
+
+### Client LOGIN request: exact packet contract
+
+- `Source Flash/src/ddt/data/socket/ePackageType.as` defines `LOGIN = 1`.
+- `Source Flash/src/ddt/manager/GameSocketOut.as` method `sendLogin(AccountInfo)` creates `PackageOut(ePackageType.LOGIN)`, writes the client build version and desktop type as two integers, then appends the RSA-encrypted payload.
+- Before RSA encryption, the payload is serialized as a 7-byte UTC timestamp (year as short, then month/day/hour/minute/second as bytes), followed by an 8-byte random stream key, followed by UTF-8 text `Account + "," + Password`. The client resets the stream key before sending and installs the new random key after sending the LOGIN packet.
+- `Game.Server/Packets/ePackageType.cs` also defines `LOGIN = 1`; `UserLoginHandler` is registered for that packet code. It reads version and client type, reads the remaining bytes, RSA-decrypts for the normal client type, copies bytes 7 through 14 into the stream key, and parses UTF-8 account/password text beginning at offset 15. It accepts the credential segment only when splitting on comma yields exactly two fields.
+- After parsing, the handler rejects an account already present in Game `LoginMgr`, calls `BaseInterface.LoginGame(user, pass, AreaID, ref isFirst)`, and on the normal existing-player branch assigns `client.Player`, adds the client to Game `LoginMgr`, and requests Center approval with `SendAllowUserLogin(playerId)`.
+
+This confirms the client/server packet field order and offsets from both ends of the checked-in source. It does not establish that the server's RSA key deployment matches the public key embedded in the shipped Flash binary.
+
+### Server approval and login-success response
+
+- `Game.Server/LoginServerConnector.HandleAllowUserLogin()` reads the player ID and approval boolean from the Center response. A false approval returns immediately. A true approval resolves the pending client through `LoginMgr.LoginClient(playerId)` and calls `GamePlayer.Login()`.
+- `GamePlayer.Login()` adds the player to `WorldMgr`, loads the player record, and calls `Out.SendLoginSuccess()` before sending subsequent public-player, date/time, daily-award, and other initialization packets.
+- `Game.Server/Packets/Packets/AbstractPacketLib.SendLoginSuccess()` emits packet code 1. Its payload begins with a success byte 0, followed by player and account state fields.
+- The client `ServerManager.__onLoginComplete()` handles the same LOGIN response packet. It reads the initial result byte; on zero it marks `SocketManager.isLogin = true`, reads the player-state payload, and transitions to the main state. A nonzero result shows the server-link error alert.
+- A mechanical comparison of the ordered primitive serialization calls in `AbstractPacketLib.SendLoginSuccess()` and the corresponding reads in `ServerManager.__onLoginComplete()` found 86 writes and 86 reads. Their primitive type sequences match exactly (`WriteByte/readByte`, `WriteInt/readInt`, `WriteString/readUTF`, `WriteDateTime/readDate`, and `WriteBoolean/readBoolean`); no type-order mismatch was found. This establishes framing/type-order agreement, not the semantic correctness of every field value.
+
+### Server selection and timeout note
+
+- `ServerManager.searchAvailableServer()` uses `DDT.SERVER_ID` as a direct list index when it is not -1. Otherwise it prefers the first server in `UNIMPEDED` state, then the first `HALF` state, and finally list element zero.
+- `connentServer()` rejects null selection, applies the configured MustLevel/LowestLevel checks, avoids reconnecting to the already logged-in same endpoint, and rejects `ALL_FULL` and `MAINTAIN` states before connecting.
+- The class declares `CONNENT_TIME_OUT = 30000` and a `Timer` field, but the source file contains no use of either beyond their declarations. Do not treat this constant as proof that a 30-second connection timeout is implemented in this class.
+- `ServerListAnalyzer` copies XML `Item` properties into `ServerInfo` and then adds 69 to the supplied Port. The upstream source of the XML port value and the reason for this adjustment have not yet been traced.
+
+### Classification
+
+Confirmed: the checked-in Flash client and Game Server agree on LOGIN packet code, request field ordering/offsets, and successful-login response primitive type ordering. The response parser consumes the same 86 primitive fields that the server writes. The separate Center approval step remains between credential validation and `GamePlayer.Login()`.
+
+Not established: the production Flash binary's source provenance, runtime endpoint/configuration, deployed RSA key correspondence, or whether the server-list XML port is intended to be pre-adjusted before the client adds 69.
+
+### Re-DDT evidence at commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`
+
+- `Source Flash/src/ddt/manager/GameSocketOut.as`: LOGIN request serialization.
+- `Source Flash/src/ddt/manager/ServerManager.as`: LOGIN response parsing and server selection.
+- `Source Flash/src/ddt/data/socket/ePackageType.as`: client LOGIN packet code.
+- `Source Flash/src/ddt/data/analyze/ServerListAnalyzer.as` and `Source Flash/src/ddt/data/ServerInfo.as`: server-list parsing and endpoint fields.
+- `Game.Server/Packets/ePackageType.cs`: server LOGIN packet code.
+- `Game.Server/Packets/Client/UserLoginHandler.cs`: LOGIN request parsing and Center approval request.
+- `Game.Server/LoginServerConnector.cs`: Center approval handling.
+- `Game.Server/GamePlayer.cs`: player login initialization.
+- `Game.Server/Packets/Packets/AbstractPacketLib.cs`: LOGIN success response serialization.
+
+No SQL backup files were inspected. No files in `Re-DDT` / `main` were modified.
