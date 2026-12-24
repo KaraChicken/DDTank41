@@ -6,7 +6,7 @@ DDTank41 — KaraChicken/DDTank41
 ## 工作分支與資料邊界
 - 原始程式碼來源：Re-DDT（唯讀）。
 - 研究文件：AI-KNOWLEDGE。
-- 研究地圖網站：map（獨立呈現層，不作為證據來源）。
+- 研究地圖網站：[map 分支](https://github.com/KaraChicken/DDTank41/tree/map)（獨立呈現層，不作為證據來源；GitHub Pages 需啟用後才有公開網站網址）。
 - main：保持不動。
 
 ## 目前來源基準
