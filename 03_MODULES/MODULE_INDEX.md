@@ -42,7 +42,7 @@ The main solution `DDTank 3.0.sln` lists 11 projects. `Request.sln` lists 5 proj
 - Trace every LogMoneyAdd overload caller and confirm whether the GameServer record timer is initialized by any derived/external code.
 - Complete repository-wide call-site reconciliation for the five Player34 item procedures; identify whether the parameter mismatch is addressed by another build/schema.
 - Validate the external Player34 T-SQL export against an independently restored copy if a safe SQL Server environment becomes available; do not assume live-deployment equivalence.
-- Continue the full database inventory: reconcile all 510 procedure names and 22 views, 15 scalar functions, and 2 table-valued functions against C# call sites and direct SQL text.
+- Continue the three-database inventory (510 procedures, 22 views, 15 scalar functions, 2 table-valued functions) and add the suspected `Db_Count` catalog only when authoritative DDTank 4.1 evidence is recovered.
 - Trace how launcher/site supplies RSA public key and account credential fields.
 - Catalogue packet payload schemas and state transitions.
 - Trace Game↔Fighting room/game lifecycle and reward persistence.
