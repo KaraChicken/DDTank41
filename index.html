@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="DDTank41 研究文件進度地圖：原始逆向研究與 Nuxt.js + SQLite 平行重構。">
+  <title>DDTank41｜研究進度地圖</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#18263a;--line:#2b3a50;--text:#edf3fb;--muted:#a6b5c9;--cyan:#65d6d1;--blue:#8db7ff;--amber:#f2c879;--violet:#c1a3ff;--green:#87d7a6;--red:#f09a9a}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#172b42 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+    a{color:inherit}.shell{width:min(1240px,calc(100% - 36px));margin:auto}.top{padding:42px 0 24px;border-bottom:1px solid var(--line)}
+    .eyebrow{color:var(--cyan);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700}.top h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.08;margin:10px 0}.top p{color:var(--muted);max-width:760px;margin:12px 0 0}
+    .snapshot{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.tag{border:1px solid var(--line);border-radius:999px;padding:5px 10px;color:var(--muted);font-size:.78rem}
+    .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:22px 0}.stat{background:linear-gradient(145deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px}.stat b{display:block;font-size:1.8rem;line-height:1.2}.stat span{color:var(--muted);font-size:.82rem}
+    .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 20px}.toolbar input{flex:1 1 240px;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px 13px;font:inherit}.filters{display:flex;gap:7px;flex-wrap:wrap}.filters button{border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:8px 12px;border-radius:999px;font:inherit;cursor:pointer}.filters button[aria-pressed=true]{background:#214052;border-color:#3f8f91;color:#e9ffff}
+    .legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.8rem;margin:0 0 24px}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.section-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:30px 0 12px}.section-head h2{font-size:1.25rem;margin:0}.section-head p{color:var(--muted);font-size:.85rem;margin:0}
+    .tracks{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.track{border:1px solid var(--line);border-radius:18px;background:rgba(18,29,46,.82);padding:18px;min-width:0}.track-head{display:flex;align-items:center;gap:10px;margin-bottom:16px}.track-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:#21364b;font-size:1.1rem}.track-head h3{font-size:1.05rem;margin:0}.track-head small{display:block;color:var(--muted);font-size:.78rem}
+    .phase{margin:14px 0 6px;padding-left:12px;border-left:2px solid var(--line);color:var(--cyan);font-size:.78rem;font-weight:700;letter-spacing:.04em}.nodes{display:grid;gap:9px}.node{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px;transition:border-color .15s,transform .15s}.node:hover{border-color:#547b9c;transform:translateY(-1px)}.node-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.node h4{font-size:.94rem;margin:0 0 4px}.node p{font-size:.82rem;color:var(--muted);margin:0 0 9px}.node a{font-size:.78rem;color:var(--blue);text-decoration:none}.node a:hover{text-decoration:underline}.node .meta{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.status{white-space:nowrap;border-radius:999px;padding:3px 8px;font-size:.7rem;font-weight:700;border:1px solid transparent}.s-active{color:var(--amber);background:#49391d66;border-color:#82672f}.s-initial{color:var(--blue);background:#233e6466;border-color:#45658c}.s-draft{color:var(--violet);background:#3b2e5b66;border-color:#68518e}.s-pending{color:#c4cedb;background:#34405266;border-color:#526176}.s-documented{color:var(--green);background:#234b3766;border-color:#3f805b}.kind{font-size:.68rem;color:var(--muted);border:1px solid var(--line);padding:2px 7px;border-radius:999px}
+    .empty{display:none;border:1px dashed var(--line);border-radius:14px;padding:24px;text-align:center;color:var(--muted)}.note{margin:28px 0;padding:16px 18px;border-left:3px solid var(--amber);background:#2b261b80;color:var(--muted);border-radius:0 12px 12px 0;font-size:.85rem}.foot{border-top:1px solid var(--line);margin-top:34px;padding:20px 0 38px;color:var(--muted);font-size:.8rem}.foot a{color:var(--blue)}
+    @media(max-width:850px){.tracks{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.section-head{align-items:start;flex-direction:column}}
+    @media(max-width:480px){.shell{width:min(100% - 22px,1240px)}.top{padding-top:30px}.stats{gap:8px}.stat{padding:12px}.stat b{font-size:1.5rem}.track{padding:12px}.node-top{display:block}.status{display:inline-block;margin:7px 0 0}.toolbar input{flex-basis:100%}}
+  </style>
+</head>
+<body>
+  <header class="top"><div class="shell"><div class="eyebrow">DDTank41 / Knowledge Atlas</div><h1>研究進度地圖</h1><p>以文件與證據為節點，呈現原始系統逆向研究及 Nuxt.js + SQLite 平行重構的工作範圍、目前狀態與後續缺口。此頁是研究文件的導覽與進度視圖，不取代文件本身。</p><div class="snapshot"><span class="tag" id="snapshot">資料快照：載入中</span><span class="tag">來源：AI-KNOWLEDGE</span><span class="tag">呈現分支：map</span></div></div></header>
+  <main class="shell"><section class="stats" id="stats" aria-label="研究統計"></section>
+    <div class="toolbar"><input id="search" type="search" placeholder="搜尋模組、文件或關鍵字…" aria-label="搜尋研究文件"><div class="filters" role="group" aria-label="研究路線篩選"><button data-filter="all" aria-pressed="true">全部路線</button><button data-filter="reverse" aria-pressed="false">原始逆向研究</button><button data-filter="modern" aria-pressed="false">Nuxt + SQLite</button></div></div>
+    <div class="legend"><span><i style="background:var(--amber)"></i>持續追查</span><span><i style="background:var(--blue)"></i>初步分析</span><span><i style="background:var(--violet)"></i>提案草案</span><span><i style="background:var(--muted)"></i>待展開</span><span><i style="background:var(--green)"></i>文件已建立（不代表研究完成）</span></div>
+    <div class="section-head"><div><h2>研究路線圖</h2><p>節點狀態反映目前文件記錄，不以主觀百分比推算完成度。</p></div><p id="visible-count"></p></div>
+    <div class="tracks" id="tracks"></div><div class="empty" id="empty">沒有符合條件的研究節點。</div>
+    <aside class="note"><strong>進度判讀：</strong>「文件已建立」只表示有對應研究文件；「初步分析」表示已有第一輪證據整理；「持續追查」表示仍有明確待追鏈路；「提案草案」表示新架構尚未實作驗證。除非文件明確記錄測試結果，地圖不會將文件存在視為功能完成。</aside>
+  </main>
+  <footer class="foot"><div class="shell">DDTank41 Knowledge Atlas · <a href="https://github.com/KaraChicken/DDTank41/tree/AI-KNOWLEDGE">開啟 AI-KNOWLEDGE 文件庫</a> · <a href="https://github.com/KaraChicken/DDTank41/tree/map">map 分支原始碼</a><br>若研究狀態有變更，請先更新 AI-KNOWLEDGE 的證據文件，再同步更新 map/progress.js。</div></footer>
+  <script src="progress.js"></script>
+  <script>
+    const data=window.RESEARCH_MAP||{tracks:[]};let active='all';
+    const statusClass={'持續追查':'s-active','初步分析':'s-initial','提案草案':'s-draft','待展開':'s-pending','文件已建立':'s-documented'};
+    const allNodes=()=>data.tracks.flatMap(t=>t.phases.flatMap(p=>p.nodes.map(n=>({...n,track:t.id,trackName:t.name,phase:p.name}))));
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function render(){const nodes=allNodes();const counts={};nodes.forEach(n=>counts[n.status]=(counts[n.status]||0)+1);document.getElementById('snapshot').textContent='資料快照：'+(data.updated||'未標示');
+      document.getElementById('stats').innerHTML=[['研究節點',nodes.length],['持續追查',counts['持續追查']||0],['初步分析',counts['初步分析']||0],['提案草案',counts['提案草案']||0]].map(x=>'<div class="stat"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>').join('');
+      const q=document.getElementById('search').value.trim().toLowerCase();let visible=0;
+      document.getElementById('tracks').innerHTML=data.tracks.filter(t=>active==='all'||t.id===active).map(t=>{const phases=t.phases.map(p=>{const ns=p.nodes.filter(n=>(n.title+' '+n.summary+' '+(n.tags||[]).join(' ')).toLowerCase().includes(q));if(!ns.length)return '';visible+=ns.length;return '<div class="phase">'+esc(p.name)+'</div><div class="nodes">'+ns.map(n=>'<article class="node"><div class="node-top"><div><h4>'+esc(n.title)+'</h4><p>'+esc(n.summary)+'</p></div><span class="status '+(statusClass[n.status]||'s-pending')+'">'+esc(n.status)+'</span></div><div class="meta"><span class="kind">'+esc(n.kind||'研究文件')+'</span>'+(n.tags||[]).map(tag=>'<span class="kind">'+esc(tag)+'</span>').join('')+'</div><a href="'+esc(n.url)+'" target="_blank" rel="noopener">開啟研究文件 ↗</a></article>').join('')+'</div>';}).join('');return '<section class="track"><div class="track-head"><div class="track-icon">'+esc(t.icon)+'</div><div><h3>'+esc(t.name)+'</h3><small>'+esc(t.description)+'</small></div></div>'+phases+'</section>';}).join('');
+      document.getElementById('visible-count').textContent='顯示 '+visible+' / '+nodes.length+' 個節點';document.getElementById('empty').style.display=visible?'none':'block';}
+    document.getElementById('search').addEventListener('input',render);document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render();}));render();
+  </script>
+</body>
+</html>
