@@ -736,3 +736,31 @@ Detailed module record: `03_MODULES/SQL_LOG_PERSISTENCE.md`.
 ### Next investigation
 
 Trace CountBussiness.SetConfig and its four public method call sites across all projects; recover the exact DDL for the five Log_* tables; reconcile LogMoneyAdd overload callers; inspect runtime configuration provenance; and then map every discovered procedure/table operation to the 549 catalogued database modules. Re-DDT remains read-only; this research is committed only to AI-KNOWLEDGE.
+
+
+## Section 62 — Missing fourth reporting/count database candidate (2026-12-24)
+
+### Direct catalog cross-check
+
+The external DDTank 4.1 export at `thurdev/ddtank-reborn` commit `3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00` contains only Project_Player34, Project_Game34, and Db_Membership. A direct parse of all three `schema/catalog.json` files confirms that none contains the four CountBussiness procedure names (`Modify_Count_Content`, `SP_Insert_Count_FightInfo`, `SP_Insert_Count_Server`, `SP_Insert_Count_SystemPay`) or the five ItemRecordBussiness destination tables (`Log_Item`, `Log_Money`, `Log_Fight`, `Log_DropItem`, `Log_Server`).
+
+The external `research/db/00-summary.md` also lists three of those four count procedures as missing from the restored catalogs. It omits `Modify_Count_Content` from that missing-name list, but the direct catalog parse confirms it is absent too; treat this as a summary coverage discrepancy.
+
+The three catalogs do contain differently named log/record tables (`Sys_Users_Log`, `Sys_Users_Record`, `Fight_Record`, `Item_Record`, `ItemRecordType`). These are not interchangeable with the C# BulkCopy target names.
+
+### Fourth database lead
+
+- Re-DDT `Database/` contains only Player34.bak, Game34.bak, and Db_Membership.bak; no Db_Count.bak is tracked.
+- `GameAdmin/Backup/Web.config` contains a `countDb` connection setting targeting a catalog named `Db_Count`. This is a separate backup ASP.NET app config, not the Road.Service or Center.Service executable config.
+- None of the inspected Road.Service / Center.Service runtime configs defines `countDb`.
+- The external `thurdev/ddtank-reborn` project has a `Db_Count6600` catalog under its separate 6600-era research tree. This is cross-version context only and cannot establish DDTank 4.1 Db_Count schema.
+
+### Evidence classification
+
+- **Confirmed:** the four procedures and five Log_* table names are absent from the three exported DDTank 4.1 catalogs; the source tree has only three .bak files; a separate backup web config names Db_Count.
+- **Reasonable inference:** the CountBussiness and ItemRecordBussiness persistence paths were intended to use a fourth reporting/count database called Db_Count.
+- **Unknown:** whether that fourth database existed in the exact DDTank 4.1 deployment, its server/database contents, schema, object definitions, data, and permissions.
+
+### Updated scope
+
+The 549-module count is the total for Project_Player34, Project_Game34, and Db_Membership only. It is not yet the complete SQL object universe referenced by the application. Continue the overall inventory with a fourth-database recovery track for Db_Count.
