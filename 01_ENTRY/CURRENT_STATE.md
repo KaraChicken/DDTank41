@@ -632,3 +632,62 @@ The three public `BeginExecuteNonQuery` overloads do not share the same executio
 - Trace every `CountBussiness` reference and `SetConfig` call separately from the confirmed ItemRecordBussiness path.
 - Inspect all timer callback and shutdown paths for ordering, overlap, flush guarantees, and whether unsaved in-memory batches can be lost.
 - Re-DDT remains read-only. This section is committed only to AI-KNOWLEDGE.
+
+
+## Section 59 — Cross-document contradiction audit (2026-12-24)
+
+### Scope and method
+
+- Reviewed the AI-KNOWLEDGE tree inventory and the current entry/system documents, including CURRENT_STATE, PROJECT_INDEX, KNOWLEDGE_RULES, VERSION_POLICY, STATUS_DEFINITIONS, ARCHITECTURE, SPECIAL_FINDINGS, SQL_ITEM_PERSISTENCE, CLIENT_LOGIN_FLOW, MODULE_INDEX, RUNTIME_BOOTSTRAP, and the Sections 47–58 SQL findings.
+- Compared repeated claims about backup access/procedure provenance, catalog object counts, item-procedure semantics, login procedure evidence, SQL execution paths, and the two log-persistence pipelines.
+- Source code remains pinned to Re-DDT commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`. This audit changes only AI-KNOWLEDGE.
+
+### Confirmed record contradictions / stale statements
+
+1. **SQL backup / procedure extraction wording is inconsistent.**
+   - CURRENT_STATE lines 97–102 and SPECIAL_FINDINGS lines 174–196 say that `SP_Users_LoginWeb` and `SP_Users_Active` were recovered by read-only binary inspection of the tracked Player34.bak.
+   - CURRENT_STATE line 109, SPECIAL_FINDINGS lines 207–209, and CLIENT_LOGIN_FLOW lines 281–283 explicitly correct that only object-name metadata was visible from the binary-string inspection and that this did not recover procedure bodies.
+   - CLIENT_LOGIN_FLOW lines 750 onward records the actual later evidence more carefully: login procedure definitions were obtained from the independent `thurdev/ddtank-reborn` Project_Player34 schema export, with provenance caveats. The Player34 backup blob identity is matched elsewhere in Section 51, but the investigation did not itself extract SQL text directly from the raw .bak bytes.
+   - Resolution: treat the claims of direct raw-binary procedure-body extraction in CURRENT_STATE §“Additional SQL authentication findings” and SPECIAL_FINDINGS §“SQL procedure evidence changes the login security assessment” as inaccurate provenance wording. The login SQL body evidence is an external restored-backup export, not direct extraction from raw .bak in this session. Keep its confidence separate from direct Re-DDT C# caller evidence. Do not claim that Db_Membership or Game34 procedure bodies were extracted merely because their backup media headers were inspected.
+
+2. **The item-persistence module is stale relative to Sections 50–51.**
+   - `03_MODULES/SQL_ITEM_PERSISTENCE.md` still says its scope does not reconstruct procedure bodies, says no backup was read, and marks all item procedure bodies/table DDL unverified (notably lines 5, 141–150, 251–253, 293–302).
+   - CURRENT_STATE Sections 50–51 later record the translated MariaDB derivative and then the matching Player34 restored-backup T-SQL export, including the five item procedures and Sys_Users_Goods DDL. Section 51 explicitly supersedes Section 50's translated-only limitation.
+   - Resolution: the older SQL_ITEM_PERSISTENCE.md remains a historical C#-contract note, not the current authority for SQL-side item behavior. Its blanket “procedure bodies/schema unverified” statements are stale for the five Player34 item procedures and Sys_Users_Goods. They remain valid for other databases/objects and for live-deployment equivalence. The C# call contract mismatch (missing `curExp` and `cellLocked`) in Section 51 must remain prominent.
+
+3. **Database module counts contain an arithmetic/catalog conflict.**
+   - CURRENT_STATE Section 52 lines 250–253 says Project_Player34 has 8 scalar functions and the aggregate has 16 scalar functions.
+   - The later catalog-level parse in CURRENT_STATE lines 466–475 reports Project_Player34=7 scalar functions, Project_Game34=8, Db_Membership=0, total=15; it also says these module counts match the schema-export summary.
+   - Resolution: use the later direct catalog `modules` parse as the current count: 510 procedures, 22 views, 15 scalar functions, and 2 table-valued functions. Section 52's Player34 scalar-function count of 8 and aggregate 16 are stale/incorrect and should not be repeated.
+
+4. **Global status text is too broad.**
+   - CURRENT_STATE opening status says stored-procedure bodies remain unverified without qualifying the later recovered Player34 item procedures and the external Player34 login-procedure export.
+   - Resolution: interpret this as “most procedure bodies and database-side semantics remain unverified”; Player34 item procedures have restored-backup-export evidence, and login procedures have external export evidence with a separate provenance caveat. Do not imply all procedure bodies are unknown, nor imply all 510 procedures have been reconstructed.
+
+5. **Historical item deletion statements require their later correction.**
+   - Earlier item-lifecycle notes (for example CURRENT_STATE lines 133 and 188–195, and SQL_ITEM_PERSISTENCE lines 191–193) describe `PlayerInventory.RemoveItem` as a soft-state update or say the SQL meaning is unknown.
+   - Section 50's translated procedure and Section 51's SQL Server T-SQL export show that the three-field sentinel `BagType=-1, Place=-1, IsExist=0` enters a physical DELETE branch in `SP_Users_Items_Update`; `SP_Users_Items_Delete` itself is a soft delete.
+   - Resolution: for the matching Player34 SQL export, the normal RemoveItem sentinel is intended to hard-delete through Update, while the separate Delete procedure sets IsExist=0. However, the exact Re-DDT C# / Player34 SQL signature mismatch (missing required `curExp` and `cellLocked`) means the corresponding calls are expected to fail parameter binding unless a different deployed schema/build supplies those parameters. Do not describe the intended SQL branch as a verified successful runtime outcome.
+
+### Reviewed areas with no direct contradiction found
+
+- Sections 57–58 agree with the earlier SQL execution-path inventory that CountBussiness uses a separate SqlHelper path and ItemRecordBussiness uses countDb/SqlBulkCopy. No evidence currently links the two connection sources.
+- Game.Server's four Log_* bulk-copy destinations and Center.Server's Log_Server path are separate and consistent with the five-table inventory. Their exact physical table definitions and actual target database remain unknown.
+- The `BeginExecuteNonQuery` overload distinction in Section 57 is consistent with the source-level execution-path notes: only the overload taking an existing SqlConnection invokes the true asynchronous ADO.NET method; the string/SP-name overload used by CountBussiness is synchronous.
+- Source baseline and branch separation remain consistent: Re-DDT source commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`; research changes only on AI-KNOWLEDGE.
+
+### Canonical evidence hierarchy after this audit
+
+- Direct Re-DDT C# source at the pinned commit: authoritative for caller behavior, parameter construction, mappings, and configured call paths.
+- Matching Player34 SQL Server definitions/schema from the external restored-backup export: strong database-side evidence for Player34 item procedures/schema; Player34 backup blob identity is matched, but this is not a live-deployment guarantee.
+- Login procedure definitions from the external Project_Player34 export: useful SQL-side evidence with provenance explicitly qualified; do not describe them as raw .bak binary extraction.
+- Translated MariaDB derivative: corroborative cross-version evidence only; superseded for the five item procedures where Section 51's SQL Server T-SQL export is available.
+- Unrecovered Game34/Db_Membership bodies, count procedures, log-table schema, live database state, permissions, and deployment-specific modifications: UNKNOWN until separately evidenced.
+
+### Cleanup actions still outstanding
+
+- Add a supersession banner to `03_MODULES/SQL_ITEM_PERSISTENCE.md` pointing to CURRENT_STATE Sections 50–51 and retain it only as the C# call-contract companion.
+- Correct the stale direct-binary-extraction wording in CURRENT_STATE and SPECIAL_FINDINGS; preserve the historical correction trail rather than deleting provenance history.
+- Update the opening CURRENT_STATE status and MODULE_INDEX next-step notes to reflect that Player34 item procedure/schema export exists, while other database areas remain incomplete.
+- Reconcile the duplicated SQL-authentication status in CLIENT_LOGIN_FLOW so the earlier “evidence conflict unresolved” text is explicitly superseded by the later independent-export section, without upgrading that export to direct raw-backup extraction.
+- Re-DDT remains read-only. This audit is committed only to AI-KNOWLEDGE.
