@@ -1064,3 +1064,39 @@ The repository contains a plausible Loading.swf candidate, but the active server
 - `Source Launcher/Launcher/Forms/ServerList.cs` and `Source Launcher/Launcher/Forms/PlayGameInBox.cs`: FlashVars handoff.
 
 No SQL backup files were inspected in this pass. No files in `Re-DDT` were modified.
+
+
+## 34. Launcher TLS certificate validation bypass on credential-bearing requests (2026-12-24)
+
+This pass reviewed the transport security of the desktop Launcher's login and play-game POST requests. No SQL backup files were inspected.
+
+### Confirmed code behavior
+
+- `Source Launcher/Launcher/Statics/ControlMgr.cs` method `Post(string url, NameValueCollection param, ...)` appends a `RemoteCertificateValidationCallback` that unconditionally returns `true` to `ServicePointManager.ServerCertificateValidationCallback` before creating a `WebClient` and calling `UploadValues()`.
+- The callback accepts certificates regardless of the supplied `SslPolicyErrors`. Because it is appended to the multicast callback delegate, its `true` return value becomes the delegate's return value in the normal no-exception path. This effectively disables server-certificate validation for requests using this process-wide ServicePointManager callback.
+- `Source Launcher/Launcher/Forms/Login.cs` calls `ControlMgr.Post(DDTStaticFunc.LoginUrl, param)` with the account name, plaintext password, and locally computed key.
+- `Source Launcher/Launcher/Forms/ServerList.cs` calls `ControlMgr.Post(DDTStaticFunc.Host + Resources.PlayGame, param)` with account, password, selected server ID, and key; the response controls the Flash Movie URL and FlashVars.
+- `Source Launcher/Launcher/Statics/DDTStaticFunc.cs` initializes `Host` from `Resources.Host` and constructs `LoginUrl = Host + Resources.Login`. The checked-in `Source Launcher/Launcher/Properties/Resources.resx` values are HTTPS host `https://q.gun321.xyz`, login path `/Launcher/Client`, and play path `/Launcher/Client/PlayGame`.
+
+### Security impact
+
+- A network attacker able to perform an active TLS man-in-the-middle attack against the Launcher can present an untrusted, expired, hostname-mismatched, or otherwise invalid certificate without the callback rejecting it.
+- On the login request, the attacker may capture the submitted account password because the Launcher sends it in the POST body.
+- On the play request, the attacker may capture the same credential material and/or alter the returned launch URL and query parameters before the Launcher forwards them to FlashVars.
+- The finding is a client-side transport-authentication failure. It does not by itself prove that an attacker can bypass the PHP membership check or the game's later RSA login; it exposes the credential and bootstrap handoff to active network interception.
+
+### Classification and caveats
+
+Classify as CONFIRMED TLS server-certificate validation bypass in the checked-in Launcher code, with HIGH security impact for credential confidentiality and launch-response integrity when the attacker has a network position capable of active interception. The source proves the callback and the credential-bearing call sites. It does not prove that a production binary is identical to this source or that an attacker has a suitable network position.
+
+The same certificate-validation callback pattern is also present in `ControlMgr.Request()`, `PostString()`, and `Get()`; assess their call sites separately if extending the review. This section focuses on the confirmed login and play-game paths.
+
+### Re-DDT evidence at commit 7fcb55290e4c7aabd6887d3c1ccd2621b5080924
+
+- `Source Launcher/Launcher/Statics/ControlMgr.cs`: callback that always returns true in `Post()`.
+- `Source Launcher/Launcher/Forms/Login.cs`: credential-bearing login POST.
+- `Source Launcher/Launcher/Forms/ServerList.cs`: credential-bearing play POST and launch response handling.
+- `Source Launcher/Launcher/Statics/DDTStaticFunc.cs`: Host and LoginUrl construction.
+- `Source Launcher/Launcher/Properties/Resources.resx`: checked-in HTTPS host and endpoint paths.
+
+No SQL backup files were inspected in this pass. No files in `Re-DDT` were modified.
