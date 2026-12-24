@@ -1412,3 +1412,82 @@ For each stored procedure, additionally record its call signature and row contra
 ### Next audit work
 
 Continue the repository-wide scan for remaining SQL entry points and connection-string providers, then catalogue the parameter/result mappings of each procedure family. Only after that should candidate DDL/procedure skeletons be drafted, with unknown SQL types and constraints left explicitly unresolved. The `Re-DDT/main` branch was not modified.
+
+
+## Section 40: Expanded SQL connection topology, helper semantics, and login/service row contracts
+
+### Connection routing (source/config evidence)
+
+- `Sql_DbObject("AppConfig", key)` reads `ConfigurationSettings.AppSettings[key]`; `Sql_DbObject("WebConfig", key)` reads `ConfigurationManager.ConnectionStrings[key].ConnectionString`; the other constructor modes pass the supplied string directly to `SqlConnection`.
+- `Bussiness.BaseBussiness` uses `AppConfig/conString`. Checked-in host configs contain a `conString` key in `Center.Service/App.config`, `Fighting.Service/App.config`, `Road.Service/App.config`, `Tank.Request/Web.config`, and `GameAdmin/Web.config`. The previously confirmed Road.Service value targets catalog `Project_Player34`; values from the other configs must not be assumed identical.
+- `Tank.Data.PlayerBussiness()` and `Tank.Data.ServerBussiness()` use `WebConfig/crosszoneString`. This key occurs in `Center.Service/App.config`, `Fighting.Service/App.config`, `Road.Service/App.config`, `Tank.Request/Web.config`, and `GameAdmin/Web.config`. Each host's value is an independent configuration value; identical key names do not prove identical database targets.
+- `Tank.Data.PlayerBussiness(AreaConfigInfo)` uses the literal connection-string mode (constructor source label `AreaConfig` falls through to the default branch). It builds a connection string from `AreaConfigInfo.DataSource`, `Catalog`, `UserID`, and `Password`, and also sets `AreaName`, `AreaId`, and `Version` from that area record. The credential values are not recorded here. This is a confirmed multi-area/dynamic-database route.
+- `Bussiness.MemberShipBussiness` uses `AppConfig/membershipDb`; a key with that name is present in `Tank.Flash/Web.config`. The actual catalog and deployment relationship are not established by the key name alone.
+- `Bussiness.CountBussiness` receives a connection string at runtime through `SetConfig`; its call sites and exact source still require tracing.
+- `Tank.Data.BaseBussiness` uses `WebConfig/DefaultConnection`. A scan of tracked non-build `.config` files found no `DefaultConnection` entry. Therefore this constructor path is source-confirmed but its checked-in host configuration resolution is UNVERIFIED; it may be supplied by an untracked/hosting config or be stale.
+- Do not merge `conString`, `crosszoneString`, `membershipDb`, `DefaultConnection`, and the per-area connection into one database. They are distinct logical connection routes until values are compared safely and deployment context is established.
+
+### SQL helper behavior and what it proves
+
+- `Sql_DbObject.RunProcedure` sets `CommandType.StoredProcedure`, attaches supplied `SqlParameter[]`, and executes `ExecuteNonQuery()`. It returns false when connection opening fails or a `SqlException` is caught; it returns true after a non-exceptional execution. It does not create an explicit transaction in this method.
+- `Sql_DbObject.GetReader` likewise uses `CommandType.StoredProcedure` and `ExecuteReader(CommandBehavior.CloseConnection)`. The connection is associated with the reader lifetime; callers commonly close the reader in `finally`.
+- `Sql_DbObject.Exesqlcomm` uses `CommandType.Text`, attaches parameters, and calls `ExecuteNonQuery()`. In the inspected overload, local `num` is initialized to zero and never assigned; after a successful command the method returns `num == 0`, i.e. true. SQL exceptions return false. Therefore this wrapper's boolean does not establish affected-row count or distinguish a zero-row update from a successful execution.
+- `SqlHelper` supports explicit `SqlTransaction` overloads and assigns the supplied transaction to `SqlCommand.Transaction`. This proves transaction-capable helper APIs exist, not that application call sites use them.
+- The `CountBussiness` calls to `SqlHelper.BeginExecuteNonQuery(connectionString, spName, object[])` resolve stored-procedure parameters and then invoke the synchronous `ExecuteNonQuery` overload. Despite the method name, this overload is not using `SqlCommand.BeginExecuteNonQuery()`. A different overload accepting an already-open `SqlConnection` does call `BeginExecuteNonQuery()`; do not conflate the two.
+- `SqlHelperParameterCache.DiscoverSpParameterSet()` opens the supplied database connection, sets `CommandType.StoredProcedure`, and calls `SqlCommandBuilder.DeriveParameters()`. Thus the application contains a built-in route to derive stored-procedure parameter metadata from a reachable SQL Server; no SQL decompiler is needed for that parameter-signature step. This does not reveal the procedure body, table relationships, or all result-set semantics.
+- In the inspected principal business/data-access classes (`Bussiness.PlayerBussiness`, `ProduceBussiness`, `ConsortiaBussiness`, `ActiveBussiness`, `AreaBussiness`, `MapBussiness`, and `Tank.Data.PlayerBussiness/ServerBussiness/WebBussiness`), no explicit `BeginTransaction`, `SqlTransaction`, `Commit`, or `Rollback` call was found. This is a scoped observation, not proof that no transaction exists anywhere in the repository or inside stored procedures.
+
+### Expanded procedure inventory by data domain
+
+The following counts are distinct procedure-like names extracted from the checked-in call sites in each named file. They are call-site inventory counts, not database object counts; aliases, commented-out calls, and procedures used outside these files can affect interpretation.
+
+- `Bussiness/PlayerBussiness.cs`: 211 distinct procedure-like call names, covering user login/register/activation, item add/update/delete, mail, auction, friends, marriage, quest, achievement, VIP, pets, farm, active systems, ranking, and related player persistence. This file is the largest identified player-state SQL surface.
+- `Bussiness/ProduceBussiness.cs`: 97 distinct procedure-like call names, mostly configuration/template reads for cards, items, shops, quests, events, pets, strengthening, suits, titles, totems, and rewards.
+- `Bussiness/ConsortiaBussiness.cs`: 48 distinct procedure-like call names, covering guild/consortium membership, applications, alliances, duties, equipment permissions, wealth, level/skill/shop upgrades, and related state.
+- `Bussiness/ActiveBussiness.cs`: 6 procedure names.
+- `Bussiness/AreaBussiness.cs`: 1 procedure name.
+- `Bussiness/MapBussiness.cs`: 2 procedure names.
+- `Bussiness/ServiceBussiness.cs`: 14 stored-procedure call sites, including fight rates, rate schedules, server edition/config/records, service list/by-IP/single, and service/config updates.
+- `Bussiness/CountBussiness.cs`: 4 stored-procedure names: `Modify_Count_Content`, `SP_Insert_Count_FightInfo`, `SP_Insert_Count_Server`, and `SP_Insert_Count_SystemPay`.
+- Other already observed files add cookie info, user info, orders, membership, PVE, maps, administration, and custom paging procedure families. The inventory remains open until all source directories and connection routes are checked.
+
+### Example row/parameter contracts now confirmed at the caller boundary
+
+**Player login procedures**
+
+- `SP_Users_Login`: caller supplies `@UserName` and `@Password` as values inferred from C# strings. If a row is returned, it is passed to `InitPlayerInfo(reader)`. The full result column contract therefore requires inspecting `InitPlayerInfo` and its nested mappings; the procedure body and SQL parameter types remain unknown.
+- `SP_Users_LoginWeb` overload A supplies `@UserName` (string), `@Password` (empty string), `@FirstValidate` (bool), and `@Nickname` (string). It reads `IsFirst` as C# Int32, `IsExist` as Boolean, `ForbidDate` as DateTime, then maps the rest of the row through `InitPlayerInfo`.
+- `SP_Users_LoginWeb` overload B supplies the same four values plus `@ActiveIP` (string), and additionally reads `NickName` as C# string.
+- These C# types are caller/result conversion evidence only; SQL types, lengths, nullability, and output shape beyond consumed columns remain UNVERIFIED.
+
+**Service procedures**
+
+- `SP_Service_List`: no input parameter is supplied by this caller. Consumed result columns are `ID, IP, Name, Online, Port, Remark, Room, State, Total, RSA, MustLevel, LowestLevel`; numeric fields are cast to C# Int32 and text-like fields use `.ToString()`.
+- `SP_Service_ListByIP`: explicit input `@IP` is `SqlDbType.NVarChar` with size 50. Consumed columns are `ID, IP, Name, Online, Port, Remark, Room, State, Total, RSA`.
+- `SP_Service_Single`: explicit input `@ID` is `SqlDbType.Int` with size 4. Consumed columns additionally include `NewerServer` as C# Boolean, `ZoneId` as C# Int32, and `ZoneName` as C# string.
+- `SP_Service_UpdateRSA`: caller supplies `@ID` (C# int) and `@RSA` (C# string).
+- `SP_Service_Update`: caller supplies `@ID`, `@Online`, and `@State` as C# ints.
+- The above does not prove stored procedure parameter definitions, database types, constraints, or underlying table names.
+
+### Reconstruction implications
+
+1. Maintain a separate connection-context key for every procedure/table record. The same procedure name on different connection strings must be treated as separate candidates until database identity is confirmed.
+2. Record explicit `SqlDbType` and size separately from inferred CLR type. For example, `@IP NVARCHAR(50)` is explicit source evidence; `@UserName` inferred from a C# string is not enough to claim `NVARCHAR(50)`.
+3. Use `DeriveParameters` metadata when a read-only connection to the corresponding SQL Server is available. It can fill parameter name/type/size/direction records without restoring backups or decompiling SQL.
+4. Result-set column mappings must be collected independently from procedure parameter signatures. `DeriveParameters` does not provide result-set columns.
+5. The transaction and failure model must distinguish helper behavior from stored-procedure behavior. No caller-side transaction does not rule out transactions inside the procedure.
+6. `Sql_DbObject.Exesqlcomm` boolean behavior and the synchronous implementation of the string-based `BeginExecuteNonQuery` overload must be preserved in the runtime behavior notes; do not infer affected-row or asynchronous semantics from method names.
+
+### Evidence files at Re-DDT baseline `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`
+
+- `SqlDataProvider/BaseClass/Sql_DbObject.cs`: connection-source routing, stored procedure/text execution, result reader, and boolean/error behavior.
+- `SqlDataProvider/DAL/SqlHelper.cs`: synchronous/asynchronous overloads and transaction-aware methods.
+- `SqlDataProvider/DAL/SqlHelperParameterCache.cs`: `DeriveParameters` metadata discovery.
+- `Bussiness/PlayerBussiness.cs`: login procedure parameters and result mapping.
+- `Bussiness/ServiceBussiness.cs`: server/service procedure signatures and result columns.
+- `Bussiness/CountBussiness.cs`: runtime connection-string injection and four counting procedures.
+- `Tank.Data/Tank/Data/PlayerBussiness.cs`: cross-zone and per-area dynamic connection routing plus direct player-data SQL.
+- `Tank.Data/Tank/Data/ServerBussiness.cs` and `Tank.Data/Tank/Data/WebBussiness.cs`: direct CRUD SQL object evidence.
+- `Center.Service/App.config`, `Fighting.Service/App.config`, `Road.Service/App.config`, `Tank.Request/Web.config`, `Tank.Flash/Web.config`, and `GameAdmin/Web.config`: connection-key presence only; secret values intentionally omitted.
+
+This section records source-level observations only. No SQL backup was opened/restored, no live database was queried, and no files in `Re-DDT/main` were modified.
