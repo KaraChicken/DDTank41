@@ -28,7 +28,7 @@ This classification is based on observed top-level directories, solution members
 - [PROTOCOL_TRANSPORT.md](PROTOCOL_TRANSPORT.md): TCP framing, packet header, RSA login exchange, Game-client stream transform, and security review observations.
 - [PACKET_CATALOG.md](PACKET_CATALOG.md): initial packet handler maps for Game↔Center and Game↔Fighting, scoped by direction.
 - [CLIENT_LOGIN_FLOW.md](CLIENT_LOGIN_FLOW.md): Flash→Tank.Request→Center→Game login and credential handoff.
-- [SQL_ITEM_PERSISTENCE.md](SQL_ITEM_PERSISTENCE.md): item Add/Store/Update/Delete/Read stored-procedure call contracts, ItemInfo row mapping, Sql_DbObject execution semantics, and DDT-web comparison.
+- [SQL_ITEM_PERSISTENCE.md](SQL_ITEM_PERSISTENCE.md): item C# Add/Store/Update/Delete/Read call contracts, ItemInfo row mapping, inventory lifecycle, Sql_DbObject execution semantics, and DDT-web comparison. SQL-side Player34 procedure/table evidence and the C# parameter mismatch are recorded in Sections 50–51 of `01_ENTRY/CURRENT_STATE.md`.
 
 ## Important distinction
 
@@ -36,9 +36,9 @@ The main solution `DDTank 3.0.sln` lists 11 projects. `Request.sln` lists 5 proj
 
 ## Next analysis
 
-- Trace all callers of item Add/Store/Update/Delete operations and compare ItemInfo mappings with Flash serialization.
-- Inspect tracked SQL source/scripts for item procedure definitions; do not read excluded .bak files.
-- Inspect SQL login stored procedures from an approved isolated database source.
+- Complete repository-wide call-site reconciliation for the five Player34 item procedures; identify any unsearched or external callers and determine whether the parameter mismatch is addressed by another build/schema.
+- Validate the external Player34 T-SQL export against an independently restored copy if a safe SQL Server environment becomes available; do not assume live-deployment equivalence.
+- Continue the full database inventory: reconcile all 510 procedure names and 22 views, 15 scalar functions, and 2 table-valued functions against C# call sites and direct SQL text.
 - Trace how launcher/site supplies RSA public key and account credential fields.
 - Catalogue packet payload schemas and state transitions.
 - Trace Game↔Fighting room/game lifecycle and reward persistence.
