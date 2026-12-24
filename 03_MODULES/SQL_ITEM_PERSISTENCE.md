@@ -148,3 +148,60 @@ Re-DDT therefore has four additional C#-visible item fields in its full Add/Upda
 - Whether the four newer fields exist in every database snapshot or deployed environment.
 
 No database backup files were read for this section.
+
+
+## Item save lifecycle and Flash latent-energy path — Section 43
+
+### Server-to-Flash latent-energy update
+
+Source locations:
+- Game.Server/Packets/Client/LatentEnergyHandler.cs: HandlePacket line 12.
+- Source Flash/src/latentEnergy/LatentEnergyManager.as: equipChangeHandler line 59; doChange line 80.
+- Source Flash/src/ddt/data/goods/InventoryItemInfo.as: latent-energy fields lines 121–125.
+
+The server handler writes a packet in this order:
+
+1. Item Place as Int.
+2. latentEnergyCurStr as String.
+3. latentEnergyNewStr as String.
+4. latentEnergyEndTime as DateTime.
+
+The Flash handler reads those same four fields in the same order, finds the InventoryItemInfo by place, and assigns the values. If the item is not yet present in the bag, the client caches the update and retries briefly. The ActionScript model declares the two strings with default value "0,0,0,0" and the end time as Date.
+
+This proves that the three latent-energy values have a separate live packet update path. It does not yet establish how those values are initially loaded into the Flash client after login.
+
+### Dirty tracking and delayed persistence
+
+Source locations:
+- Game.Server/GameUtils/AbstractInventory.cs: UpdateItem line 1003.
+- Game.Server/GameUtils/PlayerInventory.cs: SaveToDatabase line 83; SaveRemovedItems line 134; RemoveItem line 223.
+- Game.Server/GamePlayer.cs: SaveIntoDatabase line 4450; UpdateItem line 5290.
+- Game.Server/GameServer.cs: InitGlobalTimer line 281; SaveTimerProc line 1045.
+
+The latent-energy C# property setters mark ItemInfo.IsDirty. The handler's call to GamePlayer.UpdateItem delegates to AbstractInventory.UpdateItem, which updates the changed-slot notification path; it does not call the database.
+
+Persistence is deferred to the save cycle:
+- InitGlobalTimer schedules SaveTimerProc using Configuration.DBSaveInterval multiplied by 60,000 milliseconds.
+- SaveTimerProc iterates WorldMgr.GetAllPlayers() and calls SaveIntoDatabase for each player.
+- GamePlayer.SaveIntoDatabase calls SaveToDatabase for EquipBag, PropBag, ConsortiaBag, BankBag, CardBag, and StoreBag.
+- PlayerInventory.SaveToDatabase calls UpdateGoods for dirty items with ItemID > 0 and AddGoods for new items. Existing items in the removed list are also sent through UpdateGoods, after which the removed list is cleared.
+
+### Removal semantics observed in PlayerInventory
+
+PlayerInventory.RemoveItem sets IsExist=false and queues the existing item in m_removedList. The later save loop persists it through UpdateGoods, not SP_Users_Items_Delete. Therefore this observed inventory removal path is a soft-state update at the C# boundary.
+
+TakeOutItem also queues an existing item, but AbstractInventory.TakeOutItem changes Place and BagType to -1; it does not set IsExist=false in that method. The stored procedure's interpretation of those values remains unknown.
+
+The normal PlayerInventory.SaveToDatabase path does not call DeleteGoods. This does not establish that DeleteGoods has no other caller elsewhere in the repository.
+
+### Persistence error-handling caveat
+
+PlayerInventory.SaveToDatabase does not inspect the bool returned by AddGoods or UpdateGoods and clears m_removedList after processing. UpdateGoods sets ItemInfo.IsDirty=false after RunProcedure regardless of the returned bool. Thus, if RunProcedure returns false, the C# path can clear the dirty/removed tracking state without retrying. This is a confirmed code-level weakness; whether the stored procedure itself reports logical failure through SQL return values is not known.
+
+The batch has no C#-level transaction: it calls the wrapper once per item, and RunProcedure opens and closes the SQL connection for each call. This does not rule out transactions internal to individual stored procedures.
+
+### Flash XML projection boundary
+
+Road.Flash/Road.Flash/FlashUtils.cs::CreateGoodsInfo (line 155) emits a 24-attribute Item XML element. It includes identity, placement, count, composition, bind/use/judge state, strengthening level, valid date, and Hole1–Hole6. It does not emit Blood or the latent-energy fields.
+
+The separate LATENT_ENERGY packet confirms a live update channel for latent-energy values. Initial population of these fields during login or initial bag loading remains unresolved and is the next Flash/data-flow target.

@@ -53,7 +53,7 @@ Phase 4 — SQL data-format reverse engineering in progress. Runtime bootstrap, 
 - Checked-in configuration contains sensitive values; do not reproduce them in knowledge documents. Treat any real committed secrets as exposed and rotate them.
 
 ## Next step
-Continue SQL data-format reverse engineering by tracing every caller of AddGoods, AddStore, UpdateGoods, and DeleteGoods, then compare the item field mappings with Flash serialization and other repositories. Inspect only tracked SQL source/scripts; the excluded .bak files remain untouched. In parallel, continue the remaining login, packet-schema, and room/game lifecycle work.
+Continue SQL data-format reverse engineering by tracing AddStore and DeleteGoods call sites, finding how latent-energy fields are initially populated on Flash login/inventory load, and locating tracked SQL source/scripts. Then check item duplicate/ownership rules from callers. The excluded .bak files remain untouched. In parallel, continue the remaining login, packet-schema, and room/game lifecycle work.
 
 ## Additional confirmed login tracing
 
@@ -122,3 +122,16 @@ Continue SQL data-format reverse engineering by tracing every caller of AddGoods
 - The item reader uses ExecuteReader(CommandBehavior.CloseConnection); caller methods close readers in finally blocks. InitItem directly casts most fields, so required result-column names and compatible non-null values are expected by this mapper.
 - Cross-repository comparison: KaraChicken/DDT-web / main / Source Server/Bussiness/PlayerBussiness.cs has 35-parameter AddGoods, 36-parameter UpdateGoods, and the same 14-parameter AddStore. Its inspected InitItem mapping does not include the four newer Re-DDT fields above. This is a source-level version difference, not proof of the deployed database schema.
 - No stored-procedure body, table DDL, SQL type length, nullability, default, index, uniqueness constraint, trigger, or transaction behavior has been established from this C# inspection. The excluded database backup files were not read.
+
+
+## Item persistence lifecycle and Flash latent-energy path — Section 43
+
+- Game.Server/Packets/Client/LatentEnergyHandler.cs reads the latent-energy action, bag type, and item place; updates the selected ItemInfo latent-energy strings and end time; sets IsBinds; calls inventory.UpdateItem; and sends a packet containing Place, current string, new string, and end time.
+- Source Flash/src/latentEnergy/LatentEnergyManager.as reads the same packet fields in the same order and assigns them to InventoryItemInfo. Source Flash/src/ddt/data/goods/InventoryItemInfo.as declares the two strings with default 0,0,0,0 and the end-time Date field.
+- AbstractInventory.UpdateItem only marks the changed inventory slot (or removes an item when Count <= 0); it does not call SQL. GamePlayer.UpdateItem delegates to the inventory.
+- GameServer.InitGlobalTimer schedules SaveTimerProc at Configuration.DBSaveInterval minutes. SaveTimerProc iterates online players and calls SaveIntoDatabase. GamePlayer.SaveIntoDatabase calls SaveToDatabase on EquipBag, PropBag, ConsortiaBag, BankBag, CardBag, and StoreBag.
+- PlayerInventory.SaveToDatabase persists dirty existing items with UpdateGoods and new items with AddGoods. Removed existing items in m_removedList are also sent through UpdateGoods; the list is cleared after the loop. PlayerInventory.RemoveItem sets IsExist=false and queues the item, so this observed removal path is a soft-state update rather than a call to SP_Users_Items_Delete. TakeOutItem queues an item after changing its place/bag location; its exact SQL meaning depends on the values passed by the stored procedure.
+- PlayerInventory.SaveToDatabase ignores the bool results from AddGoods/UpdateGoods and clears m_removedList regardless. UpdateGoods itself sets IsDirty=false after RunProcedure even if that wrapper returns false. This is a confirmed persistence-retry weakness at the C# layer; the database-side result semantics remain unknown.
+- The normal PlayerInventory save loop does not use DeleteGoods. This does not prove that no other caller uses DeleteGoods.
+- Road.Flash/FlashUtils.CreateGoodsInfo emits a 24-attribute Item XML projection and omits the latent-energy fields and Blood. The Flash client receives live latent-energy changes through the separate LATENT_ENERGY packet path above. How latent-energy values are initially populated on login or inventory load remains unresolved.
+- No transaction wraps the PlayerInventory batch at the C# layer: the loop invokes separate RunProcedure calls, and the SQL wrapper opens/closes the connection for each call. Stored-procedure-internal transactions remain unknown.
