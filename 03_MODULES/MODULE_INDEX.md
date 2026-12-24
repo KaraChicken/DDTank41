@@ -35,7 +35,7 @@ This classification is based on observed top-level directories, solution members
 
 ## Parallel modernization track: Nuxt.js + SQLite
 
-此路線只研究新系統設計，不取代原始碼還原研究。
+此路線只研究新系統設計，不取代原始碼還原研究。統一前言與章節編排見 [05_NUXT_SQLITE/FOREWORD.md](../05_NUXT_SQLITE/FOREWORD.md) 及 [05_NUXT_SQLITE/TABLE_OF_CONTENTS.md](../05_NUXT_SQLITE/TABLE_OF_CONTENTS.md)。
 - [05_NUXT_SQLITE/README.md](../05_NUXT_SQLITE/README.md): Nuxt 4 + Nitro + SQLite 目標架構、部署限制、安全、API、交易與分階段實作。
 - [05_NUXT_SQLITE/DATA_MODEL.md](../05_NUXT_SQLITE/DATA_MODEL.md): 新系統帳號、session、server catalog、launch ticket、payment order、ledger 與 audit 概念模型。
 - [05_NUXT_SQLITE/MIGRATION_MATRIX.md](../05_NUXT_SQLITE/MIGRATION_MATRIX.md): 舊 Launcher API 到新模組的遷移對照、優先級與切換閘門。
