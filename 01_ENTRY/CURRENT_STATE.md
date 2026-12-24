@@ -924,3 +924,42 @@ Nuxt／SQLite 路線必須以 transaction + append-only ledger + idempotency + o
 2. 完成 class.account 的 method-to-table、transaction、SOAP side effect matrix。
 3. 追查 Tank.Request 全端點與 GameAdmin 的認證／授權／副作用。
 4. 繼續 Nuxt N0 PoC 的 driver、migration、WAL、備份還原與寫入壓測設計。
+
+
+## Section 67 — 平行重構研究文件編排與進度地圖（2026-12-24）
+
+### 文件編排調整
+
+Nuxt.js + SQLite 平行研究線改採技術專書式編排，避免每份章節重複放置前言：
+- `05_NUXT_SQLITE/FOREWORD.md`：唯一前言，統一說明雙軌研究目的、證據原則、分支隔離與安全邊界。
+- `05_NUXT_SQLITE/TABLE_OF_CONTENTS.md`：統一目錄、章節責任、閱讀順序及文件維護規則。
+- `05_NUXT_SQLITE/README.md`：第一章，總體架構與技術基線。
+- `05_NUXT_SQLITE/DATA_MODEL.md`：第二章，概念資料模型。
+- `05_NUXT_SQLITE/MIGRATION_MATRIX.md`：第三章，舊功能遷移映射與閘門。
+- `01_ENTRY/START_HERE.md` 與 `03_MODULES/MODULE_INDEX.md` 已加入閱讀入口；根目錄 README 增加研究地圖入口。
+
+已移除 DATA_MODEL 與 MIGRATION_MATRIX 內重複的前言；README 只保留章節必要的路線 metadata，研究背景集中於 FOREWORD。文件存在不代表章節已完成分析或實作驗證。
+
+### map 分支與 RWD 研究地圖
+
+新增獨立 `map` 分支，從 AI-KNOWLEDGE 建立，僅作研究文件進度的視覺化呈現層，不作為研究證據來源，也不回寫原始程式分支。網站包含：
+- `index.html`：響應式研究進度地圖，桌面雙軌並列，窄螢幕改為單欄。
+- `progress.js`：研究節點、階段、文件 URL 與狀態資料。
+- `README.md`：地圖維護及部署說明。
+- `.github/workflows/pages.yml`：GitHub Pages 靜態部署 workflow，僅發布網站資產。
+- `.nojekyll`：靜態站點設定。
+
+目前節點涵蓋原始逆向研究的專案盤點、啟動／登入／協定、SQL 持久化、待展開子系統，以及 Nuxt／SQLite 的前言、架構、資料模型、遷移矩陣與 N0 PoC。狀態採「持續追查／初步分析／提案草案／待展開／文件已建立」等明確標籤，不以未經證實的百分比推估進度。
+
+### 部署狀態與限制
+
+- `map` 分支與靜態網站原始碼已建立；GitHub Pages workflow 已加入。
+- GitHub Pages 是否已在 repository Settings 啟用，尚未由本研究環境確認；故目前只能確認部署設定已備妥，不能宣稱公開網站已上線。
+- 啟用方式：Repository Settings → Pages → Build and deployment → Source 選擇 GitHub Actions。啟用後推送 map 分支即可觸發部署。
+- 研究狀態更新流程：先更新 AI-KNOWLEDGE 的證據文件，再同步修改 map/progress.js；不允許地圖狀態超越文件證據。
+
+### 分支驗證
+
+- AI-KNOWLEDGE 已更新專書式前言、目錄、閱讀入口與研究地圖入口。
+- `map` 分支已建立網站資產與部署 workflow。
+- `Re-DDT` 與 `main` 仍指向原始基準 commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`，未修改。
