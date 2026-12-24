@@ -1279,3 +1279,43 @@ Thus, for a row passing through this exact endpoint/parser pair, the arithmetic 
 - `Game.Server/Managers/WorldMgr.cs`, `Game.Server/GameServerConfig.cs`, and `Game.Server/Packets/Client/UserLoginHandler.cs`: separate Game socket RSA configuration and decrypt path.
 
 No SQL backup restoration or stored-procedure body analysis was performed. The body of `SP_Service_List` remains unknown.
+
+
+## 38. Game socket RSA key resolved to the checked-in Road.Service host configuration; service-list DB source traced to configured database (2026-12-24)
+
+### Game Server configuration path: confirmed
+
+- The actual Game Server host project in this tree is `Road.Service`, not a standalone `Game.Service` project. `Road.Service/Program.cs` registers `ConsoleStart` and `ServiceRun`; when no command-line action is supplied, it defaults to `--start`.
+- The console path in `Road.Service/Actions/ConsoleStart.cs` constructs `new GameServerConfig()` and starts `GameServer.Instance`. The Windows-service path in `Road.Service/GameServerService.cs` also constructs `new GameServerConfig()` before starting the server.
+- `Road.Service/Road.Service.csproj` explicitly copies `App.config` to the output directory. As the entry assembly for both Road.Service execution paths, the process reads the corresponding .NET application configuration (normally emitted as `Road.Service.exe.config`).
+- `Game.Server/GameServerConfig.cs` calls `Load(typeof(GameServerConfig))`. `Game.Base/Config/BaseAppConfig.cs` loads each `ConfigProperty` through `ConfigurationManager.AppSettings`; therefore the `PrivateKey` value comes from the Road.Service host process's appSettings, not from the unused `./config/serverconfig.xml` FileInfo constructed in `GameServerService.StartServer()`.
+- The tracked `Road.Service/App.config` contains a complete RSA private-key XML value under appSetting `PrivateKey`. The value is intentionally not reproduced in this record.
+- `Game.Server/Managers/WorldMgr.Init()` passes `GameServer.Instance.Configuration.PrivateKey` to `RSACryptoServiceProvider.FromXmlString()`, confirming that this host-configured value is the Game socket RSA decryptor input.
+- Direct local comparison (without recording key material) confirms that the complete RSA private-key XML in `Road.Service/App.config` is byte-for-byte identical to the complete private-key XML in `Tank.Request/Web.config`. Its public modulus also equals the modulus and exponent pair embedded in `Source Flash/src/ddt/DDT.as`. This closes the earlier Section 37 uncertainty about whether the checked-in Game socket configuration uses the same key as the checked-in Flash client: the source/config values match.
+- This is evidence of checked-in configuration and project wiring, not proof that a particular production deployment ran this exact configuration. Since the same complete private key is committed in both tracked configuration files, treat it as exposed if it was ever used in a live environment; rotate it in any such environment and assess Git-history exposure. Do not reproduce the key in reports or logs.
+
+### Service-list database origin: narrowed, stored procedure body still unavailable
+
+- `Bussiness/BaseBussiness.cs` constructs its database wrapper as `new Sql_DbObject("AppConfig", "conString")`.
+- `SqlDataProvider/BaseClass/Sql_DbObject.cs` maps the `AppConfig` source to `ConfigurationSettings.AppSettings[Conn_DB]`, so the wrapper uses the host process's `conString` appSetting. Its `GetReader()` method sets `CommandType.StoredProcedure` and executes the supplied procedure name.
+- The tracked `Road.Service/App.config` configures `conString` to the `Project_Player34` catalog. Therefore, for the checked-in Road.Service host configuration, `ServiceBussiness.GetServerList()` calls `SP_Service_List` against that configured primary database connection. This identifies the configured database/catalog, not the stored procedure's underlying table or query.
+- The repository tree contains only the three previously excluded database backup files under `Database/` and no tracked `.sql` scripts. No backup was opened or restored. The body of `SP_Service_List`, its table schema, seed rows, and actual runtime DB values remain UNVERIFIED.
+- `SqlDataProvider/Data/ServerInfo.cs` confirms the in-memory row fields consumed by the C# mapping, but it does not establish the database table schema or stored procedure implementation.
+
+### Classification and limits
+
+Confirmed: the Road.Service host appSettings supply the Game Server RSA private key; that complete key equals the HTTP Tank.Request private-key XML and its public portion matches the Flash client key. The C# service-list reader uses the `conString` appSetting and invokes `SP_Service_List` as a stored procedure against the configured `Project_Player34` catalog.
+
+Not established: whether the checked-in host configuration was deployed unchanged, which database tables or joins implement `SP_Service_List`, the actual service rows/Port values, or whether any live environment still uses the exposed private key.
+
+### Evidence files at Re-DDT baseline `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`
+
+- `Road.Service/Program.cs`, `Road.Service/Actions/ConsoleStart.cs`, and `Road.Service/GameServerService.cs`: console/service entry paths and GameServerConfig construction.
+- `Road.Service/Road.Service.csproj` and `Road.Service/App.config`: host configuration deployment/copy behavior and appSettings (private key redacted from this record).
+- `Game.Server/GameServerConfig.cs` and `Game.Base/Config/BaseAppConfig.cs`: configuration property loading through .NET appSettings.
+- `Game.Server/Managers/WorldMgr.cs`: RSA decryptor initialization from GameServerConfig.PrivateKey.
+- `Source Flash/src/ddt/DDT.as` and `Tank.Request/Web.config`: public key and HTTP private-key comparison references.
+- `Bussiness/BaseBussiness.cs`, `SqlDataProvider/BaseClass/Sql_DbObject.cs`, `Bussiness/ServiceBussiness.cs`, and `Road.Service/App.config`: stored procedure execution mode and configured DB catalog.
+- `SqlDataProvider/Data/ServerInfo.cs`: C# service-row model.
+
+No SQL backup restoration or stored-procedure body analysis was performed. No files in `Re-DDT` / `main` were modified.
