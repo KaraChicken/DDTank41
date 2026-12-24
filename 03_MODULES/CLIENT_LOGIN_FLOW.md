@@ -899,3 +899,39 @@ No files in `Re-DDT` were modified.
 4. Continue tracing the Game↔Center approval/rejection path and pending-client cleanup without touching the SQL backup files.
 
 Status remains ANALYZED, not VERIFIED as an exploitable issue: handler behavior and tracked secret presence are source-confirmed; runtime reachability, database-side restrictions, and active secret validity remain unverified.
+
+## 30. Legacy Tank.Flash membership login path and request-contract mismatch (2026-12-24)
+
+A separate legacy web login path exists alongside the PHP Launcher → CreateLogin.aspx path. Keep these flows distinct.
+
+### Membership authentication and session staging
+
+- `Tank.Flash/checkuser.ashx.cs` validates the submitted username/password through `MemberShipBussiness.CheckUsername()`, first against the configured `SiteTitle`, then against `GameAdmin`.
+- On success it stores username/password in the ASP.NET Session and calls `LoadingManager.Add(username, password)` (or the admin overload).
+- `LoadingManager` keeps an in-memory per-account record with password and timestamp. `Login()` compares the supplied password and enforces the configured timeout; a periodic timer removes expired records.
+- `Tank.Flash/loading.htm` calls `LoginGame.aspx` after page load. `LoginGame.aspx.cs` checks the session and the corresponding LoadingManager record, generates a GUID-like temporary password, and calls the configured `BaseInterface.LoginUrl`. If the remote response is `0`, it returns the configured Flash URL with `user` and `key` query parameters.
+
+### Checked-in request format does not match CreateLogin.aspx
+
+The tracked `Tank.Flash/Web.config` sets `LoginUrl` to the Request application's `CreateLogin.aspx` endpoint. However:
+
+- `Tank.Flash/LoginGame.aspx.cs` constructs its signed content as six pipe-separated fields: account, generated password, literal `srv`, literal `login`, timestamp, signature.
+- `Bussiness/Interface/BaseInterface.UnEncryptLogin()`, used by `Tank.Request/CreateLogin.aspx.cs`, interprets the first three fields as account, password, timestamp-like value and compares the fourth field (`strArray[3]`) against the expected MD5 digest.
+- For the six-field payload above, the fourth field is the literal `login`, not the signature. The signature is at a later index. Therefore, with the checked-in configuration and matching source versions, this legacy LoginGame request does not satisfy the CreateLogin signature contract and should be rejected.
+
+Classification: confirmed source/config contract mismatch. Whether this route is actually deployed or used is unverified; it may be stale legacy code or may rely on a different deployed endpoint/configuration. Do not treat it as the active PHP Launcher path.
+
+### Separate playgame.aspx observation
+
+`Tank.Flash/playgame.aspx.cs` is another page that checks Session and `LoadingManager.Login(Request["user"], Session["password"])`. Its check does not explicitly compare the request's `user` value with `Session["username"]`; the password match is against the LoadingManager record keyed by the request user. This creates a conditional account-confusion concern if multiple cached accounts share a password. The page also has a null-check expression that dereferences `Session["username"]` when it is null, but its surrounding catch redirects to the login page. The actual reachability and usage of this page are unverified.
+
+### Evidence locations on Re-DDT
+
+- `Tank.Flash/checkuser.ashx.cs`: membership authentication and Session/LoadingManager creation.
+- `Tank.Flash/LoadingManager.cs`: in-memory password comparison and expiry.
+- `Tank.Flash/loading.htm`: browser-side call to `LoginGame.aspx`.
+- `Tank.Flash/LoginGame.aspx.cs`: temporary password generation, signed content construction, and Flash URL response.
+- `Tank.Flash/Web.config`: configured LoginUrl/FlashUrl values.
+- `Tank.Request/CreateLogin.aspx.cs` and `Bussiness/Interface/BaseInterface.cs`: receiving endpoint and expected signature field position.
+
+No SQL backup files were inspected in this pass. No files in `Re-DDT` were modified.
