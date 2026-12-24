@@ -38,7 +38,7 @@ The main solution `DDTank 3.0.sln` lists 11 projects. `Request.sln` lists 5 proj
 ## Next analysis
 
 - Trace all CountBussiness.SetConfig and four count-procedure callers; establish whether the static connection/config fields are initialized in the active service path.
-- Recover and reconcile the five Log_* destination table DDLs against the ItemRecordBussiness ordinal mappings; resolve the missing `countDb` key against actual deployment configuration.
+- Recover the missing fourth reporting/count database candidate `Db_Count` (backup/export/deployment package); reconcile its four CountBussiness procedures and five Log_* tables, then compare DDL with ItemRecordBussiness ordinal mappings and actual service config.
 - Trace every LogMoneyAdd overload caller and confirm whether the GameServer record timer is initialized by any derived/external code.
 - Complete repository-wide call-site reconciliation for the five Player34 item procedures; identify whether the parameter mismatch is addressed by another build/schema.
 - Validate the external Player34 T-SQL export against an independently restored copy if a safe SQL Server environment becomes available; do not assume live-deployment equivalence.
