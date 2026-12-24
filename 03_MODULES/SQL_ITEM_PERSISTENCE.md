@@ -259,3 +259,47 @@ The DDT-web repository contains only one tracked .sql file: Db/Query/Reset all S
 Tank.Data/Tank/Data/PlayerBussiness.cs independently reads Sys_Users_Goods through GetAllItem/GetSigleItem and directly deletes rows from that table by ItemID.
 
 The table name Sys_Users_Goods is therefore corroborated by two separate legacy source paths and a tracked SQL reset script. It is a strong candidate for the physical item table behind the Re-DDT SP_Users_Items_* procedures, but the procedure bodies have not been inspected, so that relationship remains unproven.
+
+
+## SQL scope and reconstruction strategy — Section 47
+
+### SQL is broader than CRUD
+
+CRUD describes the four basic data operations, but it is not a complete map of the database system. This investigation must also account for:
+
+- **DDL (Data Definition Language):** CREATE, ALTER, and DROP for tables, columns, procedures, views, indexes, and other database objects. This is the source of physical schema and object definitions.
+- **DML (Data Manipulation Language):** SELECT, INSERT, UPDATE, and DELETE; CRUD is the application-oriented description of these operations. MERGE and set-based operations may also appear.
+- **TCL (Transaction Control Language):** BEGIN/COMMIT/ROLLBACK and savepoints. Also inspect transaction boundaries, isolation levels, locking, deadlocks, and retry behavior.
+- **DCL (Data Control Language):** GRANT, REVOKE, and permissions. These determine which application identities can access which objects.
+- **Stored procedures and functions:** encapsulate business rules and database-side transformations; inspect parameters, defaults, output values, result sets, and error semantics.
+- **Triggers:** execute implicitly on table events and may create side effects not visible in the C# call site.
+- **Views and indexes:** affect the logical read model, query behavior, uniqueness, and performance.
+- **Constraints and relationships:** primary/foreign keys, UNIQUE, CHECK, DEFAULT, nullability, and referential actions define valid data states.
+
+For reverse engineering, these are not optional topics: reconstructing only CRUD calls would leave schema, hidden business rules, side effects, consistency, permissions, and concurrency behavior unknown.
+
+### Required reconstruction layers
+
+For each database entity or domain, record the following independently:
+
+1. **Schema:** table/view names, columns, SQL types, lengths/precision, nullability, defaults, keys, indexes, and relationships.
+2. **CRUD contract:** every application call site, procedure name, parameter order/name/type evidence, output parameters, result columns, and caller-side handling.
+3. **Database logic:** stored-procedure/function bodies, conditional branches, calculations, validation, generated identifiers, and side effects.
+4. **Integrity and transaction behavior:** constraints, triggers, transaction scope, isolation/locking, rollback, concurrency, and duplicate/ownership rules.
+5. **Access and dependencies:** database permissions, object dependencies, callers, cross-repository equivalents, and version-specific contracts.
+
+### Current first target: item persistence
+
+Continue with the item domain before broadening to other domains. Re-DDT's C# boundary currently exposes SP_Users_Items_Add, SP_Users_Items_Update, SP_Users_Items_Delete, SP_Users_Items_All, and SP_Users_Items_Single. The 39-parameter AddGoods path, 14-parameter AddStore path, 40-parameter UpdateGoods path, and InitItem result-column mapping are recorded above.
+
+Sys_Users_Goods is corroborated by legacy Tank.Data reads/deletes and the DDT-web reset script. It is a strong candidate for the table underlying the current SP_Users_Items_* procedures, but that relationship is **not confirmed** until the procedure definitions or equivalent authoritative schema are inspected.
+
+### Investigation order and evidence rules
+
+1. Enumerate every Re-DDT call site for the item procedures, including AddStore and DeleteGoods, and determine caller-specific business semantics (ownership, duplicate prevention, bag movement, equip/store/shop flows).
+2. Trace every SQL-touching method and its parameter/result mapping; compare matching Flash and other repository implementations, recording exact file paths and source versions when code matches.
+3. Recover authoritative procedure and schema definitions from tracked SQL sources or a safely isolated, verifiable database extraction. Do not infer exact SQL types, defaults, constraints, or procedure logic from C# parameter counts alone.
+4. Reconstruct and cross-check the item table, procedures, triggers, indexes, and constraints as one model; distinguish confirmed facts, strong hypotheses, and unresolved questions.
+5. Once the item model is internally consistent, apply the same method to player/account, inventory/bags, equipment, shop, auction, guild, and battle/reward persistence domains.
+
+Do not modify the Re-DDT source branch. Commit confirmed findings and this investigation plan only to the independent AI-KNOWLEDGE branch. Do not treat legacy code as the active runtime contract without project-reference/version evidence, and do not claim a stored-procedure-to-table mapping without direct evidence.

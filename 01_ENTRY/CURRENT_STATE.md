@@ -152,3 +152,14 @@ Continue SQL data-format reverse engineering by tracing AddStore and DeleteGoods
 - The only tracked .sql file found in KaraChicken/DDT-web/main is Db/Query/Reset all Server.sql. It selects Db_Tank41 and issues DELETE FROM Sys_Users_Goods as part of a reset script; it contains no table DDL or Stored Procedure definitions.
 - Tank.Data/Tank/Data/PlayerBussiness.cs independently uses Sys_Users_Goods in GetAllItem, SELECT * for GetSigleItem, and direct DeleteGoods.
 - Therefore Sys_Users_Goods is corroborated as a legacy item table name across a query implementation and a reset script. It remains a candidate for the underlying table used by Re-DDT's SP_Users_Items_* procedures; their actual bodies have not been obtained.
+
+
+## SQL reconstruction direction — Section 47
+
+The investigation target is broader than CRUD. CRUD describes Create/Read/Update/Delete, but a complete SQL reconstruction must also cover DDL/schema definitions, DML/query behavior, stored procedures and functions, triggers, views, indexes, constraints/relationships, DCL permissions, and TCL transaction behavior (including isolation, locking, rollback, and concurrency).
+
+Use five evidence layers for each domain: (1) physical schema and constraints; (2) application CRUD contracts and parameter/result mappings; (3) stored-procedure/function business logic and side effects; (4) transaction, integrity, and concurrency semantics; and (5) permissions, dependencies, callers, and cross-version/repository comparisons.
+
+The first complete target remains item persistence. Re-DDT exposes SP_Users_Items_Add, Update, Delete, All, and Single through the C# data layer. Sys_Users_Goods is a strong legacy table candidate based on Tank.Data and DDT-web evidence, but its use by the current Re-DDT procedures is not yet proven. Parameter counts and C# mappings do not establish SQL types, defaults, nullability, constraints, or procedure bodies.
+
+Next: exhaustively trace all item-procedure callers (especially AddStore and DeleteGoods), ownership/duplicate/bag/equipment/shop semantics, and cross-repository equivalents; then obtain authoritative schema/procedure definitions through verifiable sources and reconstruct the item model end-to-end. Only after that expand the same method to account/player, bag/equipment, shop, auction, guild, and battle/reward persistence. Keep confirmed facts, hypotheses, and unknowns explicitly separated. All knowledge updates go to AI-KNOWLEDGE only; Re-DDT remains read-only.
