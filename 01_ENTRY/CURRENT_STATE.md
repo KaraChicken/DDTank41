@@ -753,7 +753,7 @@ The three catalogs do contain differently named log/record tables (`Sys_Users_Lo
 - Re-DDT `Database/` contains only Player34.bak, Game34.bak, and Db_Membership.bak; no Db_Count.bak is tracked.
 - `GameAdmin/Backup/Web.config` contains a `countDb` connection setting targeting a catalog named `Db_Count`. This is a separate backup ASP.NET app config, not the Road.Service or Center.Service executable config.
 - None of the inspected Road.Service / Center.Service runtime configs defines `countDb`.
-- The external `thurdev/ddtank-reborn` project has a `Db_Count6600` catalog under its separate 6600-era research tree. This is cross-version context only and cannot establish DDTank 4.1 Db_Count schema.
+- The external `thurdev/ddtank-reborn` project has a `Db_Count6600` catalog under its separate 6600-era research tree. This is cross-version context only and cannot establish DDTank 4.1 Db_Count schema. Its catalog has 68 tables / 298 modules and includes `Count_Content`, `Count_FightInfo`, `Count_SystemPay`, `Log_Fight`, `Log_Item`, `Log_Money`, and `Log_Server`; it does not establish the DDTank 4.1 procedure bodies or the missing `Log_DropItem` table.
 
 ### Evidence classification
 
