@@ -1032,3 +1032,41 @@ Road.Service 設定有 CountRecord=true 與 SaveRecordInterval；Center.Service 
 4. 追查 Sql_DbObject.BeginRunProcedure 與真正 async SqlHelper overload 的 caller。
 
 本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。map 只在本節提交確認後同步。
+
+
+## Section 70 — Cross-repository CountBussiness / Db_Count correlation（2026-12-25）
+
+詳細來源矩陣：`03_MODULES/SQL_CROSS_REPOSITORY_CORRELATION.md`。
+
+### Re-DDT 4.1 新確認的呼叫端
+
+- `Tank.Request/click.aspx.cs` line 96 → `CountBussiness.InsertContentCount`。
+- `Game.Server/Packets/Client/MarryRoomCreateHandler.cs` line 75 → `InsertSystemPayCount`。
+- `Game.Server/SceneMarryRooms/TankHandle/ContinuationCommand.cs` line 58 → `InsertSystemPayCount`。
+- `Game.Server/SceneMarryRooms/TankHandle/HymenealCommand.cs` line 125 → `InsertSystemPayCount`。
+- 本輪未確認 `InsertGameInfo`、`InsertServerInfo` 的直接 caller；`CountBussiness.SetConfig` 的 caller 仍未定位。這是本輪檢查範圍的結論，不代表全 repo 已證明不存在。
+
+### Re-DDT 的 countDb 寫入依賴
+
+`Bussiness/ItemRecordBussiness.cs` 五條 SqlBulkCopy 路徑均直接讀取 `ConfigurationManager.AppSettings["countDb"]`，目的表為 `Log_DropItem`、`Log_Fight`、`Log_Item`、`Log_Money`、`Log_Server`。但已檢查的 Road／Center 原始與 Debug／Release 服務設定均沒有 countDb。CenterServer 的週期性 SaveRecordProc → LogMgr.Save → ItemRecordBussiness.LogServerDb 路徑在 source 中存在。SqlBulkCopy 建構子位於各方法本地 try/catch/finally 之前；若 host 沒有外部注入該設定，建構階段可能先失敗，實際 runtime exception 仍未驗證。
+
+### 跨倉庫比對結果
+
+1. `KaraChicken/DDT-web` commit `574bf67d9756b40ce0d481cb8ef051af12a8caa7` 的 Road.Service 與 Center.Service 設定均有 `countDb=Db_Count`；同一版本 `ItemRecordBussiness` 使用該設定寫入相同五種 Log_* 表。這強化 Db_Count 是舊 DDT 系統日誌／統計資料庫的證據，但該 repo 同樣沒有 tracked Db_Count 備份。
+2. DDT-web 的 CountBussiness 有相同四支 SP 名稱與 SetConfig setter，但未在其 code-search 結果中找到 SetConfig caller。`countDb` appSetting 直接供 ItemRecordBussiness 使用，不可假設也傳給 CountBussiness.SetConfig。
+3. 第三方 `thurdev/ddtank-reborn` commit `3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00` 的 DDT 6600 匯出含 68 張 Db_Count6600 tables、298 modules；三支同名 SP 位於 Project_Game6600，並透過三段式名稱寫入 Db_Count6600 的 Count_FightInfo、Count_Application_Server、Count_SystemPay。這是跨版本架構佐證，不是 4.1 DDL／SP body。
+
+### 證據分類
+
+- **已證實（Re-DDT source）：** 四個直接 caller；ItemRecordBussiness 五個 countDb bulk-copy 目的表；Center log flush source path；服務設定缺少明確 countDb key。
+- **跨版本佐證：** DDT-web 有 Road／Center countDb 設定與對應 SqlBulkCopy 程式碼；6600 的 gameplay DB procedures 以三段式名稱寫入獨立 Db_Count。
+- **未知：** SetConfig 實際 caller 與傳入值、部署時是否外部注入 countDb、4.1 Db_Count 備份及完整 SQL 物件、實際 runtime 執行結果。
+
+### 下一步
+
+1. 繼續追查 SetConfig 的完整初始化鏈與參數來源。
+2. 完成 InsertGameInfo／InsertServerInfo caller inventory。
+3. 追查 Center／Game log buffer 的 timer、flush、retry、shutdown 行為。
+4. 尋找權威 DDTank 4.1 Db_Count 備份或匯出；不以 DDT-web 或 6600 schema 代替。
+
+本節及詳細文件只提交至 AI-KNOWLEDGE；Re-DDT、main 維持唯讀；map 僅在研究文件確認後同步。
