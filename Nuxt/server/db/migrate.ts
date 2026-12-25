@@ -1,0 +1,32 @@
+import type Database from 'better-sqlite3'
+import { migration } from './migrations/0001_initial'
+
+const migrations = [migration]
+
+export function runMigrations(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version TEXT PRIMARY KEY,
+      applied_at INTEGER NOT NULL
+    ) STRICT;
+  `)
+
+  const hasMigration = db.prepare(
+    'SELECT 1 FROM schema_migrations WHERE version = ?',
+  )
+
+  const recordMigration = db.prepare(
+    'INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)',
+  )
+
+  for (const item of migrations) {
+    if (hasMigration.get(item.version)) continue
+
+    const apply = db.transaction(() => {
+      item.up(db)
+      recordMigration.run(item.version, Date.now())
+    })
+
+    apply()
+  }
+}
