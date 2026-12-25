@@ -228,3 +228,14 @@ The targeted scan also checked switch expressions, `??=`, nullable directives, a
 Rewrite the 17 using declarations as traditional C# 7.3 `using (...) { ... }` statements while preserving the exact disposal scopes and exception behavior. Do not raise LangVersion. Before changing source, inspect each surrounding method and preserve the original resource lifetime. Then compile this project independently in its standalone solution using the pinned C# 7.3 compiler and net40 targeting pack.
 
 No source or project file was modified in `DDT-For-JS` during this audit. This research record is written only to `AI-KNOWLEDGE`.
+
+
+### Launcher solution-boundary cross-check
+
+The three launcher solutions were fetched and compared:
+
+- `Gun321.Client.sln` contains only the Gun321.Client project and uses project GUID `{C80FE21F-C585-44D6-9BB9-3BD395EE8E46}`.
+- `GunDaiVietLauncher.sln` contains only GunDaiVietLauncher and uses project GUID `{D9A7B33F-0A7E-4CB7-840A-3EF294FB9F88}`.
+- `ZGunLauncher.sln` contains only ZGunLauncher and also uses project GUID `{D9A7B33F-0A7E-4CB7-840A-3EF294FB9F88}`.
+
+Thus the duplicate ProjectGuid between the two legacy launchers is confirmed, but the current checked-in solution files place them in separate one-project solutions; a same-solution duplicate project identity collision is not present in these three solution files. A future aggregate solution that includes both legacy projects would need unique project GUIDs before inclusion. The duplicated COM type-library GUID in their AssemblyInfo files is a separate metadata issue and remains unresolved.
