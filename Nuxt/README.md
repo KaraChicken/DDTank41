@@ -19,20 +19,35 @@ Generate the static site locally with npm run generate. The generated static out
 
 The shared top-right navigation provides access to the research map.
 
-## Automated deployment
+## SQLite and server API
+
+The first server-side vertical slice uses `better-sqlite3`, versioned SQL migrations, a server-only repository, and Nitro API handlers. See [server runtime documentation](server/README.md).
+
+Set `NUXT_DB_PATH` to an absolute path on persistent local storage in production. The initial schema contains a new-system `game_servers` catalog and deliberately stores no legacy connection credentials.
+
+- `GET /api/health`
+- `GET /api/v1/servers`
+
+These endpoints require a running Node/Nitro server. They are not available from the GitHub Pages static deployment.
+
+## Automated static deployment
 
 GitHub Actions workflow: .github/workflows/deploy-nuxt.yml.
 
-On pushes affecting Nuxt application code, Nuxt configuration, dependencies, or the workflow itself, Actions installs dependencies, runs npm run generate, and publishes Nuxt/.output/public to the dist branch using a fresh orphan commit created by native Git commands. Documentation-only changes do not trigger a rebuild.
+On pushes affecting Nuxt app or server code, Nuxt configuration, dependencies, or the workflow itself, Actions installs dependencies, runs npm run generate, and publishes Nuxt/.output/public to the dist branch using a fresh orphan commit created by native Git commands. Documentation-only changes do not trigger a rebuild.
 
-Configure repository Settings → Pages → Build and deployment → Deploy from a branch, then select dist and /(root). GitHub Pages will publish each successful dist branch update. The repository setting must be changed manually; the workflow itself only builds and pushes the static files.
+Configure repository Settings → Pages → Build and deployment → Deploy from a branch, then select dist and /(root). GitHub Pages publishes the generated static frontend only.
+
+## Runtime deployment boundary
+
+The current dist workflow remains static-only. It does not deploy Nitro server handlers or provide a durable SQLite volume. Before the APIs can be used outside local development, select a Node.js hosting target with one persistent local disk and configure `NUXT_DB_PATH`. Do not attempt to run a shared SQLite file across multiple hosts or network filesystems.
 
 ## Migration constraints
 
 1. Keep legacy C# services and SQL behavior unchanged while the frontend is evaluated.
 2. Inventory routes, authentication, authorization, session/cookie semantics, and request contracts before replacing pages.
-3. Do not connect browser code directly to SQL Server. Database access must remain behind a server-side API/service boundary.
+3. Do not connect browser code directly to SQL Server or SQLite. Database access remains behind server-side APIs and repositories.
 4. Do not copy credentials, signing keys, or provider secrets from legacy configuration into Nuxt source or client bundles.
 5. Record implementation progress in DEVELOPMENT_LOG.md; keep source-level research conclusions in AI-KNOWLEDGE.
 
-The current application is a scaffold and research-map integration, not a functional replacement for the legacy game client, request handlers, or administration portal.
+The current application is still not a functional replacement for the legacy game client, request handlers, or administration portal.
