@@ -61,3 +61,23 @@
 - The CI path list now includes `Nuxt/server/**`, so server code changes trigger the existing generation/build workflow.
 - This commit set has not yet been validated by a fresh GitHub Actions run. Driver installation, TypeScript compilation, migration execution, backup/restore, concurrency, and event-loop latency remain unverified.
 - `package-lock.json` is still absent; dependency resolution is not yet reproducible. Generate and commit the lockfile, then switch CI to `npm ci`.
+
+## 2026-12-25 — Backend-first refactoring direction confirmed
+
+### Architecture decision
+- The implementation order is now explicit: (1) unify the backend runtime/version, (2) connect Nuxt frontend and backend through verified contracts, (3) derive the data model and SQL from the actual frontend/backend data requirements, and (4) use SQLite as the unified persistence store.
+- Do not select the backend target version until all service projects, shared libraries, target frameworks, dependencies, platform-specific APIs, protocols, and deployment constraints have been inventoried.
+- Current source inspection confirms a framework mismatch in the legacy C# baseline: `Game.Server` and `Bussiness` target `net472`; `Center.Service`, `Fighting.Service`, and `Road.Service` target `net48`. This is evidence for Phase 0, not a target-version decision.
+- The existing `game_servers` SQLite migration remains a bounded new-system proof of concept. It must not be treated as the complete game schema or as evidence that backend unification and frontend/backend integration are complete.
+- New SQLite schema must be derived from verified API contracts, frontend data needs, backend business rules, and persistence/consistency requirements. Legacy SQL Server schema and stored procedures are evidence for semantics and compatibility, not templates to copy blindly.
+- Browser code must not access the database directly; database access remains behind the backend API and repository boundary.
+
+### SWF / Ruffle boundary
+- The original SWF game is explicitly out of scope for rewriting or refactoring.
+- Ruffle is the runtime for the existing SWF. Nuxt owns the platform shell and integration; only required loading/configuration and communication bridges are in scope.
+- Legacy Flash client protocol behavior must be investigated before designing replacement API contracts.
+
+### Next implementation phase
+- Inventory all backend projects and runtime constraints, then compare viable common target versions.
+- Record the selected target and migration plan before changing project target frameworks or service implementations.
+- After backend baseline is established, define the first end-to-end frontend/backend vertical slice and derive only the SQLite data model required by that slice.
