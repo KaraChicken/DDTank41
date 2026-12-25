@@ -1,8 +1,22 @@
 # DDTank 4.1 — Nuxt modernization
 
-This branch is the primary implementation track for the frontend modernization experiment. The Nuxt application lives in the Nuxt/ directory; legacy C# and SQL projects remain present as the source of compatibility requirements.
+This branch is the primary implementation track for the platform modernization. The Nuxt application lives in `Nuxt/`; the legacy C# projects and SWF assets remain available as compatibility evidence and runtime inputs.
 
-## Local development
+## Refactoring order
+
+1. **Unify the backend runtime/version.** Inventory every service, shared project, target framework, dependency, platform-specific API, protocol, and deployment requirement before selecting the common supported target. The existing legacy projects are not yet unified: some target `net472`, while several service hosts target `net48`.
+2. **Connect frontend and backend.** Define and verify API/protocol contracts, authentication, authorization, session/cookie behavior, DTOs, and error handling. Start with a complete end-to-end vertical slice.
+3. **Derive the data model from actual needs.** Use confirmed frontend/backend data flows and business rules to derive entities, fields, relationships, indexes, constraints, and transaction boundaries.
+4. **Use SQLite for persistence.** Implement the derived model through versioned migrations and server-side repositories. Do not copy the legacy SQL Server schema or stored procedures without validating their actual business purpose and the new system's needs.
+5. **Validate end to end.** Test API contracts, permissions, consistency, concurrency, migration, backup/restore, and real user flows.
+
+The detailed execution plan and current findings are in [MIGRATION_MAP.md](MIGRATION_MAP.md). Source-level legacy research remains authoritative only in the `AI-KNOWLEDGE` branch.
+
+## SWF and Ruffle boundary
+
+The original SWF game is not being rewritten or refactored. Ruffle is the runtime used to load and execute the existing SWF. Nuxt provides the platform shell, pages, account/admin interfaces, and integration; the backend provides business logic and data access. Only the necessary loading/configuration and communication bridge between these components will be implemented. The legacy Flash client protocol must be investigated rather than assumed to be interchangeable with ordinary JSON APIs.
+
+## Local Nuxt development
 
 Requirements: Node.js 22.12+ and npm.
 
@@ -10,12 +24,12 @@ Requirements: Node.js 22.12+ and npm.
     npm install
     npm run dev
 
-Generate the static site locally with npm run generate. The generated static output is .output/public.
+Generate the static site locally with `npm run generate`. The generated static output is `.output/public`.
 
 ## Routes
 
-- /: modernization entry page.
-- /map: componentized research atlas imported from the former map branch.
+- `/`: modernization entry page.
+- `/map`: componentized research atlas imported from the former map branch.
 
 The shared top-right navigation provides access to the research map.
 
@@ -23,31 +37,31 @@ The shared top-right navigation provides access to the research map.
 
 The first server-side vertical slice uses `better-sqlite3`, versioned SQL migrations, a server-only repository, and Nitro API handlers. See [server runtime documentation](server/README.md).
 
-Set `NUXT_DB_PATH` to an absolute path on persistent local storage in production. The initial schema contains a new-system `game_servers` catalog and deliberately stores no legacy connection credentials.
+Set `NUXT_DB_PATH` to an absolute path on persistent local storage in production. The initial `game_servers` catalog is a bounded new-system model, not the recovered legacy game schema and not a complete game database.
 
 - `GET /api/health`
 - `GET /api/v1/servers`
 
-These endpoints require a running Node/Nitro server. They are not available from the GitHub Pages static deployment.
+These endpoints require a running Nuxt/Nitro Node server. They are not available from the GitHub Pages static deployment.
 
 ## Automated static deployment
 
-GitHub Actions workflow: .github/workflows/deploy-nuxt.yml.
+GitHub Actions workflow: `.github/workflows/deploy-nuxt.yml`.
 
-On pushes affecting Nuxt app or server code, Nuxt configuration, dependencies, or the workflow itself, Actions installs dependencies, runs npm run generate, and publishes Nuxt/.output/public to the dist branch using a fresh orphan commit created by native Git commands. Documentation-only changes do not trigger a rebuild.
+On pushes affecting Nuxt app or server code, Nuxt configuration, dependencies, or the workflow itself, Actions installs dependencies, runs `npm run generate`, and publishes `Nuxt/.output/public` to the `dist` branch using a fresh orphan commit created by native Git commands. Documentation-only changes do not trigger a rebuild.
 
-Configure repository Settings → Pages → Build and deployment → Deploy from a branch, then select dist and /(root). GitHub Pages publishes the generated static frontend only.
+Configure repository Settings → Pages → Build and deployment → Deploy from a branch, then select `dist` and `/(root)`. GitHub Pages publishes the generated static frontend only.
 
 ## Runtime deployment boundary
 
-The current dist workflow remains static-only. It does not deploy Nitro server handlers or provide a durable SQLite volume. Before the APIs can be used outside local development, select a Node.js hosting target with one persistent local disk and configure `NUXT_DB_PATH`. Do not attempt to run a shared SQLite file across multiple hosts or network filesystems.
+The current `dist` workflow remains static-only. It does not deploy Nitro server handlers or provide a durable SQLite volume. Before the APIs can be used outside local development, select a Node.js hosting target with one persistent local disk and configure `NUXT_DB_PATH`. Do not attempt to run a shared SQLite file across multiple hosts or network filesystems.
 
-## Migration constraints
+## Implementation constraints
 
-1. Keep legacy C# services and SQL behavior unchanged while the frontend is evaluated.
-2. Inventory routes, authentication, authorization, session/cookie semantics, and request contracts before replacing pages.
-3. Do not connect browser code directly to SQL Server or SQLite. Database access remains behind server-side APIs and repositories.
-4. Do not copy credentials, signing keys, or provider secrets from legacy configuration into Nuxt source or client bundles.
-5. Record implementation progress in DEVELOPMENT_LOG.md; keep source-level research conclusions in AI-KNOWLEDGE.
+- Keep database access behind backend APIs and repositories. Browser code must never connect directly to SQLite or SQL Server.
+- Keep credentials, signing keys, and provider secrets out of Nuxt source and client bundles.
+- Choose Nuxt/Vue modules according to demonstrated requirements; prefer official Nuxt/Vue solutions where suitable, avoid duplicating built-in capabilities, and evaluate third-party modules only when needed.
+- Do not treat the existing SQLite proof of concept as a finalized data model.
+- Record implementation progress in `DEVELOPMENT_LOG.md`; keep source-level research conclusions in `AI-KNOWLEDGE`.
 
-The current application is still not a functional replacement for the legacy game client, request handlers, or administration portal.
+The current application is not yet a functional replacement for the legacy game client, request handlers, or administration portal.
