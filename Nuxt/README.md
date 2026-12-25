@@ -1,6 +1,6 @@
 # DDTank 4.1 — Nuxt modernization experiment
 
-This directory contains an isolated Nuxt application created on the `DDT-For-JS` branch.
+This directory contains an isolated Nuxt 4 application created on the `DDT-For-JS` branch.
 
 ## Requirements
 
@@ -17,10 +17,10 @@ npm run dev
 
 ## Current scope
 
-- Nuxt 4 application scaffold.
-- Minimal landing page marking the modernization track.
-- No connection to the legacy SQL Server database.
-- No production API, authentication, or game-service integration yet.
+- Nuxt 4 application scaffold and initial landing page.
+- Source-level migration inventory in [MIGRATION_MAP.md](./MIGRATION_MAP.md).
+- No connection to SQL Server, legacy services, or production APIs.
+- No production authentication or game-service integration.
 
 ## Migration constraints
 
@@ -29,5 +29,6 @@ npm run dev
 3. Do not connect browser code directly to SQL Server. Database access must remain behind a server-side API/service boundary.
 4. Record each migrated route with its legacy source, API dependencies, compatibility notes, and verification status.
 5. Treat inferred API contracts as provisional until confirmed from the legacy source and runtime behavior.
+6. Do not copy credentials, signing keys, or provider secrets from legacy configuration into Nuxt source or client bundles.
 
-The initial page is a scaffold, not a functional replacement for the existing DDTank client or management site.
+The initial page is a scaffold, not a functional replacement for the existing DDTank game client, request handlers, or administration portal.
