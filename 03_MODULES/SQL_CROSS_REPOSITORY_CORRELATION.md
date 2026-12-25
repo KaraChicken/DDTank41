@@ -231,3 +231,58 @@ Important separation:
 **Unknown:** Exact Db_Count DDL, data, procedures, views, functions, triggers, permissions, and jobs; whether CountBussiness.SetConfig was invoked in the original deployed runtime; whether the configured database was populated by a separate installer or operator action.
 
 Do not reproduce the connection credentials present in these historical config files. They are not needed to establish the catalog name or configuration role.
+
+
+## 9. Setup-video and wiki documentation provenance
+
+### 9.1 Exact video linked by the older 4.1 repository
+
+At pinned SkelletonX/DDTank4.1 commit `09f8cdb2891ef0b49f44c4d6f68035a728623c00`, [README.md](https://github.com/SkelletonX/DDTank4.1/blob/09f8cdb2891ef0b49f44c4d6f68035a728623c00/README.md) has a "Configurando" section linking [YouTube video zYMC9TeS3Q4](https://www.youtube.com/watch?v=zYMC9TeS3Q4). YouTube search metadata identifies its title as **"DDTank 4.1 Servidor Configurar"**, author/channel Guilherme Henrique, publication date 2021-11-10. This strongly matches a server-configuration tutorial rather than a gameplay presentation.
+
+The same repository's [GitHub Wiki Home](https://github.com/SkelletonX/DDTank4.1/wiki) links the same zYMC9TeS3Q4 video under "Configurando DDT". The Wiki Home page was edited Nov 10, 2021.
+
+**Content verification limitation:** the accessible YouTube metadata exposes title, uploader, date, and views, but no usable transcript or detailed description. The video itself could not be opened by the web retrieval service. Therefore SQL connection editing, IIS setup, and Center/Fighting/Road startup are plausible from the title and repository context, but are not yet confirmed as specific video segments. Do not quote timestamps or claim a step-by-step video transcript without obtaining captions or direct visual review.
+
+### 9.2 A second, explicitly generic video link in the Wiki
+
+The Wiki page [Configuração DDTank](https://github.com/SkelletonX/DDTank4.1/wiki/Configura%C3%A7%C3%A3o-DDTank) links [YouTube video q1UoG-kd2lc](https://youtu.be/q1UoG-kd2lc). Its Portuguese note says: "Vou deixar um video para seguir a base, quando eu tiver um tempo faço com os arquivos do server" (a base/reference video is provided; a server-files-specific video would be made later). This is important: q1UoG-kd2lc should not be treated as a DDTank 4.1 exact deployment walkthrough. The README/Home link zYMC9TeS3Q4 is the stronger candidate for the server-configuration tutorial because its YouTube title explicitly says "DDTank 4.1 Servidor Configurar".
+
+### 9.3 Wiki pages provide written SQL restore and IIS/PHP setup notes
+
+The same Wiki has four pages: Home, Configuração DDTank, IIS & PHP, and Restaurando o banco de dados DDTank.
+
+- [IIS & PHP](https://github.com/SkelletonX/DDTank4.1/wiki/IIS-%26-PHP) explains enabling PHP through IIS Web Platform Installer and lists PHP 7.4, Microsoft Drivers 5.9 (sqlsrv_php.dll), and CGI for the DDT web application. This is specifically the PHP website integration, not the ASP.NET Request/Flash IIS application configuration.
+- [Restaurando o banco de dados DDTank](https://github.com/SkelletonX/DDTank4.1/wiki/Restaurando-o-banco-de-dados-DDTank) gives SSMS restore steps: sign in on the target computer, open SSMS, restore database from Device backup, select the .bak, then use Options to overwrite existing DB and close existing connections. The page includes a SQL Server 2019 version string.
+- [Configuração DDTank](https://github.com/SkelletonX/DDTank4.1/wiki/Configura%C3%A7%C3%A3o-DDTank) currently only points to the generic q1UoG video and explicitly says the server-files-specific tutorial was not yet prepared.
+
+These Wiki instructions are operational documentation, but none of the retrieved Wiki pages provides a full written sequence for configuring all four SQL hosts and starting Center, Fighting, and Road.
+
+### 9.4 Separate detailed setup documentation in a derivative working repository
+
+A separate public repository, [AloneInAbyss/ddtank-server-files-remake](https://github.com/AloneInAbyss/ddtank-server-files-remake/tree/fcf67e3f519bf14a7003aa81ea916b8793db57ac), pinned to commit `fcf67e3f519bf14a7003aa81ea916b8793db57ac`, has unusually detailed written operational docs:
+
+- [DOCUMENTACAO.md](https://github.com/AloneInAbyss/ddtank-server-files-remake/blob/fcf67e3f519bf14a7003aa81ea916b8793db57ac/DOCUMENTACAO.md#L98-L102) specifies the startup order SQL restore → IIS → Center.Service → Fighting.Service → Road.Service, explaining Road connects to the two other services.
+- [GUIA-SUBIR-SERVIDOR.md](https://github.com/AloneInAbyss/ddtank-server-files-remake/blob/fcf67e3f519bf14a7003aa81ea916b8793db57ac/GUIA-SUBIR-SERVIDOR.md#L32-L44) covers finding the SQL instance and testing SQL Server authentication; lines 109–111 identify the Center/Road/Fighting configs that must be aligned; lines 202–276 cover IIS and HTTP smoke tests; lines 290–311 cover service startup and shutdown order.
+- [DOCUMENTACAO.md](https://github.com/AloneInAbyss/ddtank-server-files-remake/blob/fcf67e3f519bf14a7003aa81ea916b8793db57ac/DOCUMENTACAO.md#L146-L151) states its tracked SQL backup set contains Db_Membership, Player34, and Game34, and its README only links the Cyrus Team YouTube channel rather than the specific zYMC9TeS3Q4 video.
+
+This is a separate derivative repository snapshot, not the Re-DDT baseline or the SkelletonX wiki. Treat its exact connection strings, port numbers, service order, and local setup claims as documentation for that repository's environment, not as direct evidence of the historical Re-DDT production deployment. It is useful as a hypothesis/checklist for source verification. The repo also distinguishes optional legacy GameAdmin/Member_GMP dependencies from the core three game databases; do not infer that these optional DB names are equivalent to the historical Db_Count logging database.
+
+### 9.5 Evidence grading and follow-up
+
+**Confirmed**
+- SkelletonX README and Wiki Home link the same YouTube video zYMC9TeS3Q4.
+- Its metadata title is "DDTank 4.1 Servidor Configurar", by Guilherme Henrique, published 2021-11-10.
+- The SkelletonX Wiki includes separate SQL backup restore and IIS/PHP pages.
+- The Wiki's second video q1UoG-kd2lc is explicitly described as a generic base video, with a server-files-specific video still to be made.
+- The derivative AloneInAbyss documentation gives an explicit SQL/IIS/service startup checklist.
+
+**Strong inference**
+- zYMC9TeS3Q4 is the video most likely meant by the user's description and likely contains DDTank 4.1 server setup guidance.
+- Its operational subject likely overlaps SQL/IIS/server startup, but this remains unverified until the video captions or frames are inspected.
+
+**Unknown**
+- Exact video segments, timestamps, and the connection strings / database names / IIS mappings / service startup commands shown in the video.
+- Whether the video configuration matches the exact pinned SkelletonX source commit, or a different build/release.
+- Whether any video step covers Db_Count schema creation or only connection-string editing.
+
+Next: obtain YouTube captions or perform direct visual inspection; compare each shown setup step against the pinned SkelletonX config and Re-DDT source without copying any credentials.
