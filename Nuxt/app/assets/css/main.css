@@ -60,3 +60,30 @@ li {
   color: #e8c987;
   font-size: .92rem;
 }
+
+.surface-list {
+  display: grid;
+  gap: 16px;
+}
+.panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.panel-heading h2 { margin-bottom: 8px; }
+.panel-heading span {
+  color: #83c5e8;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.source {
+  color: #e8c987;
+  font-size: .9rem;
+}
+.panel p:last-child {
+  margin-bottom: 0;
+  color: #c4d0dc;
+  line-height: 1.65;
+}
