@@ -9,6 +9,7 @@
     <RootNamespace>ZGunLauncher</RootNamespace>
     <AssemblyName>ZGunLauncher</AssemblyName>
     <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
