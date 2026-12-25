@@ -7,10 +7,10 @@ DDTank41 專案的外部知識管理系統。研究文件與索引獨立於程�
 - 本分支只保存知識文件、索引與知識管理工具，不保存程式碼副本。
 - 未經掃描或原始碼核對的內容不得標記為 VERIFIED。
 - 所有來源版本及分析狀態必須可追溯。
-- 研究成果先更新並確認本分支文件，再同步更新 map 分支網站；map 只存網站資產與呈現資料，不存研究文件或獨立結論。
+- 研究成果先更新並確認本分支文件，再將進度摘要同步記錄至 DDT-For-JS/Nuxt/DEVELOPMENT_LOG.md；Nuxt 是主要重構方向。
 
 ## 入口
-請先閱讀 [START_HERE](01_ENTRY/START_HERE.md)，再依任務讀取相關索引。
+請先閱讀 START_HERE (01_ENTRY/START_HERE.md)，再依任務讀取相關索引。
 
-## 研究進度地圖
-[開啟 map 分支](https://github.com/KaraChicken/DDTank41/tree/map)：RWD 研究進度網站原始碼與部署資產。網站內容以本分支研究文件為唯一依據。
+## Nuxt 重構開發
+DDT-For-JS 是 Nuxt 主重構分支，包含 Nuxt 應用與開發日誌。dist 分支只存放 Actions 建置後的靜態部署產物。
