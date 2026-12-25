@@ -88,12 +88,14 @@ Only LangVersion declarations changed. No target framework, package, reference, 
 
 ### Confirmed syntax incompatible with C# 7.3
 
-The 16 inspected files contain at least 22 confirmed C# 8.0 syntax occurrences:
+The 26 inspected files contain at least 26 confirmed C# 8.0 syntax occurrences:
 
-**Using declarations — 15 occurrences**
+**Using declarations — 19 occurrences**
 - `Bussiness/PlayerBussiness.cs`: lines 4679, 4761, 4799 (3).
 - `Game.Server/GamePlayer.cs`: lines 1544, 2294, 2940, 3254, 3286, 4245, 4689, 4884, 4965, 5110 (10).
 - `Game.Server/GameServer.cs`: lines 234, 235 (2).
+- `Game.Server/GameUtils/PlayerEquipInventory.cs`: line 577 (1).
+- `Game.Server/GameUtils/PlayerActives.cs`: lines 367, 584, 598 (3).
 
 **Switch expressions — 7 occurrences**
 - `Game.Server/GamePlayer.cs`: lines 2383, 2773, 3232 (3).
