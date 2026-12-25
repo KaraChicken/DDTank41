@@ -178,3 +178,53 @@ The duplicate ProjectGuid is a confirmed project-identity collision in the proje
 Continue with `Source Launcher/Gun321.Client.csproj` as its own SDK-style launcher client. Resolve its effective Compile set from default glob plus explicit Remove/Update items before auditing source. Do not combine its results with this legacy pair until each sub-area has an independently recorded result.
 
 No source or project files were modified in `DDT-For-JS` during this audit. This research record is maintained only in `AI-KNOWLEDGE`.
+
+
+## Section 79 — Responsibility-based audit: Gun321.Client launcher (2026-12-25)
+
+### Scope and effective Compile set
+
+- Source: `KaraChicken/DDTank41`, branch `DDT-For-JS`.
+- Project: `Source Launcher/Gun321.Client.csproj` (SDK-style `Microsoft.NET.Sdk.WindowsDesktop`).
+- Project settings confirmed: `TargetFramework=net40`, `LangVersion=7.3`, `UseWindowsForms=True`, `PlatformTarget=x86`, `AllowUnsafeBlocks=True`.
+- SDK default Compile glob applies. Explicit Compile removals exclude the `GunDaiVietLauncher/**` and `ZGunLauncher/**` subtrees and `Launcher/Properties/Resources.cs`. SDK default exclusions remove generated `obj/**` source files.
+- The branch-pinned recursive repository tree contained 69 C# paths under `Source Launcher`. Removing the 12 C# source files belonging to the two separate legacy launcher projects, the three generated obj assembly-attribute files, and the explicitly removed `Launcher/Properties/Resources.cs` leaves 53 effective Compile candidates for this project.
+- The project has a standalone solution, `Source Launcher/Gun321.Client.sln`, containing exactly one project entry, Gun321.Client. The solution provides Debug/Release Any CPU configurations; the project itself sets PlatformTarget x86.
+
+The 53-file Compile set was fetched and screened in responsibility-based batches. This is a branch-pinned source-level audit, not an executed MSBuild evaluation or Roslyn compilation. The count is derived from SDK default Compile behavior plus the explicit Remove items and default obj exclusions; it should be confirmed with evaluated MSBuild items on the target toolchain.
+
+### Confirmed C# 8.0 syntax blockers
+
+At least 17 C# 8.0 using declarations were confirmed in seven files:
+
+- `Source Launcher/Class2.cs`: line 96 (1).
+- `Source Launcher/Launcher/Forms/Welcome.cs`: lines 92–95 (4).
+- `Source Launcher/Launcher/Statics/ControlMgr.cs`: lines 70, 71, 87, 115, 206 (5).
+- `Source Launcher/Launcher/Statics/DDTStaticFunc.cs`: lines 238, 288 (2).
+- `Source Launcher/Launcher/Statics/LoginMgr.cs`: line 51 (1).
+- `Source Launcher/Launcher/Statics/ServerConfig.cs`: lines 119, 126 (2).
+- `Source Launcher/Launcher/Test/TextOnImage.cs`: lines 35, 42 (2).
+
+Each cited construct is a using declaration (for example, `using Stream stream = ...;`), introduced in C# 8.0. The project explicitly pins C# 7.3. These are confirmed source/project language-version conflicts and expected C# 7.3 compiler blockers.
+
+The targeted scan also checked switch expressions, `??=`, nullable directives, async-stream markers, `is not`, target-typed `new`, index-from-end and range operators. No additional confirmed C# 8+ syntax was found by those candidate patterns in this pass. Pattern screening is not a substitute for parsing every syntax node with Roslyn; no clean bill of health is implied for syntax families not covered or for semantic/API compatibility.
+
+### Additional build/platform observations
+
+- The project targets .NET Framework 4.0 while using SDK-style WindowsDesktop project infrastructure.
+- It references several local DLLs through relative HintPath values (for example, SignalR client and Bunifu controls) and also references local assemblies without HintPath. Their file presence, architecture, transitive dependencies and compatibility with net40 have not been validated by restore/build.
+- PackageReference entries include CircularProgressBar 2.8.0.16 and zlib.net 1.0.4. Package restore and framework compatibility are not verified.
+- The project is x86-targeted although the solution configurations are Any CPU; the project-level PlatformTarget is the relevant compiler output setting. Runtime/deployment architecture has not been tested.
+
+### Evidence grading
+
+- **Confirmed:** project target/language settings; explicit Compile Remove rules; standalone one-project solution; 17 C# 8 using declarations at the listed source locations; project/source language-version conflict.
+- **Strongly inferred:** these using declarations prevent successful compilation with a compiler enforcing C# 7.3 for this project.
+- **Unknown:** actual evaluated Compile item count under the installed SDK; actual Roslyn/MSBuild diagnostics; WindowsDesktop SDK support for this legacy net40 project in the intended environment; NuGet restore; local HintPath assembly resolution; x86 runtime behavior.
+- **Not claimed:** the project builds; the full 53-file set has been proven C# 7.3-clean except for the 17 listed blockers; every possible post-7.3 syntax family has been exhaustively parsed.
+
+### Remediation queue (not applied)
+
+Rewrite the 17 using declarations as traditional C# 7.3 `using (...) { ... }` statements while preserving the exact disposal scopes and exception behavior. Do not raise LangVersion. Before changing source, inspect each surrounding method and preserve the original resource lifetime. Then compile this project independently in its standalone solution using the pinned C# 7.3 compiler and net40 targeting pack.
+
+No source or project file was modified in `DDT-For-JS` during this audit. This research record is written only to `AI-KNOWLEDGE`.
