@@ -96,3 +96,17 @@
 - The service hosts reference shared net472 libraries while targeting net48. Project files also declare framework references including System.ServiceModel, System.ServiceProcess, System.Configuration, System.Data, and System.Web in selected projects. These declarations require source-level usage verification before choosing a modern target.
 - Code search did not provide usable results for the WCF/ServiceProcess/System.Web queries in this pass; no runtime usage conclusions are drawn from project references alone.
 - Next: inspect service startup/hosting code and concrete framework API call sites, then compare viable unified target runtimes. No legacy project target has been changed.
+
+## 2026-12-25 — C# language version standardized
+
+### Decision and scope
+- Confirmed C# 7.3 as the common language-version baseline for the 15 inspected legacy C# projects.
+- Updated only `LangVersion` in the corresponding project files on `DDT-For-JS`; no `TargetFramework`, runtime, package, reference, business logic, or database changes were made.
+- Ten SDK-style projects changed from `Preview` to explicit `7.3`; five older non-SDK projects received an explicit `<LangVersion>7.3</LangVersion>` in their unconditional project property group.
+- Projects updated: Bussiness, Center.Server, Center.Service, Fighting.Server, Fighting.Service, Game.Base, Game.Logic, Game.Server, GameAdmin/AdminGunny, Road.Flash, Road.Service, SqlDataProvider, Tank.Data, Tank.Flash/Tank.Flash.Single, and Tank.Request.
+
+### Verification status
+- Re-fetched all 15 project files from `DDT-For-JS` after the updates and confirmed each contains `LangVersion=7.3`.
+- Initial code-search probes for common post-C#-7.3 constructs (using declarations, null-coalescing assignment, switch expressions, `is not`, and target-typed `new`) returned no usable matches. This is not a complete source scan and does not establish language compatibility.
+- A full source-level compatibility scan and actual compiler/build validation remain outstanding. Do not claim the backend builds successfully until those checks run in a suitable Windows/.NET Framework build environment.
+- The existing mixed Target Framework baseline is intentionally unchanged. Runtime/Target Framework unification remains a separate subsequent phase.
