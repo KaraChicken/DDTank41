@@ -235,9 +235,11 @@ namespace Launcher.Statics
 			}
 			if (printMac)
 			{
-				using StreamWriter streamWriter = new StreamWriter(Application.StartupPath + "\\FingerPrint.txt", append: false);
-				streamWriter.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} FingerPrint");
-				streamWriter.WriteLine("    " + string_0);
+				using (StreamWriter streamWriter = new StreamWriter(Application.StartupPath + "\\FingerPrint.txt", append: false))
+				{
+					streamWriter.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} FingerPrint");
+					streamWriter.WriteLine("    " + string_0);
+				}
 			}
 		}
 
@@ -285,11 +287,13 @@ namespace Launcher.Statics
 				}
 				try
 				{
-					using StreamWriter streamWriter = new StreamWriter(Application.StartupPath + "\\Debug.txt", append: false);
-					foreach (LogModel item in list_1)
+					using (StreamWriter streamWriter = new StreamWriter(Application.StartupPath + "\\Debug.txt", append: false))
 					{
-						streamWriter.WriteLine($"{item.AddTime:yyyy-MM-dd HH:mm:ss} {item.Title}");
-						streamWriter.WriteLine("   " + item.Content);
+						foreach (LogModel item in list_1)
+						{
+							streamWriter.WriteLine($"{item.AddTime:yyyy-MM-dd HH:mm:ss} {item.Title}");
+							streamWriter.WriteLine("   " + item.Content);
+						}
 					}
 				}
 				catch
