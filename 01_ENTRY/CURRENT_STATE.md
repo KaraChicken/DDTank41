@@ -1198,3 +1198,60 @@ CountBussiness.SetConfig 在該 snapshot 的 Source Server/Bussiness/CountBussin
 下一步：取得 zYMC9TeS3Q4 字幕或逐格檢視；逐項比對影片中展示的設定與 SkelletonX 固定 commit、Re-DDT 固定基準，不複製任何歷史 credentials。
 
 本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。map 僅同步研究進度。
+
+## Section 74 — DDT-For-JS backend project target-framework inventory（2026-12-25）
+
+### 範圍與基準
+
+本節檢查 `KaraChicken/DDTank41` 的 `main` 與 `DDT-For-JS` 分支中的 root-level C# project files。對照的 15 個 `.csproj` 在兩分支的 Git blob SHA 完全一致，因此本節可用 main 的既有程式設定作為來源基準；這不代表其他所有檔案或 runtime deployment 都已逐一比對。
+
+### 已確認的 Target Framework
+
+| Project | Target Framework |
+|---|---|
+| Bussiness | net472 |
+| Center.Server | net472 |
+| Center.Service | net48 |
+| Fighting.Server | net472 |
+| Fighting.Service | net48 |
+| Game.Base | net472 |
+| Game.Logic | net472 |
+| Game.Server | net472 |
+| GameAdmin / AdminGunny | .NET Framework v4.6 |
+| Road.Flash | .NET Framework v4.7.2 |
+| Road.Service | net48 |
+| SqlDataProvider | net472 |
+| Tank.Data | .NET Framework v4.8 |
+| Tank.Flash / Tank.Flash.Single | .NET Framework v4.6 |
+| Tank.Request | .NET Framework v4.7.2 |
+
+其中 SDK-style projects 明確使用 `TargetFramework`；舊式 project files 使用 `TargetFrameworkVersion`。以上版本是 project file 的 target 設定，不等同於實際部署機器安裝的 runtime 版本。
+
+### 初步分類
+
+- 核心 server/shared projects 中，Bussiness、Center.Server、Fighting.Server、Game.Base、Game.Logic、Game.Server、SqlDataProvider 目標為 net472。
+- 三個 service host Center.Service、Fighting.Service、Road.Service 目標為 net48。
+- Web／client／data surfaces 另有 .NET Framework v4.6、v4.7.2、v4.8 專案，不能與 server host 直接混為同一類。
+- `Request.sln` 本身只列入 Bussiness、SqlDataProvider、Tank.Request、Game.Base、Road.Flash；不能把它當成完整 server solution inventory。
+
+### 證據分級
+
+- **已證實：** 上表 15 個專案的 target framework；上述 project files 在 main 與 DDT-For-JS 的 blob SHA 相同。
+- **強推論：** DDT-For-JS 目前保留的舊 C# 專案基線具有多種 .NET Framework target，後續統一版本前必須檢查 project reference graph、NuGet dependencies、Windows-only APIs、WCF／ServiceProcess／System.Web 使用及部署需求。
+- **未知：** 所有 project/subdirectory 是否已完整納入 inventory；實際生產 runtime patch level；完整建置是否可在現代 SDK／CI 成功；各服務的 Windows-only API 與相依替代成本；統一後端應採 .NET Framework 4.8、現代 .NET 或其他架構。
+
+### 重構意義與限制
+
+此 inventory 只用來建立後端版本統一的 Phase 0 基線。不得僅因 service host 使用 net48 就直接決定新系統也使用 net48；也不得未檢查 WCF、System.Web、Windows Service、GAC／絕對 HintPath 等相依，就直接將所有專案升級至現代 .NET。
+
+DDT-For-JS 已確認的重構順序為：先完成後端版本與執行環境統一，再定義前後端 API／協定與資料契約，然後依實際資料需求反推 SQLite schema。SWF 遊戲本體不重構，使用 Ruffle 執行。
+
+### 下一步
+
+1. 解析所有 solution files 與 project references，確認真正的 backend dependency graph。
+2. 搜尋並分類 WCF、Remoting、ServiceProcess、System.Web、System.Configuration、GAC HintPath、P/Invoke、COM、Windows registry 與其他平台相依。
+3. 盤點 NuGet packages、版本、已停用／過時套件及建置工具需求。
+4. 比較統一至 .NET Framework 4.8 與遷移至受支援現代 .NET 的成本、限制及部署目標；在證據完整前不選定目標版本。
+5. 將研究確認結果摘要同步至 DDT-For-JS/Nuxt/DEVELOPMENT_LOG.md。
+
+本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。
