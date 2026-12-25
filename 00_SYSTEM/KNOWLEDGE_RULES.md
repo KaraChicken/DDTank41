@@ -10,3 +10,4 @@
 8. Human Approval：重要架構決策及高風險修改須經人工確認。
 9. Test Honesty：只有實際執行並取得結果的測試才能記錄為已通過。
 10. Safe Writes：任何知識更新都不得修改 main 或 Re-DDT。
+11. Progress Map Sync：研究成果先更新並確認 AI-KNOWLEDGE 文件，再同步更新 map 分支網站；map 僅保存網站資產與呈現資料，不得存放研究文件或獨立建立研究結論。
