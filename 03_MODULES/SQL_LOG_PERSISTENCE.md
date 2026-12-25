@@ -144,3 +144,10 @@ The external repository also has a separate `research/6600/db/Db_Count6600` cata
 1. Find an authoritative DDTank 4.1 `Db_Count` backup, SQL export, or deployment package. The Re-DDT tree currently has no such backup.
 2. Reconcile the four CountBussiness procedure names and five Log_* tables against that fourth database if recovered.
 3. Until then, keep the 549-module inventory explicitly scoped to Player34, Game34, and Membership; do not describe it as the complete SQL object universe for the application.
+
+
+## 8. Shared SQL execution semantics
+
+CountBussiness's apparent `BeginExecuteNonQuery` calls are synchronous: they select the string/string overload in `SqlDataProvider/DAL/SqlHelper.cs`, which derives parameters and ultimately invokes `ExecuteNonQuery`. Parameter metadata is fetched dynamically from the target database; a missing procedure or argument-count mismatch can fail before execution. CountBussiness catches exceptions and does not return the underlying execution result.
+
+The exact overload chain, parameter cache behavior, transaction boundary, and distinct truly asynchronous overloads are documented in [SQL_EXECUTION_SEMANTICS.md](SQL_EXECUTION_SEMANTICS.md). These details make authoritative recovery of DDTank 4.1 `Db_Count` necessary; C# argument lists cannot substitute for the missing stored-procedure definitions.
