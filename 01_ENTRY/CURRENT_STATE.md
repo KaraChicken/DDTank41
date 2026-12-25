@@ -1388,3 +1388,47 @@ The corresponding projects `Bussiness/Bussiness.csproj`, `Game.Server/Game.Serve
 ### Next step
 
 Continue the branch-pinned syntax audit across the remaining active project source files, first resolving SDK-style default Compile globs and explicit Include/Remove conditions. Then execute actual C# 7.3 builds with the appropriate Roslyn/MSBuild and .NET Framework targeting packs. Keep all research updates in AI-KNOWLEDGE; do not modify Re-DDT or main.
+
+
+## Section 78 — Responsibility-based C# 7.3 audit: legacy launcher pair（2026-12-25）
+
+### 本輪責任範圍
+
+第一個分區是 `Source Launcher` 下兩個獨立的傳統啟動器專案：
+
+- `Source Launcher/GunDaiVietLauncher/GunDaiVietLauncher.csproj`
+- `Source Launcher/ZGunLauncher/ZGunLauncher.csproj`
+
+SDK-style 的 `Source Launcher/Gun321.Client.csproj` 尚未納入本輪結果，另列為下一個子區域；本節不代表整個 Launcher 群組或其他責任區已完成。
+
+### 已證實的專案設定與 Compile 範圍
+
+兩個專案均：
+- 目標為 .NET Framework v4.0；
+- 明確設定 `LangVersion=7.3`；
+- 使用傳統非 SDK-style MSBuild project format（`ToolsVersion=15.0`）；
+- 以明確的 Compile Include 列出原始碼，而非依賴 SDK 預設 Compile glob；
+- 各包含六個 C# 編譯單元：`Form1.cs`、`Form1.Designer.cs`、`Program.cs`、`Properties/AssemblyInfo.cs`、`Properties/Resources.Designer.cs`、`Properties/Settings.Designer.cs`。
+
+本輪逐一讀取並檢查共 12 個 C# 檔案，沒有確認到 C# 8.0 以上語法。這是針對明確 Compile 清單的源碼層級結果，不是 Roslyn/MSBuild 編譯結果。
+
+### 已證實的結構異常
+
+1. 兩個 csproj 使用相同的 `ProjectGuid`：`{D9A7B33F-0A7E-4CB7-840A-3EF294FB9F88}`。
+2. 兩個 `AssemblyInfo.cs` 也使用相同的 COM type-library GUID：`d9a7b33f-0a7e-4cb7-840a-3ef294fb9f88`。
+3. 兩份 `AssemblyInfo.cs` 的 AssemblyTitle/AssemblyProduct 均為 `ZGunLauncher`，但其中一個 csproj 的 AssemblyName 是 `GunDaiVietLauncher`。
+4. GunDaiVietLauncher 的 `Form1.cs`、`Form1.Designer.cs`、`Program.cs` 使用 `ZGunLauncher` namespace；產生的 Resources/Settings 類別則使用 `GunDaiVietLauncher.Properties`。
+
+重複 ProjectGuid 是已證實的專案識別碼碰撞；但是否在實際建置中造成錯誤，仍取決於兩個專案是否同時載入同一 Solution/建置圖，本輪尚未驗證其 Solution membership 與 MSBuild 實際行為。Namespace/Assembly metadata 不一致也已證實，但不能直接等同 C# 7.3 語法錯誤。
+
+### 證據分級
+
+- **已證實：** 兩專案 target framework、LangVersion、傳統 csproj 格式、各自六個 Compile items、12 個檔案未發現已確認的 C# 8+ 語法，以及上述 ProjectGuid/COM GUID/namespace/assembly metadata 異常。
+- **未知：** 兩專案是否同時被任何 active solution 載入；實際 Visual Studio/MSBuild 是否因重複 ProjectGuid 產生衝突；COM 工具是否使用重複 GUID；實際編譯、restore、執行結果。
+- **未宣稱：** 整個 Launcher 群組已符合 C# 7.3；兩專案已成功編譯；結構異常可在未檢查 Solution 與封裝方式前直接修改。
+
+### 下一個子區域
+
+接續檢查 `Source Launcher/Gun321.Client.csproj`。該專案為 SDK-style，必須先依 default Compile glob 與明確的 Remove/Update 規則解析有效 Compile 集合，再進行語法審查。此子區域獨立完成後，才與本節合併檢查。
+
+本輪沒有修改 `DDT-For-JS` 的任何 source 或 project file；本研究紀錄只寫入 `AI-KNOWLEDGE`。
