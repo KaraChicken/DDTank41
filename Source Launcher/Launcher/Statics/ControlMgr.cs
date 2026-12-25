@@ -67,9 +67,11 @@ namespace Launcher.Statics
 			{
 				stream.Write(bytes, 0, bytes.Length);
 			}
-			using WebResponse webResponse = webRequest.GetResponse();
-			using Stream stream2 = webResponse.GetResponseStream();
-			return new StreamReader(stream2, Encoding.UTF8).ReadToEnd();
+			using (WebResponse webResponse = webRequest.GetResponse())
+			using (Stream stream2 = webResponse.GetResponseStream())
+			{
+				return new StreamReader(stream2, Encoding.UTF8).ReadToEnd();
+			}
 		}
 
 		public static string PostString(string url, string param, string method = "POST")
@@ -84,14 +86,16 @@ namespace Launcher.Statics
 				catch
 				{
 				}
-				using WebClient webClient = new WebClient();
-				webClient.Headers[HttpRequestHeader.CacheControl] = "no-cache";
-				webClient.Headers[HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
-				webClient.Headers[HttpRequestHeader.Accept] = "text/html, application/xhtml+xml, */*";
-				webClient.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident/5.0)";
-				webClient.Encoding = Encoding.UTF8;
-				webClient.Credentials = CredentialCache.DefaultCredentials;
-				return webClient.UploadString(url, method, param);
+				using (WebClient webClient = new WebClient())
+				{
+					webClient.Headers[HttpRequestHeader.CacheControl] = "no-cache";
+					webClient.Headers[HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
+					webClient.Headers[HttpRequestHeader.Accept] = "text/html, application/xhtml+xml, */*";
+					webClient.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident/5.0)";
+					webClient.Encoding = Encoding.UTF8;
+					webClient.Credentials = CredentialCache.DefaultCredentials;
+					return webClient.UploadString(url, method, param);
+				}
 			}
 			catch (Exception ex)
 			{
@@ -112,15 +116,17 @@ namespace Launcher.Statics
 				catch
 				{
 				}
-				using WebClient webClient = new WebClient();
-				webClient.Headers[HttpRequestHeader.CacheControl] = "no-cache";
-				webClient.Headers[HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
-				webClient.Headers[HttpRequestHeader.Accept] = "text/html, application/xhtml+xml, */*";
-				webClient.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident/5.0)";
-				webClient.Encoding = Encoding.UTF8;
-				webClient.Credentials = CredentialCache.DefaultCredentials;
-				byte[] byte_ = webClient.UploadValues(url, method, param);
-				return Encoding.UTF8.GetString(byte_);
+				using (WebClient webClient = new WebClient())
+				{
+					webClient.Headers[HttpRequestHeader.CacheControl] = "no-cache";
+					webClient.Headers[HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
+					webClient.Headers[HttpRequestHeader.Accept] = "text/html, application/xhtml+xml, */*";
+					webClient.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident/5.0)";
+					webClient.Encoding = Encoding.UTF8;
+					webClient.Credentials = CredentialCache.DefaultCredentials;
+					byte[] byte_ = webClient.UploadValues(url, method, param);
+					return Encoding.UTF8.GetString(byte_);
+				}
 				//return Encoding.UTF8.GetString(IyjymQihFO(byte_));
 			}
 			catch (Exception ex)
@@ -203,14 +209,16 @@ namespace Launcher.Statics
 				catch
 				{
 				}
-				using WebClient webClient = new WebClient();
-				webClient.Headers[HttpRequestHeader.CacheControl] = "no-cache";
-				webClient.Headers[HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
-				webClient.Headers[HttpRequestHeader.Accept] = "text/html, application/xhtml+xml, */*";
-				webClient.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident/5.0)";
-				webClient.Encoding = Encoding.UTF8;
-				webClient.Credentials = CredentialCache.DefaultCredentials;
-				return webClient.UploadString(url, param);
+				using (WebClient webClient = new WebClient())
+				{
+					webClient.Headers[HttpRequestHeader.CacheControl] = "no-cache";
+					webClient.Headers[HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
+					webClient.Headers[HttpRequestHeader.Accept] = "text/html, application/xhtml+xml, */*";
+					webClient.Headers[HttpRequestHeader.UserAgent] = "Mozilla/5.0 (compatible; MSIE 9.0; Windows NT 6.1; Trident/5.0)";
+					webClient.Encoding = Encoding.UTF8;
+					webClient.Credentials = CredentialCache.DefaultCredentials;
+					return webClient.UploadString(url, param);
+				}
 			}
 			catch (Exception ex)
 			{
