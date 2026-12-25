@@ -1494,3 +1494,13 @@ SDK-style 的 `Source Launcher/Gun321.Client.csproj` 尚未納入本輪結果，
 因此兩個傳統 launcher 的 ProjectGuid 重複已證實，但目前三份 solution 各自只有一個 project，現有 solution 檔中沒有同一 solution 的重複 ProjectGuid 衝突。未來若建立 aggregate solution 並同時加入兩個傳統 launcher，必須先處理 ProjectGuid 唯一性。兩份 AssemblyInfo 的 COM type-library GUID 重複是另一項獨立 metadata 問題，尚未判定是否需要修改。
 
 此為 solution 結構靜態檢查，未執行 Visual Studio/MSBuild solution load/build。
+
+## Section 81 — Gun321.Client C# 7.3 語法修正紀錄（2026-12-25）
+
+已在 `DDT-For-JS` 將 Gun321.Client 中先前確認的 17 處 C# 8.0 using declarations，逐一改寫為 C# 7.3 傳統 `using (...) { ... }`，涉及七個檔案：`Class2.cs`、`Welcome.cs`、`ControlMgr.cs`、`DDTStaticFunc.cs`、`LoginMgr.cs`、`ServerConfig.cs`、`TextOnImage.cs`（完整路徑及提交 SHA 見 `06_COMPATIBILITY/CSHARP_7_3_COMPATIBILITY.md` Section 81）。
+
+修改時檢查了各資源的作用域與釋放順序；沒有提高 `LangVersion`、沒有變更 `TargetFramework=net40`。更新後重新讀取七個檔案，using declaration 型態掃描命中為 0；重新讀取 csproj，確認 `LangVersion=7.3` 仍維持不變。
+
+**目前狀態：** 已完成已知 17 處語法改寫及靜態複查；尚未執行 Roslyn 完整 C# 7.3 parse、MSBuild rebuild、NuGet restore 或 runtime 測試。因此只能標示為「已修正已知語法阻擋」，不能標示為「專案編譯通過」。
+
+**下一步：** 需要在 Windows 建置環境確認實際 evaluated Compile items，使用 C# 7.3 Roslyn 解析，並以 net40 targeting/reference assemblies 執行獨立 solution rebuild。任何新錯誤均逐項按官方 C# 7.3 與目標框架規則處理，不得藉提高 LangVersion 規避。
