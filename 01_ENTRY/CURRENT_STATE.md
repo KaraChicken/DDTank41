@@ -1255,3 +1255,52 @@ DDT-For-JS 已確認的重構順序為：先完成後端版本與執行環境統
 5. 將研究確認結果摘要同步至 DDT-For-JS/Nuxt/DEVELOPMENT_LOG.md。
 
 本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。
+
+## Section 75 — Legacy backend solution graph and framework references（2026-12-25）
+
+### Solution composition
+
+在 main baseline 中找到兩份 solution：
+
+- `DDTank 3.0.sln` 包含 11 個專案：Bussiness、Center.Server、Center.Service、Fighting.Server、Fighting.Service、Game.Base、Game.Logic、Game.Server、Road.Service、SqlDataProvider、Road.Flash。
+- `Request.sln` 包含 5 個專案：Bussiness、SqlDataProvider、Tank.Request、Game.Base、Road.Flash。
+
+因此 `Request.sln` 不是完整遊戲 server solution；後端版本統一盤點應以 server solution、request solution、各 web/client project 及其 project references 合併考察。
+
+### 已確認的核心 project references
+
+- Bussiness → Game.Base、SqlDataProvider
+- Center.Server → Bussiness、Game.Base、SqlDataProvider
+- Center.Service → Bussiness、Center.Server、Game.Base
+- Fighting.Server → Bussiness、Game.Base、Game.Logic、SqlDataProvider
+- Fighting.Service → Bussiness、Fighting.Server、Game.Base、Game.Logic
+- Game.Logic → Bussiness、Game.Base、SqlDataProvider
+- Game.Server → Bussiness、Game.Base、Game.Logic、SqlDataProvider
+- Road.Service → Bussiness、Game.Base、Game.Logic、Game.Server、SqlDataProvider
+
+### Framework/package reference observations
+
+- Bussiness 的 project file 引用 System.Data、System.Configuration、System.Xml.Linq、System.Xml、System.Runtime.Serialization、System.ServiceModel、System.Core、System.Web；NuGet 包含 log4net 2.0.14、Newtonsoft.Json 13.0.1。
+- Center.Server 引用 System.ServiceModel、System.Runtime.Serialization、System.Data、System.Configuration 等 framework assemblies；NuGet 包含 log4net 2.0.14。
+- Game.Server 引用 System.ServiceModel、System.Runtime.Serialization、System.Data、System.Configuration 等 framework assemblies；NuGet 包含 log4net 2.0.14、Newtonsoft.Json 13.0.1、protobuf-net 3.0.101。
+- Road.Service 引用 System.ServiceProcess、System.Configuration.Install、System.Configuration；NuGet 包含 log4net 2.0.14。
+- 其他已檢查 server/shared projects 亦有 System.Configuration、System.Data、System.Xml 等 framework references；protobuf-net 與 Newtonsoft.Json 出現在部分專案。
+
+### 證據分級
+
+- **已證實：** 兩份 solution 的 project membership、上述 project references、project files 中宣告的 framework assembly references 與 NuGet package versions。
+- **強推論：** 後端遷移不只是修改 TargetFramework 字串；需評估 shared library 參考方向、WCF API、Windows Service host、System.Web 與 framework-specific configuration／data APIs。
+- **未知：** 每個 framework assembly reference 是否在執行路徑中實際使用；完整 WCF contract/hosting 行為；ServiceProcess install/start lifecycle；System.Web 在 Bussiness 中的實際使用範圍；所有 indirect/transitive dependencies；可否以相容層替代。
+
+### 限制
+
+GitHub code search 對本次幾組 WCF／ServiceProcess／System.Web 關鍵字未回傳可用結果，因此本節只記錄 project-file 靜態宣告，不將 assembly reference 等同於已證實 runtime usage。後續需直接檢查 source files 與 hosting code。
+
+### 下一步
+
+1. 檢查 Center.Server、Fighting.Server、Game.Server、Road.Service 的啟動與服務註冊程式，確認 WCF、Windows Service、socket host 等實際 hosting pattern。
+2. 從 Bussiness、SqlDataProvider、Game.Base、Game.Logic 中追查 System.Web、System.Configuration、System.Data、System.ServiceModel 的具體呼叫點。
+3. 檢查 NuGet restore 與舊式 project build 的可重現性，再比較統一目標版本。
+4. 目標版本未選定前不修改 legacy project files；完成研究後才在 DDT-For-JS 建立遷移方案。
+
+本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。
