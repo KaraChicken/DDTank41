@@ -21,7 +21,7 @@
 - GameAdmin、Tank.Request、Tank.Flash 仍是後續遷移與相容性研究對象。
 - 不將資料庫連線資訊或舊系統 secrets 放入 Nuxt client bundle。
 - 不讓瀏覽器直接連接 SQL Server；資料存取須經 Nuxt server/API 或既有服務邊界。
-- 目前尚未連接正式 API；Nuxt 靜態產生與 dist branch 推送已由 Actions 驗證成功，公開 Pages 網址仍待 repository Pages 設定確認。
+- Nuxt 靜態產生與 dist branch 推送已由 Actions 驗證成功，公開 Pages 網址仍待 repository Pages 設定確認。
 
 ## 2026-12-25 — Build 驗證修正
 
@@ -37,3 +37,27 @@
 - Verified dist contains index.html, map/index.html, 404.html, and the _nuxt asset bundle.
 - The separate GitHub Pages deployment job was rejected before its first step (no runner was assigned); the likely remaining gate is the repository Pages environment/deployment policy. To keep the build workflow deterministic, Pages deployment is now delegated to branch-based Pages publishing from dist.
 - Required repository setting: Settings → Pages → Deploy from a branch → dist / (root). Until this is selected and Pages reports success, public-site publication is not claimed as complete.
+
+## 2026-12-25 — SQLite server-side foundation (N0 first slice)
+
+### Implementation
+- Added the initial `better-sqlite3` driver dependency and TypeScript definitions.
+- Added a server-only SQLite connection singleton with foreign-key enforcement, WAL, a 5-second busy timeout, and NORMAL synchronous mode.
+- Added transactional schema migration tracking and the first new-system `game_servers` table, including status constraints and a lookup index.
+- Added a repository that returns only enabled server catalog entries.
+- Added `GET /api/health` and `GET /api/v1/servers` Nitro handlers.
+- Added `NUXT_DB_PATH` runtime configuration. Production requires an absolute path so the database is not silently created in an ephemeral working directory.
+- Documented the runtime and API boundary in `Nuxt/server/README.md`.
+
+### Research-to-model mapping
+- The migration is a **new-system proposal**, not a recovered DDTank 4.1 table definition.
+- The legacy Launcher research in `AI-KNOWLEDGE/05_NUXT_SQLITE/MIGRATION_MATRIX.md` identifies a server-list use case; the new `game_servers` catalog is the first bounded model for that use case.
+- Legacy server host credentials and SQL passwords are intentionally excluded from SQLite and must be supplied through server-side secret configuration if a legacy adapter is later implemented.
+- The source research on CountBussiness and ItemRecordBussiness remains separate; no unverified Count/Log schema has been fabricated in this migration.
+
+### Deployment and validation limits
+- The current GitHub Pages `dist` workflow still publishes static files only. Nitro APIs and the SQLite file are not deployed by that workflow.
+- A persistent Node.js hosting target and durable local disk must be selected before these APIs can be used remotely.
+- The CI path list now includes `Nuxt/server/**`, so server code changes trigger the existing generation/build workflow.
+- This commit set has not yet been validated by a fresh GitHub Actions run. Driver installation, TypeScript compilation, migration execution, backup/restore, concurrency, and event-loop latency remain unverified.
+- `package-lock.json` is still absent; dependency resolution is not yet reproducible. Generate and commit the lockfile, then switch CI to `npm ci`.
