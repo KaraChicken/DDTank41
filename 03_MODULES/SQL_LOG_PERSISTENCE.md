@@ -164,3 +164,16 @@ A separate issue is now source-confirmed: ItemRecordBussiness constructs SqlBulk
 KaraChicken/DDT-web at commit 574bf67d9756b40ce0d481cb8ef051af12a8caa7 corroborates a sibling DDT source tree whose Road and Center configs both name Db_Count and whose ItemRecordBussiness uses that setting for the same Log_* destinations. That repository snapshot contains no Db_Count backup among its three tracked database backups. Its CountBussiness.SetConfig call remains unlocated; do not assume the countDb key is passed into that separate static setter.
 
 The independent DDT 6600 export in thurdev/ddtank-reborn commit 3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00 contains 68 Db_Count6600 tables and 298 modules. Three same-named procedures reside in Project_Game6600 and write into Db_Count6600 tables using three-part names. This is cross-version architecture evidence only, not DDTank 4.1 schema evidence.
+
+
+## 10. Additional public 4.1 backup and port cross-check
+
+The pinned Re-DDT baseline is exactly the pnkl1999/DDTank41 main commit 7fcb55290e4c7aabd6887d3c1ccd2621b5080924. Its tracked Database directory contains Db_Membership.bak, Game34.bak, and Player34.bak, with no tracked Db_Count backup. The RenanTHT full-source fork points to the same upstream commit and is not independent evidence.
+
+A separate older lineage, SkelletonX/DDTank4.1 commit 09f8cdb2891ef0b49f44c4d6f68035a728623c00, is mirrored by trminhchu/DDTank4.1 and TDaniloJ/Source-Files-4.1 at the same commit/tree. That source tree contains Db_Membership_20200702.BAK, Db_Tank41.BAK, and Db_Tank_20200702.BAK, again with no tracked Db_Count backup. It also contains CountBussiness and ItemRecordBussiness source files. Treat the three repositories as one mirrored snapshot.
+
+The derivative leduythuccs/DDTank41-Linux fork is pinned at bcafda9e9a50eb105615441eba8221087f8e2d40. Its README says its MariaDB schema/data/routines were translated from original SQL Server backups, with some procedures manually supplied. Its restore script provisions only Project_Player34, Project_Game34, and Db_Membership; no Db_Count export is tracked. Its CountBussiness blob SHA is identical to Re-DDT, while its adapted ItemRecordBussiness still targets the five Log_* tables through countDb. Road.Service/App.config has CountRecord=true but no tracked countDb; Center.Service/App.config also lacks that key and both refer to an external appSettings.local.config, so operator-supplied local configuration remains possible.
+
+The port's routines-report.txt flags SQL Server constructs and procedures that were not translated directly or were manually replaced, including dynamic-SQL routines, backup/database-setting routines, table-valued functions, and manually supplied SP_CustomPage routines. This report is a conversion checklist only, not a substitute for original T-SQL definitions.
+
+Assessment: several inspected public 4.1 distributions contain count/log code but do not track a matching Db_Count backup. This strengthens (but does not prove) the possibility that Db_Count was distributed separately or omitted from public source packs. No exact 4.1 Db_Count schema has been recovered. See Sections 7.1–7.5 of SQL_CROSS_REPOSITORY_CORRELATION.md for pinned URLs and repository-lineage cautions.
