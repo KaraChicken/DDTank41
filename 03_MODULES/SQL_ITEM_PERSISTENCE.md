@@ -305,3 +305,8 @@ Sys_Users_Goods is corroborated by legacy Tank.Data reads/deletes and the DDT-we
 5. Once the item model is internally consistent, apply the same method to player/account, inventory/bags, equipment, shop, auction, guild, and battle/reward persistence domains.
 
 Do not modify the Re-DDT source branch. Commit confirmed findings and this investigation plan only to the independent AI-KNOWLEDGE branch. Do not treat legacy code as the active runtime contract without project-reference/version evidence, and do not claim a stored-procedure-to-table mapping without direct evidence.
+
+
+## Shared SQL execution wrapper cross-reference
+
+The synchronous `Sql_DbObject.RunProcedure` behavior is summarized above. The broader helper audit—including the separate `BeginRunProcedure` asynchronous lifecycle hazard, parameter metadata derivation/cache, and overload-specific behavior—is maintained in [SQL_EXECUTION_SEMANTICS.md](SQL_EXECUTION_SEMANTICS.md). Keep caller-specific item semantics in this file and shared execution semantics in that module.
