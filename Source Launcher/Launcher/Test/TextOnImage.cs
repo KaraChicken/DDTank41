@@ -32,17 +32,19 @@ namespace Launcher.Test
 		private Image method_0(string string_0, Image image_0, Color color_0)
 		{
 			Bitmap bitmap = new Bitmap(image_0);
-			using Graphics graphics = Graphics.FromImage(bitmap);
-			graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-			graphics.SmoothingMode = SmoothingMode.HighQuality;
-			graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-			graphics.CompositingQuality = CompositingQuality.HighQuality;
-			using (SolidBrush brush = new SolidBrush(color_0))
+			using (Graphics graphics = Graphics.FromImage(bitmap))
 			{
-				using Font font = new Font("Microsoft Sans Serif", 16f, FontStyle.Bold, GraphicsUnit.Pixel);
-				graphics.DrawString(string_0, font, brush, 50f, 13f);
+				graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+				graphics.SmoothingMode = SmoothingMode.HighQuality;
+				graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+				graphics.CompositingQuality = CompositingQuality.HighQuality;
+				using (SolidBrush brush = new SolidBrush(color_0))
+				using (Font font = new Font("Microsoft Sans Serif", 16f, FontStyle.Bold, GraphicsUnit.Pixel))
+				{
+					graphics.DrawString(string_0, font, brush, 50f, 13f);
+				}
+				graphics.Save();
 			}
-			graphics.Save();
 			return bitmap;
 		}
 
