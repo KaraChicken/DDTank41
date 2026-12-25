@@ -29,3 +29,11 @@
 - 第二輪型別檢查指出研究地圖資料使用過窄的 const literal 型別，已改為明確的 ResearchMapData／ResearchTrackData／ResearchNodeData 結構。
 - npm install 曾回報 21 項相依套件稽核警示（14 moderate、7 high）；目前尚未完成逐項 audit triage，不以忽略警示代表風險已解除。
 - 修正後的最新 Actions run 尚待確認 generate、dist publish 與 Pages deploy 結果。
+
+## 2026-12-25 — Static build and dist publication verified
+
+- Nuxt 4 static generation completed successfully after adding the root tsconfig.json and widening the research-map data types.
+- GitHub Actions successfully pushed the generated static files to dist as an orphan deployment commit.
+- Verified dist contains index.html, map/index.html, 404.html, and the _nuxt asset bundle.
+- The separate GitHub Pages deployment job was rejected before its first step (no runner was assigned); the likely remaining gate is the repository Pages environment/deployment policy. To keep the build workflow deterministic, Pages deployment is now delegated to branch-based Pages publishing from dist.
+- Required repository setting: Settings → Pages → Deploy from a branch → dist / (root). Until this is selected and Pages reports success, public-site publication is not claimed as complete.
