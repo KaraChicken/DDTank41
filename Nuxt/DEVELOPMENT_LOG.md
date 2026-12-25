@@ -22,3 +22,10 @@
 - 不將資料庫連線資訊或舊系統 secrets 放入 Nuxt client bundle。
 - 不讓瀏覽器直接連接 SQL Server；資料存取須經 Nuxt server/API 或既有服務邊界。
 - 目前為來源碼提交與 workflow 設定階段；未經 Actions 執行及瀏覽器驗證，不宣稱 build/deploy 成功。
+
+## 2026-12-25 — Build 驗證修正
+
+- 首輪 Nuxt generate 發現 Nuxt 4 專案缺少根目錄 tsconfig.json，已補上對 .nuxt/tsconfig.json 的延伸設定。
+- 第二輪型別檢查指出研究地圖資料使用過窄的 const literal 型別，已改為明確的 ResearchMapData／ResearchTrackData／ResearchNodeData 結構。
+- npm install 曾回報 21 項相依套件稽核警示（14 moderate、7 high）；目前尚未完成逐項 audit triage，不以忽略警示代表風險已解除。
+- 修正後的最新 Actions run 尚待確認 generate、dist publish 與 Pages deploy 結果。
