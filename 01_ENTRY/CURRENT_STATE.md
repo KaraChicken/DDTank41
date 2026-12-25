@@ -1151,3 +1151,50 @@ CountBussiness.SetConfig 在該 snapshot 的 Source Server/Bussiness/CountBussin
 4. 對照此舊 4.1 snapshot 與 pnkl1999/Re-DDT baseline 的程式及資料庫差異，避免混版。
 
 本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。map 只在研究文件確認後同步。
+
+
+## Section 73 — DDTank 4.1 setup video and operational Wiki located（2026-12-25）
+
+### 影片定位
+
+在 [SkelletonX/DDTank4.1 README](https://github.com/SkelletonX/DDTank4.1/blob/09f8cdb2891ef0b49f44c4d6f68035a728623c00/README.md) 的 Configurando 段落找到 YouTube 連結：
+- [DDTank 4.1 Servidor Configurar](https://www.youtube.com/watch?v=zYMC9TeS3Q4)
+- 作者／頻道：Guilherme Henrique
+- 發布日期：2021-11-10
+- 同一連結也出現在 [GitHub Wiki Home](https://github.com/SkelletonX/DDTank4.1/wiki) 的 Configurando DDT 區塊。
+
+這是目前最符合「DDTank 4.1 SQL/IIS/服務啟動教學」描述的影片，但目前只取得 YouTube metadata，沒有 transcript 或可讀取影片畫面；不得宣稱已確認影片內每個步驟、時間戳或實際 connection string。
+
+### 第二個容易混淆的影片
+
+[Wiki Configuração DDTank](https://github.com/SkelletonX/DDTank4.1/wiki/Configura%C3%A7%C3%A3o-DDTank) 另連到 [q1UoG-kd2lc](https://youtu.be/q1UoG-kd2lc)。頁面葡萄牙文說明是先提供一部「base」影片，之後有時間再做使用該 server files 的專屬影片。故不能把 q1UoG-kd2lc 當成特定 DDTank 4.1 source pack 的完整安裝影片。README/Wiki Home 的 zYMC9TeS3Q4 是較強候選。
+
+### Wiki 文字文件
+
+同一 Wiki 有四頁：Home、Configuração DDTank、IIS & PHP、Restaurando o banco de dados DDTank。
+
+- [IIS & PHP](https://github.com/SkelletonX/DDTank4.1/wiki/IIS-%26-PHP)：說明使用 IIS Web Platform Installer 安裝 PHP，並列 PHP 7.4、Microsoft Drivers 5.9 的 sqlsrv_php.dll、CGI。這是 PHP web application 整合，不等於 ASP.NET Request/Flash IIS mapping。
+- [Restaurando o banco de dados DDTank](https://github.com/SkelletonX/DDTank4.1/wiki/Restaurando-o-banco-de-dados-DDTank)：SSMS 透過 Device 選取 .bak 還原，並選擇 overwrite existing DB、close existing connections。
+- [Configuração DDTank](https://github.com/SkelletonX/DDTank4.1/wiki/Configura%C3%A7%C3%A3o-DDTank)：只有 generic base video 連結，並說 server-files-specific tutorial 尚未完成。
+
+### 另一份詳細文字部署手冊
+
+[AloneInAbyss/ddtank-server-files-remake](https://github.com/AloneInAbyss/ddtank-server-files-remake/tree/fcf67e3f519bf14a7003aa81ea916b8793db57ac) 固定 commit fcf67e3f519bf14a7003aa81ea916b8793db57ac，提供較完整的文字部署指南：
+- DOCUMENTACAO.md lines 98–102：SQL restore → IIS → Center.Service → Fighting.Service → Road.Service；Road 會連線前兩者。
+- GUIA-SUBIR-SERVIDOR.md lines 32–44：確認 SQL instance 與 SQL authentication。
+- 同文件 lines 109–111：Center/Road/Fighting 三份設定檔需對齊。
+- lines 202–276：IIS、ASP.NET、應用程式 mapping 和 HTTP smoke tests。
+- lines 290–311：Center → Fighting → Road 啟動，以及反向關閉。
+- DOCUMENTACAO.md lines 146–151：此 repo 自身只有 Db_Membership、Player34、Game34 三個 backup；README 連的是 Cyrus Team YouTube channel，不是 zYMC9TeS3Q4。
+
+這是另一份衍生工作樹的操作文件，不可直接當成 Re-DDT 原始部署事實；只可當待驗證 checklist。其 optional GameAdmin/Member_GMP DB 也不可與 Db_Count log database 混為一談。
+
+### 證據分級
+
+- **已證實：** SkelletonX README/Wiki Home 的影片連結、影片 metadata 標題/作者/日期；Wiki 的 DB restore、IIS/PHP 說明；另一份衍生 repo 的 SQL/IIS/服務啟動書面順序。
+- **強推論：** zYMC9TeS3Q4 最可能是使用者提到的 DDTank 4.1 server setup video。
+- **未知：** 影片實際 SQL connection string、IIS virtual directory/application、Center/Fighting/Road 啟動命令與順序、是否建立 Db_Count 或只修改連線設定，以及影片對應的 source/release 版本。
+
+下一步：取得 zYMC9TeS3Q4 字幕或逐格檢視；逐項比對影片中展示的設定與 SkelletonX 固定 commit、Re-DDT 固定基準，不複製任何歷史 credentials。
+
+本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。map 僅同步研究進度。
