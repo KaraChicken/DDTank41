@@ -239,3 +239,47 @@ The three launcher solutions were fetched and compared:
 - `ZGunLauncher.sln` contains only ZGunLauncher and also uses project GUID `{D9A7B33F-0A7E-4CB7-840A-3EF294FB9F88}`.
 
 Thus the duplicate ProjectGuid between the two legacy launchers is confirmed, but the current checked-in solution files place them in separate one-project solutions; a same-solution duplicate project identity collision is not present in these three solution files. A future aggregate solution that includes both legacy projects would need unique project GUIDs before inclusion. The duplicated COM type-library GUID in their AssemblyInfo files is a separate metadata issue and remains unresolved.
+
+## Section 81 — Gun321.Client C# 7.3 using-declaration remediation（2026-12-25）
+
+### 實際修改
+
+依據 Section 79 已確認的 17 處 C# 8.0 using declarations，已在 `DDT-For-JS` 分支將七個檔案改寫為 C# 7.3 傳統 `using (...) { ... }` statements：
+
+- `Source Launcher/Class2.cs`
+- `Source Launcher/Launcher/Forms/Welcome.cs`
+- `Source Launcher/Launcher/Statics/ControlMgr.cs`
+- `Source Launcher/Launcher/Statics/DDTStaticFunc.cs`
+- `Source Launcher/Launcher/Statics/LoginMgr.cs`
+- `Source Launcher/Launcher/Statics/ServerConfig.cs`
+- `Source Launcher/Launcher/Test/TextOnImage.cs`
+
+修正前逐個檢查原始方法上下文，再按原資源生命週期改寫；沒有提高 `LangVersion`，沒有改變 target framework，也沒有刻意混入 API/行為重構。巢狀資源採巢狀 using statements；HTTP response/stream 與 WebClient 的使用區域以區塊包住原有操作；圖像繪製中的 Bitmap 保留在 Graphics 釋放後供呼叫端使用。
+
+### 提交紀錄
+
+以上七個檔案已分別提交至 `DDT-For-JS`：
+
+- Class2.cs：`a485b951991ab0115d56ee01680e310ea17cb0a8`
+- Welcome.cs：`692e9dc6ecedb0b3e05b64c92590c0aa6c68ef82`
+- ControlMgr.cs：`3e57b875e21fb6c3ce0da5c6290e7a3f33850604`
+- DDTStaticFunc.cs：`b81efcd627431d682f1d10a55190eb4652b6d18a`
+- LoginMgr.cs：`13c4124253c363335e8eafbeed8476a2d0904dff`
+- ServerConfig.cs：`b7d66b4a56bca8cae0202c4f2e0b1504264f4980`
+- TextOnImage.cs：`cc8358467ece542ce34ddcc2458cb112e16da620`
+
+### 修改後靜態複查
+
+重新從 `DDT-For-JS` 讀取七個檔案，使用針對 using declaration 形態的掃描確認命中數由 17 降為 0。重新讀取 `Gun321.Client.csproj`，確認 `LangVersion` 仍為 `7.3`。
+
+這只證明已定位的 17 處 using declarations 已完成改寫；不等於完整 Roslyn C# 7.3 parse，也不代表編譯成功。尚未執行 Windows MSBuild、NuGet restore、net40 reference assemblies 驗證或執行測試。先前估算的 53 個 Compile candidates 也尚未透過 evaluated MSBuild items 確認。
+
+### 證據分級
+
+- **已證實：** 七個檔案已更新至 `DDT-For-JS`；更新後掃描不到上述 using declaration 語法形態；專案仍明確設定 `LangVersion=7.3`。
+- **尚未證實：** 全部 53 個有效 Compile items 均可由 C# 7.3 解析；MSBuild/Roslyn 編譯成功；NuGet restore、net40 API/reference compatibility、x86 執行及 Launcher 功能正常。
+- **未宣稱：** Gun321.Client 已通過 C# 7.3 編譯或已完成整個 Launcher 語法統一。
+
+### 後續
+
+下一步需在具備 Windows MSBuild、對應 WindowsDesktop SDK、.NET Framework 4.0 targeting/reference assemblies 及 NuGet restore 能力的環境，先確認 evaluated Compile items，再執行 C# 7.3 Roslyn parse 與獨立 solution rebuild。若編譯器報告其他語法或 API 問題，逐項依證據修正，不提高語言版本。
