@@ -1359,16 +1359,18 @@ GitHub code search 對本次幾組 WCF／ServiceProcess／System.Web 關鍵字�
 - Repository: `KaraChicken/DDTank41`, branch `DDT-For-JS`.
 - Pinned source HEAD: `cee3ae703551e6e58d98c5cf796a75f88d18c90e`; tree `2ed1a1583e60c22b41de20acbaffc15e56809c7a`.
 - Recursive tree is not truncated and contains 2,458 tracked `.cs` files and 19 `.csproj` files.
-- This pass retrieved 16 branch-pinned C# source files and inspected candidate matches with surrounding lines. It is a targeted sample, not a repository-wide scan and not a completed MSBuild Compile-item evaluation.
+- This pass retrieved 26 branch-pinned C# source files and inspected candidate matches with surrounding lines. It is a targeted sample, not a repository-wide scan and not a completed MSBuild Compile-item evaluation.
 
 ### Confirmed C# 8.0 constructs
 
-At least 22 C# 8.0 syntax occurrences were confirmed in the sampled source:
+At least 26 C# 8.0 syntax occurrences were confirmed in the sampled source:
 
 - Using declarations (15):
   - `Bussiness/PlayerBussiness.cs`: 4679, 4761, 4799.
   - `Game.Server/GamePlayer.cs`: 1544, 2294, 2940, 3254, 3286, 4245, 4689, 4884, 4965, 5110.
   - `Game.Server/GameServer.cs`: 234, 235.
+  - `Game.Server/GameUtils/PlayerEquipInventory.cs`: 577.
+  - `Game.Server/GameUtils/PlayerActives.cs`: 367, 584, 598.
 - Switch expressions (7):
   - `Game.Server/GamePlayer.cs`: 2383, 2773, 3232.
   - `Game.Logic/PVEGame.cs`: 1181.
