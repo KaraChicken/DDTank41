@@ -1,4 +1,31 @@
-export const researchMap = {
+export interface ResearchNodeData {
+  title: string
+  summary: string
+  status: string
+  kind?: string
+  url: string
+  tags: string[]
+}
+
+export interface ResearchPhaseData {
+  name: string
+  nodes: ResearchNodeData[]
+}
+
+export interface ResearchTrackData {
+  id: string
+  icon: string
+  name: string
+  description: string
+  phases: ResearchPhaseData[]
+}
+
+export interface ResearchMapData {
+  updated: string
+  tracks: ResearchTrackData[]
+}
+
+export const researchMap: ResearchMapData = {
   updated: "2026-12-25",
   tracks: [
     {
@@ -55,4 +82,4 @@ export const researchMap = {
       ]
     }
   ]
-} as const
+}
