@@ -1432,3 +1432,52 @@ SDK-style 的 `Source Launcher/Gun321.Client.csproj` 尚未納入本輪結果，
 接續檢查 `Source Launcher/Gun321.Client.csproj`。該專案為 SDK-style，必須先依 default Compile glob 與明確的 Remove/Update 規則解析有效 Compile 集合，再進行語法審查。此子區域獨立完成後，才與本節合併檢查。
 
 本輪沒有修改 `DDT-For-JS` 的任何 source 或 project file；本研究紀錄只寫入 `AI-KNOWLEDGE`。
+
+
+## Section 79 — Responsibility-based C# 7.3 audit: Gun321.Client（2026-12-25）
+
+### 本輪範圍
+
+- 專案：`Source Launcher/Gun321.Client.csproj`，SDK-style `Microsoft.NET.Sdk.WindowsDesktop`。
+- 專案設定已確認：`TargetFramework=net40`、`LangVersion=7.3`、Windows Forms、x86、允許 unsafe blocks。
+- SDK 預設 Compile glob 生效；明確排除 `GunDaiVietLauncher/**`、`ZGunLauncher/**)、`Launcher/Properties/Resources.cs)，SDK 預設排除 `obj/**)。
+- branch-pinned recursive tree 中，Source Launcher 底下共有 69 個 C# 路徑。排除兩個獨立傳統啟動器的 12 個 C# 原始碼、3 個 obj 產生的 assembly attributes，以及明確移除的 Launcher/Properties/Resources.cs，推得本專案有 53 個有效 Compile candidates。
+- `Gun321.Client.sln` 是獨立 solution，只有 Gun321.Client 一個 project entry；Solution 設定 Debug/Release Any CPU，專案自身 PlatformTarget 為 x86。
+
+53 個 Compile candidates 已按批次抓取與篩查。數量是依 SDK 預設 glob、明確 Remove 及 obj 排除規則推導，尚未在實際 SDK/MSBuild 環境執行 evaluated Compile item 查詢。
+
+### 已確認的 C# 8.0 語法阻擋
+
+在 7 個檔案中確認至少 17 處 C# 8.0 using declarations：
+
+- `Source Launcher/Class2.cs`：第 96 行（1）。
+- `Source Launcher/Launcher/Forms/Welcome.cs`：第 92–95 行（4）。
+- `Source Launcher/Launcher/Statics/ControlMgr.cs`：第 70、71、87、115、206 行（5）。
+- `Source Launcher/Launcher/Statics/DDTStaticFunc.cs`：第 238、288 行（2）。
+- `Source Launcher/Launcher/Statics/LoginMgr.cs`：第 51 行（1）。
+- `Source Launcher/Launcher/Statics/ServerConfig.cs`：第 119、126 行（2）。
+- `Source Launcher/Launcher/Test/TextOnImage.cs`：第 35、42 行（2）。
+
+這些都是 C# 8.0 using declaration，專案卻明確設定 C# 7.3，因此已確認 source/project language-version conflict，預期是 C# 7.3 編譯阻擋。
+
+本輪候選掃描也涵蓋 switch expression、`??=`、nullable directives、async stream markers、`is not`、target-typed new、index-from-end 與 range。這些候選模式未找到其他已確認命中；但 pattern scan 不等同 Roslyn 全語法樹解析，也不涵蓋所有可能的新語法或 API/semantic 相容性。
+
+### 建置與平台觀察
+
+- 專案以 .NET Framework 4.0 為 target，但使用 SDK-style WindowsDesktop project infrastructure。
+- 多個本機 DLL 使用相對 HintPath，另有未指定 HintPath 的本機 assembly references；尚未驗證檔案存在、架構、transitive dependencies 及 net40 相容性。
+- PackageReference 包含 CircularProgressBar 2.8.0.16、zlib.net 1.0.4；尚未 restore。
+- Solution 為 Any CPU 組態，但專案 PlatformTarget=x86；實際執行與部署架構未測試。
+
+### 證據分級
+
+- **已證實：** 專案 target/language 設定、Compile Remove 規則、獨立單專案 Solution、17 處 C# 8 using declaration 及其位置。
+- **強推論：** 在強制 C# 7.3 的 compiler 下，這些 using declarations 會阻止專案編譯。
+- **未知：** 實際 evaluated Compile 數量、Roslyn/MSBuild diagnostics、WindowsDesktop SDK 對 net40 的建置支援、NuGet restore、本機 HintPath assembly resolution、x86 執行行為。
+- **未宣稱：** 專案已成功編譯，或 53 個檔案除了上述 17 處外已被證明全面符合 C# 7.3。
+
+### 待修正項目（本輪未修改）
+
+將 17 處 using declaration 改寫為傳統 C# 7.3 `using (...) { ... }`，並逐一保留原本資源釋放範圍與例外行為；不得提高 LangVersion。修改前先檢查各方法完整上下文，修正後獨立建置 Gun321.Client solution。
+
+本輪未修改 `DDT-For-JS` 的任何 source/project file；研究紀錄只提交至 `AI-KNOWLEDGE`。
