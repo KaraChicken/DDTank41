@@ -177,3 +177,20 @@ The derivative leduythuccs/DDTank41-Linux fork is pinned at bcafda9e9a50eb105615
 The port's routines-report.txt flags SQL Server constructs and procedures that were not translated directly or were manually replaced, including dynamic-SQL routines, backup/database-setting routines, table-valued functions, and manually supplied SP_CustomPage routines. This report is a conversion checklist only, not a substitute for original T-SQL definitions.
 
 Assessment: several inspected public 4.1 distributions contain count/log code but do not track a matching Db_Count backup. This strengthens (but does not prove) the possibility that Db_Count was distributed separately or omitted from public source packs. No exact 4.1 Db_Count schema has been recovered. See Sections 7.1–7.5 of SQL_CROSS_REPOSITORY_CORRELATION.md for pinned URLs and repository-lineage cautions.
+
+
+## 11. Older 4.1 deployment config cross-check: Db_Count is explicitly configured
+
+The SkelletonX/DDTank4.1 snapshot at commit 09f8cdb2891ef0b49f44c4d6f68035a728623c00 provides stronger deployment evidence than the separate GameAdmin backup-web config previously noted:
+
+- Road.Service/App.config line 46 names Db_Count; the same file sets AppID=1, SubID=1, ServerID=4, and CountRecord=true.
+- Center.Service/App.config line 7 names Db_Count.
+- Web/web.config line 17 names Db_Count.
+- Request/Tank.Request/Web.config line 15 names Db_Count, but its CountRecord flag is false at line 14.
+- ItemRecordBussiness.cs reads countDb directly for the five Log_* SqlBulkCopy destinations.
+
+Thus Db_Count is a configured dependency in at least one older 4.1 deployment snapshot, not merely an inferred name from the separate backup web config. However, the same repository's tracked database directory contains only three backups and no Db_Count backup. The schema and provisioning source remain missing.
+
+The older CountBussiness class has SetConfig at line 129, but repository code search surfaced no call site. Its static ConnectionString/CountRecord are separate from the countDb appSetting. Do not assume the config key initializes SetConfig or enables the four stored-procedure methods.
+
+This strengthens the hypothesis that a separate Db_Count database was expected and provisioned outside the tracked backup set, while leaving its exact schema and runtime initialization unresolved. Historical config credentials are intentionally not reproduced.
