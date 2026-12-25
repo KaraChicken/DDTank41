@@ -81,3 +81,11 @@
 - Inventory all backend projects and runtime constraints, then compare viable common target versions.
 - Record the selected target and migration plan before changing project target frameworks or service implementations.
 - After backend baseline is established, define the first end-to-end frontend/backend vertical slice and derive only the SQLite data model required by that slice.
+
+### Backend target-framework inventory (research synchronized)
+- The corresponding source inventory has been recorded in `AI-KNOWLEDGE/01_ENTRY/CURRENT_STATE.md`, Section 74.
+- Confirmed root-level project targets include: `net472` for Bussiness, Center.Server, Fighting.Server, Game.Base, Game.Logic, Game.Server, and SqlDataProvider; `net48` for Center.Service, Fighting.Service, and Road.Service.
+- Other legacy surfaces include GameAdmin and Tank.Flash at .NET Framework 4.6, Road.Flash and Tank.Request at .NET Framework 4.7.2, and Tank.Data at .NET Framework 4.8.
+- The 15 inspected project files have identical blob SHAs on `main` and `DDT-For-JS`; the original project definitions remain unchanged in the refactor branch.
+- This is a root-level project inventory, not yet a complete dependency/runtime assessment. The next task is to map solution/project references and identify WCF, System.Web, Windows Service, GAC/absolute HintPath, P/Invoke, and other platform-specific dependencies.
+- No unified backend target has been selected. Do not retarget projects until the dependency graph, compatibility constraints, and deployment target have been assessed.
