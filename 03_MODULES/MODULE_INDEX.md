@@ -30,6 +30,8 @@ This classification is based on observed top-level directories, solution members
 - [CLIENT_LOGIN_FLOW.md](CLIENT_LOGIN_FLOW.md): Flash→Tank.Request→Center→Game login and credential handoff.
 - [SQL_ITEM_PERSISTENCE.md](SQL_ITEM_PERSISTENCE.md): item C# Add/Store/Update/Delete/Read call contracts, ItemInfo row mapping, inventory lifecycle, Sql_DbObject execution semantics, and DDT-web comparison. SQL-side Player34 procedure/table evidence and the C# parameter mismatch are recorded in Sections 50–51 of `01_ENTRY/CURRENT_STATE.md`.
 - [SQL_LOG_PERSISTENCE.md](SQL_LOG_PERSISTENCE.md): CountBussiness stored-procedure channel, ItemRecordBussiness SqlBulkCopy tables, Game/Center log producers and timers, missing tracked `countDb` runtime setting, and Log_Money ordinal mapping discrepancies (Sections 61–62).
+
+- [SQL_EXECUTION_SEMANTICS.md](SQL_EXECUTION_SEMANTICS.md): DAL SqlHelper overload behavior, dynamic stored-procedure parameter discovery/cache, synchronous versus asynchronous execution paths, transaction/result handling, and Sql_DbObject async lifecycle audit (Section 68).
 - [全系統重構研究.md](../04_REFACTOR/全系統重構研究.md): 中文全系統重構研究，涵蓋服務端、協定、登入、PHP／ASP.NET、Flash、Launcher、腳本、建置、風險及分階段遷移方案。此文件中的目標架構與階段均為提案，非已實作現況。
 - [LAUNCHER_API_AUDIT.md](LAUNCHER_API_AUDIT.md): PHP Launcher API 13 個 endpoint、Eloquent／SQL Server、Launcher XML 契約、角色查詢、CreateLogin、支付／轉點、class.account 帳務方法及 Launcher 憑證日誌風險（Sections 64、66）。
 
