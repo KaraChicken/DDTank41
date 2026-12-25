@@ -110,3 +110,15 @@
 - Initial code-search probes for common post-C#-7.3 constructs (using declarations, null-coalescing assignment, switch expressions, `is not`, and target-typed `new`) returned no usable matches. This is not a complete source scan and does not establish language compatibility.
 - A full source-level compatibility scan and actual compiler/build validation remain outstanding. Do not claim the backend builds successfully until those checks run in a suitable Windows/.NET Framework build environment.
 - The existing mixed Target Framework baseline is intentionally unchanged. Runtime/Target Framework unification remains a separate subsequent phase.
+
+
+## 2026-12-25 — C# 7.3 compatibility verification (configuration stage)
+
+- The current branch contains 19 `.csproj` files: 18 active/non-backup projects and one archived `GameAdmin/Backup/AdminGunny.csproj`.
+- Re-fetched all 19 project files. All 18 active projects explicitly declare `LangVersion=7.3`; the archived backup project remains unconfigured and is not part of the active GameAdmin solution.
+- Corrected the three launcher projects missed by the previous 15-project inventory: Gun321.Client (Preview → 7.3), GunDaiVietLauncher (explicit 7.3), and ZGunLauncher (explicit 7.3).
+- The main solution has 11 projects and Request.sln has 5; independent launcher/web solutions also exist. Building only the main solution is not full project coverage.
+- This is a project-setting verification only. A branch-pinned whole-source syntax scan and actual Windows/Roslyn/MSBuild builds have not run. GitHub code-search empty results are not proof that no C# 8+ syntax exists.
+- The current Actions workflow builds Nuxt only (Node.js 22.12 / npm run generate); it does not compile C#.
+- Detailed evidence and next steps: `AI-KNOWLEDGE/06_COMPATIBILITY/CSHARP_7_3_COMPATIBILITY.md`, Section 76 of `AI-KNOWLEDGE/01_ENTRY/CURRENT_STATE.md`.
+- No TargetFramework, package, reference, application logic, database, Re-DDT, or main changes were made.
