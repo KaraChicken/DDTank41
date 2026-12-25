@@ -151,3 +151,16 @@ The external repository also has a separate `research/6600/db/Db_Count6600` cata
 CountBussiness's apparent `BeginExecuteNonQuery` calls are synchronous: they select the string/string overload in `SqlDataProvider/DAL/SqlHelper.cs`, which derives parameters and ultimately invokes `ExecuteNonQuery`. Parameter metadata is fetched dynamically from the target database; a missing procedure or argument-count mismatch can fail before execution. CountBussiness catches exceptions and does not return the underlying execution result.
 
 The exact overload chain, parameter cache behavior, transaction boundary, and distinct truly asynchronous overloads are documented in [SQL_EXECUTION_SEMANTICS.md](SQL_EXECUTION_SEMANTICS.md). These details make authoritative recovery of DDTank 4.1 `Db_Count` necessary; C# argument lists cannot substitute for the missing stored-procedure definitions.
+
+
+## 9. Cross-repository corroboration and Re-DDT configuration gap
+
+See [SQL_CROSS_REPOSITORY_CORRELATION.md](SQL_CROSS_REPOSITORY_CORRELATION.md) for the full source matrix and pinned source URLs.
+
+New Re-DDT direct callers are confirmed: Tank.Request/click.aspx.cs calls InsertContentCount; MarryRoomCreateHandler, ContinuationCommand, and HymenealCommand call InsertSystemPayCount. No direct caller was confirmed in this pass for InsertGameInfo or InsertServerInfo. SetConfig remains unresolved; no complete repository-wide absence claim is made.
+
+A separate issue is now source-confirmed: ItemRecordBussiness constructs SqlBulkCopy using ConfigurationManager.AppSettings["countDb"] for Log_DropItem, Log_Fight, Log_Item, Log_Money, and Log_Server. The inspected Road/Center service configs (including Debug/Release executable configs) lack this key. CenterServer's scheduled SaveRecordProc reaches LogMgr.Save and LogServerDb. The SqlBulkCopy constructor is before the local try/catch/finally, so a missing setting can fail before that local handling; actual runtime exception and deployed config remain unverified.
+
+KaraChicken/DDT-web at commit 574bf67d9756b40ce0d481cb8ef051af12a8caa7 corroborates a sibling DDT source tree whose Road and Center configs both name Db_Count and whose ItemRecordBussiness uses that setting for the same Log_* destinations. That repository snapshot contains no Db_Count backup among its three tracked database backups. Its CountBussiness.SetConfig call remains unlocated; do not assume the countDb key is passed into that separate static setter.
+
+The independent DDT 6600 export in thurdev/ddtank-reborn commit 3fb6dd212765dc142f2d5d78ff0e3ad2aeda6e00 contains 68 Db_Count6600 tables and 298 modules. Three same-named procedures reside in Project_Game6600 and write into Db_Count6600 tables using three-part names. This is cross-version architecture evidence only, not DDTank 4.1 schema evidence.
