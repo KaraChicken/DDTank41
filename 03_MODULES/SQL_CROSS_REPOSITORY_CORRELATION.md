@@ -198,3 +198,36 @@ These are port conversion findings, not proof that corresponding original SQL Se
 3. Compare the SQL Server backup-derived MariaDB catalog with the pinned Re-DDT three-database inventory, recording exact object-level differences and every conversion failure/manual replacement.
 4. Inspect the older SkelletonX source lineage and backup metadata to determine whether its three backups represent the same database generation as the pnkl1999 set.
 5. Continue searching for an actual 4.1 Db_Count backup or SQL export. Do not substitute the Linux conversion report, DDT-web configuration, or DDT 6600 schema for that missing source.
+
+
+## 8. Older 4.1 deployment configuration explicitly names Db_Count
+
+The older SkelletonX 4.1 lineage provides the clearest direct configuration evidence found so far. At pinned commit 09f8cdb2891ef0b49f44c4d6f68035a728623c00:
+
+- [Road.Service/App.config line 46](https://github.com/SkelletonX/DDTank4.1/blob/09f8cdb2891ef0b49f44c4d6f68035a728623c00/Source%20Server/Road.Service/App.config#L46) declares appSetting countDb with Initial Catalog Db_Count. The same file sets AppID=1, SubID=1, ServerID=4, and CountRecord=true at lines 10, 73–74, and 78.
+- [Center.Service/App.config line 7](https://github.com/SkelletonX/DDTank4.1/blob/09f8cdb2891ef0b49f44c4d6f68035a728623c00/Source%20Server/Center.Service/App.config#L7) also declares countDb with Initial Catalog Db_Count.
+- [Web/web.config line 17](https://github.com/SkelletonX/DDTank4.1/blob/09f8cdb2891ef0b49f44c4d6f68035a728623c00/Web/web.config#L17) declares countDb with Initial Catalog Db_Count.
+- [Request/Tank.Request/Web.config line 15](https://github.com/SkelletonX/DDTank4.1/blob/09f8cdb2891ef0b49f44c4d6f68035a728623c00/Request/Tank.Request/Web.config#L15) also declares countDb, while line 14 sets CountRecord=false for that Request host.
+- [ItemRecordBussiness.cs](https://github.com/SkelletonX/DDTank4.1/blob/09f8cdb2891ef0b49f44c4d6f68035a728623c00/Source%20Server/Bussiness/ItemRecordBussiness.cs#L28-L190) constructs SqlBulkCopy from ConfigurationManager.AppSettings["countDb"] and names the same five destinations: Log_DropItem, Log_Fight, Log_Item, Log_Money, Log_Server.
+
+This is stronger than a single isolated backup-web config: a sibling 4.1 distribution configures Db_Count in Road, Center, Web, and Request application configs, and the source-side ItemRecordBussiness consumes the key directly. It confirms that at least this 4.1 deployment snapshot expected a database named Db_Count for the bulk-copy log channel. It still does not provide the database schema, contents, or backup.
+
+### SetConfig remains unresolved in the older source lineage too
+
+The pinned older CountBussiness class declares SetConfig at [line 129](https://github.com/SkelletonX/DDTank4.1/blob/09f8cdb2891ef0b49f44c4d6f68035a728623c00/Source%20Server/Bussiness/CountBussiness.cs#L129). GitHub code search for CountBussiness and SetConfig in this repository surfaced the two CountBussiness class definitions and insert-method call sites, but no SetConfig invocation. This is a search-index-bounded finding, not proof that no reflection, generated, external, or unindexed call exists.
+
+Important separation:
+- ItemRecordBussiness reads countDb directly from application settings.
+- CountBussiness does not read countDb; it reads its own static ConnectionString and CountRecord properties, populated by SetConfig.
+- Therefore the older Road config's countDb and CountRecord=true values do not, by themselves, prove that CountBussiness.SetConfig was called or that its four stored procedures executed.
+- The older Request config has CountRecord=false, further demonstrating that the flag is host-specific rather than a universal process-wide switch.
+
+### Updated assessment
+
+**Confirmed:** At least one older DDTank 4.1 source/deployment snapshot explicitly configured Db_Count for multiple application hosts and used that setting in five SqlBulkCopy destinations. The same repository's tracked database directory still contains only three .BAK files and no Db_Count backup.
+
+**Strong inference:** Db_Count was an expected deployment dependency in this 4.1 source family, but its backup/schema may have been distributed separately or omitted from the public source repository.
+
+**Unknown:** Exact Db_Count DDL, data, procedures, views, functions, triggers, permissions, and jobs; whether CountBussiness.SetConfig was invoked in the original deployed runtime; whether the configured database was populated by a separate installer or operator action.
+
+Do not reproduce the connection credentials present in these historical config files. They are not needed to establish the catalog name or configuration role.
