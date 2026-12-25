@@ -1481,3 +1481,16 @@ SDK-style 的 `Source Launcher/Gun321.Client.csproj` 尚未納入本輪結果，
 將 17 處 using declaration 改寫為傳統 C# 7.3 `using (...) { ... }`，並逐一保留原本資源釋放範圍與例外行為；不得提高 LangVersion。修改前先檢查各方法完整上下文，修正後獨立建置 Gun321.Client solution。
 
 本輪未修改 `DDT-For-JS` 的任何 source/project file；研究紀錄只提交至 `AI-KNOWLEDGE`。
+
+
+## Section 80 — Launcher solution-boundary integration check（2026-12-25）
+
+已逐一讀取三份 launcher solution：
+
+- `Gun321.Client.sln` 只有 Gun321.Client，ProjectGuid 為 `{C80FE21F-C585-44D6-9BB9-3BD395EE8E46}`。
+- `GunDaiVietLauncher.sln` 只有 GunDaiVietLauncher，ProjectGuid 為 `{D9A7B33F-0A7E-4CB7-840A-3EF294FB9F88}`。
+- `ZGunLauncher.sln` 只有 ZGunLauncher，ProjectGuid 同樣為 `{D9A7B33F-0A7E-4CB7-840A-3EF294FB9F88}`。
+
+因此兩個傳統 launcher 的 ProjectGuid 重複已證實，但目前三份 solution 各自只有一個 project，現有 solution 檔中沒有同一 solution 的重複 ProjectGuid 衝突。未來若建立 aggregate solution 並同時加入兩個傳統 launcher，必須先處理 ProjectGuid 唯一性。兩份 AssemblyInfo 的 COM type-library GUID 重複是另一項獨立 metadata 問題，尚未判定是否需要修改。
+
+此為 solution 結構靜態檢查，未執行 Visual Studio/MSBuild solution load/build。
