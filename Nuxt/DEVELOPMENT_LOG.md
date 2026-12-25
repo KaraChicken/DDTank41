@@ -89,3 +89,10 @@
 - The 15 inspected project files have identical blob SHAs on `main` and `DDT-For-JS`; the original project definitions remain unchanged in the refactor branch.
 - This is a root-level project inventory, not yet a complete dependency/runtime assessment. The next task is to map solution/project references and identify WCF, System.Web, Windows Service, GAC/absolute HintPath, P/Invoke, and other platform-specific dependencies.
 - No unified backend target has been selected. Do not retarget projects until the dependency graph, compatibility constraints, and deployment target have been assessed.
+
+### Backend solution/dependency graph (research synchronized)
+- `AI-KNOWLEDGE/01_ENTRY/CURRENT_STATE.md` Sections 74–75 now record the project target-framework inventory and the legacy solution/reference graph.
+- `DDTank 3.0.sln` contains the 11-project server solution; `Request.sln` contains only five projects and is not a complete backend solution.
+- The service hosts reference shared net472 libraries while targeting net48. Project files also declare framework references including System.ServiceModel, System.ServiceProcess, System.Configuration, System.Data, and System.Web in selected projects. These declarations require source-level usage verification before choosing a modern target.
+- Code search did not provide usable results for the WCF/ServiceProcess/System.Web queries in this pass; no runtime usage conclusions are drawn from project references alone.
+- Next: inspect service startup/hosting code and concrete framework API call sites, then compare viable unified target runtimes. No legacy project target has been changed.
