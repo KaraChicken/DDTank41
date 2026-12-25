@@ -1,0 +1,44 @@
+import Database from 'better-sqlite3'
+import { mkdirSync } from 'node:fs'
+import { dirname, isAbsolute, resolve } from 'node:path'
+import { runMigrations } from './migrate'
+
+let connection: Database.Database | undefined
+
+export function getDatabase(): Database.Database {
+  if (connection) return connection
+
+  const configuredPath = String(useRuntimeConfig().databasePath || '')
+  if (!configuredPath) {
+    throw new Error('NUXT_DB_PATH must be configured for the SQLite database')
+  }
+
+  if (process.env.NODE_ENV === 'production' && !isAbsolute(configuredPath)) {
+    throw new Error('NUXT_DB_PATH must be an absolute path in production')
+  }
+
+  const databasePath = resolve(configuredPath)
+  mkdirSync(dirname(databasePath), { recursive: true })
+
+  const db = new Database(databasePath)
+  db.pragma('foreign_keys = ON')
+  db.pragma('busy_timeout = 5000')
+  db.pragma('journal_mode = WAL')
+  db.pragma('synchronous = NORMAL')
+
+  const foreignKeysEnabled = db.pragma('foreign_keys', { simple: true })
+  if (foreignKeysEnabled !== 1) {
+    db.close()
+    throw new Error('SQLite foreign key enforcement could not be enabled')
+  }
+
+  try {
+    runMigrations(db)
+  } catch (error) {
+    db.close()
+    throw error
+  }
+
+  connection = db
+  return db
+}
