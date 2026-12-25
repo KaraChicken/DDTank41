@@ -194,3 +194,16 @@ Thus Db_Count is a configured dependency in at least one older 4.1 deployment sn
 The older CountBussiness class has SetConfig at line 129, but repository code search surfaced no call site. Its static ConnectionString/CountRecord are separate from the countDb appSetting. Do not assume the config key initializes SetConfig or enables the four stored-procedure methods.
 
 This strengthens the hypothesis that a separate Db_Count database was expected and provisioned outside the tracked backup set, while leaving its exact schema and runtime initialization unresolved. Historical config credentials are intentionally not reproduced.
+
+
+## 12. Setup-video and Wiki operational-document cross-check
+
+The SkelletonX/DDTank4.1 README at commit 09f8cdb2891ef0b49f44c4d6f68035a728623c00 links YouTube video zYMC9TeS3Q4. YouTube metadata gives the title "DDTank 4.1 Servidor Configurar", author Guilherme Henrique, publication date 2021-11-10. The Wiki Home links the same video. The Wiki's separate Configuração DDTank page links q1UoG-kd2lc but explicitly calls it a generic base video and says a server-files-specific tutorial was still to be made. Do not conflate these two videos.
+
+The Wiki also contains:
+- IIS & PHP: Web Platform Installer, PHP 7.4, Microsoft Drivers 5.9 sqlsrv_php.dll, CGI.
+- Restaurando o banco de dados DDTank: SSMS restore from .bak, overwrite existing DB, close existing connections.
+
+The retrieved YouTube metadata has no transcript or detailed description, and direct video opening was unavailable. Therefore the exact SQL connection, IIS application mapping, and service startup steps in zYMC9TeS3Q4 remain unverified. The title and repository placement make it the strongest candidate, not proof of its precise contents.
+
+A separate pinned derivative repo, AloneInAbyss/ddtank-server-files-remake commit fcf67e3f519bf14a7003aa81ea916b8793db57ac, has a detailed written guide. It describes SQL restore → IIS → Center → Fighting → Road; the Road depends on Center and Fighting. It documents SQL instance/authentication setup, alignment of Center/Road/Fighting configs, IIS mappings and HTTP smoke tests, and startup/shutdown order. This is a useful operational checklist but not direct evidence of the exact original 4.1 deployment or video contents. It also tracks only three core SQL backups. See Section 9 of SQL_CROSS_REPOSITORY_CORRELATION.md for links and evidence limitations.
