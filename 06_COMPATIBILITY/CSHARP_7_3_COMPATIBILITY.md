@@ -131,3 +131,50 @@ These are confirmed C# 8 language constructs, not merely candidate identifiers. 
 1. Continue branch-pinned scanning of the remaining active-project source files, prioritizing all files included by the 18 active projects.
 2. Resolve MSBuild Compile item evaluation and conditional exclusions before treating tracked `.cs` count as compilation-unit count.
 3. After source findings are catalogued, run actual C# 7.3 compilation with the matching SDK/Roslyn and .NET Framework targeting packs; preserve the compiler diagnostics.
+
+
+## Section 78 — Responsibility-based audit: legacy launcher pair (2026-12-25)
+
+### Scope boundary
+
+This is the first responsibility sub-area in the C# 7.3 audit: the two standalone legacy launcher projects under `Source Launcher`:
+
+- `Source Launcher/GunDaiVietLauncher/GunDaiVietLauncher.csproj`
+- `Source Launcher/ZGunLauncher/ZGunLauncher.csproj`
+
+The separate SDK-style `Source Launcher/Gun321.Client.csproj` and its source tree are not included in this result; they remain a separate launcher sub-area to inspect. No conclusions here apply to the complete launcher group or other game/server responsibilities.
+
+Source branch: `DDT-For-JS`. Project and source files were fetched from this branch during this review.
+
+### Project/build configuration confirmed
+
+Both legacy projects:
+
+- target .NET Framework v4.0;
+- explicitly set `LangVersion=7.3`;
+- use classic non-SDK MSBuild project format (`ToolsVersion=15.0`);
+- explicitly enumerate their Compile items rather than relying on SDK default Compile globs;
+- include six C# compilation units each: `Form1.cs`, `Form1.Designer.cs`, `Program.cs`, `Properties/AssemblyInfo.cs`, `Properties/Resources.Designer.cs`, and `Properties/Settings.Designer.cs`.
+
+All twelve listed C# files were fetched and inspected. No confirmed C# 8.0+ syntax was found in these twelve files. This is a source-level finding for this exact pair and these explicit Compile items, not a Roslyn build result.
+
+### Confirmed structural anomalies
+
+1. Both project files declare the same `ProjectGuid`: `{D9A7B33F-0A7E-4CB7-840A-3EF294FB9F88}`.
+2. Both `AssemblyInfo.cs` files declare the same COM type-library GUID: `d9a7b33f-0a7e-4cb7-840a-3ef294fb9f88`.
+3. Both `AssemblyInfo.cs` files use assembly title/product `ZGunLauncher`, although one project assembly name is `GunDaiVietLauncher`.
+4. The GunDaiVietLauncher project's `Form1.cs`, `Form1.Designer.cs`, and `Program.cs` use namespace `ZGunLauncher`, while its generated Resources and Settings classes use `GunDaiVietLauncher.Properties`.
+
+The duplicate ProjectGuid is a confirmed project-identity collision in the project metadata. Its exact impact depends on whether and how both projects are loaded into the same solution/build graph; solution membership and actual MSBuild behavior have not yet been verified in this pass. The namespace/assembly metadata inconsistencies are confirmed but are not, by themselves, proof of a C# 7.3 syntax error.
+
+### Evidence grading
+
+- **Confirmed:** both projects target .NET Framework 4.0 and pin C# 7.3; their project files explicitly include the twelve reviewed C# files; no C# 8+ construct was confirmed in those files; the duplicate ProjectGuid and metadata/namespace inconsistencies are present in the fetched source.
+- **Unknown:** whether both projects are loaded together by any active solution; whether MSBuild/Visual Studio reports a collision in the actual solution; whether the duplicated assembly GUID is consumed by COM tooling; actual compiler acceptance, restore/build result, and runtime behavior.
+- **Not claimed:** the full launcher area is C# 7.3 clean; the projects build successfully; the structural anomalies are safe to change without checking solution membership and packaging.
+
+### Next responsibility sub-area
+
+Continue with `Source Launcher/Gun321.Client.csproj` as its own SDK-style launcher client. Resolve its effective Compile set from default glob plus explicit Remove/Update items before auditing source. Do not combine its results with this legacy pair until each sub-area has an independently recorded result.
+
+No source or project files were modified in `DDT-For-JS` during this audit. This research record is maintained only in `AI-KNOWLEDGE`.
