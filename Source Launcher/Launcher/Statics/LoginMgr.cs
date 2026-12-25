@@ -48,8 +48,10 @@ namespace Launcher.Statics
 				}
 				text = JsonConvert.SerializeObject(dictionary_1);
 				byte[] array = RC4.Encrypt(Encoding.UTF8.GetBytes(Resources.LocalKey), Encoding.UTF8.GetBytes(text));
-				using FileStream fileStream = new FileStream(UserPath + Resources.LogFile, FileMode.Create, FileAccess.Write);
-				fileStream.Write(array, 0, array.Length);
+				using (FileStream fileStream = new FileStream(UserPath + Resources.LogFile, FileMode.Create, FileAccess.Write))
+				{
+					fileStream.Write(array, 0, array.Length);
+				}
 			}
 			catch (Exception ex)
 			{
