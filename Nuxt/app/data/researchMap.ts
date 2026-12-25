@@ -33,7 +33,7 @@ export const researchMap: ResearchMapData = {
       description: "以 Re-DDT 指定 commit 為唯讀基準；結論須有來源與證據。",
       phases: [
         { name: "00 · 文件治理與同步", nodes: [
-          { title: "研究文件與進度地圖同步規則", summary: "已明確規定研究成果先更新並確認 AI-KNOWLEDGE，再同步更新本網站；map 僅呈現文件狀態，不保存研究文件或獨立結論。", status: "文件已建立", kind: "維護規則", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/05_NUXT_SQLITE/FOREWORD.md", tags: ["AI-KNOWLEDGE first", "map presentation only"] }
+          { title: "研究文件與 Nuxt 開發日誌同步規則", summary: "研究發現先更新並確認 AI-KNOWLEDGE，再同步記錄至 DDT-For-JS/Nuxt/DEVELOPMENT_LOG.md；研究地圖由 Nuxt 管理，不再更新 map 分支。", status: "文件已建立", kind: "維護規則", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/05_NUXT_SQLITE/FOREWORD.md", tags: ["AI-KNOWLEDGE first", "DDT-For-JS log"] }
         ]},
         { name: "01 · 專案盤點與架構", nodes: [
           { title: "專案與目錄盤點", summary: "來源專案、solution、project 與檔案清單已建立；語義分析仍需逐步補齊。", status: "初步分析", kind: "專案索引", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/01_ENTRY/PROJECT_INDEX.md", tags: ["Inventory", "Source map"] },
