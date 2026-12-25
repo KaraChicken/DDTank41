@@ -93,7 +93,9 @@ internal class Class2 : PictureBox
 			Alignment = StringAlignment.Center,
 			LineAlignment = StringAlignment.Center
 		};
-		using Font font = new Font("Arial", method_2(), FontStyle.Bold, GraphicsUnit.Pixel);
-		e.Graphics.DrawString(method_0(), font, method_4(), new Rectangle(0, 0, base.Width, base.Height), format);
+		using (Font font = new Font("Arial", method_2(), FontStyle.Bold, GraphicsUnit.Pixel))
+		{
+			e.Graphics.DrawString(method_0(), font, method_4(), new Rectangle(0, 0, base.Width, base.Height), format);
+		}
 	}
 }
