@@ -1,10 +1,13 @@
 window.RESEARCH_MAP = {
-  updated: "2026-12-24",
+  updated: "2026-12-25",
   tracks: [
     {
       id: "reverse", icon: "🔎", name: "原始系統逆向研究",
       description: "以 Re-DDT 指定 commit 為唯讀基準；結論須有來源與證據。",
       phases: [
+        { name: "00 · 文件治理與同步", nodes: [
+          { title: "研究文件與進度地圖同步規則", summary: "已明確規定研究成果先更新並確認 AI-KNOWLEDGE，再同步更新本網站；map 僅呈現文件狀態，不保存研究文件或獨立結論。", status: "文件已建立", kind: "維護規則", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/05_NUXT_SQLITE/FOREWORD.md", tags: ["AI-KNOWLEDGE first", "map presentation only"] }
+        ]},
         { name: "01 · 專案盤點與架構", nodes: [
           { title: "專案與目錄盤點", summary: "來源專案、solution、project 與檔案清單已建立；語義分析仍需逐步補齊。", status: "初步分析", kind: "專案索引", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/01_ENTRY/PROJECT_INDEX.md", tags: ["Inventory", "Source map"] },
           { title: "整體架構與服務邊界", summary: "Game、Center、Fighting、Request、Launcher 等主要模組已建立架構索引。", status: "初步分析", kind: "架構文件", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/02_PROJECT/ARCHITECTURE.md", tags: ["Architecture"] },
