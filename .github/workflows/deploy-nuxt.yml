@@ -1,0 +1,35 @@
+name: Build Nuxt and publish static site to dist
+on:
+  push:
+    branches: [DDT-For-JS]
+    paths: ["Nuxt/**", ".github/workflows/deploy-nuxt.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nuxt-static-deploy
+  cancel-in-progress: true
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout DDT-For-JS
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+      - name: Install dependencies
+        working-directory: Nuxt
+        run: npm install
+      - name: Generate static site
+        working-directory: Nuxt
+        run: npm run generate
+      - name: Publish generated files to dist branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: dist
+          publish_dir: Nuxt/.output/public
+          force_orphan: true
+          commit_message: "deploy: publish Nuxt static site from ${{ github.sha }}"
