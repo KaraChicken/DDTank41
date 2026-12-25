@@ -89,11 +89,13 @@ namespace Launcher.Forms
 		private static void createFromResource(string startupPath, string filePath, string resourceName)
 		{
 			string path = startupPath + "\\" + filePath;
-			using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream((resourceName ?? ""));
-			using BinaryReader binaryReader = new BinaryReader(stream);
-			using FileStream output = new FileStream(path, FileMode.Create);
-			using BinaryWriter binaryWriter = new BinaryWriter(output);
-			binaryWriter.Write(binaryReader.ReadBytes((int)stream.Length));
+			using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream((resourceName ?? "")))
+			using (BinaryReader binaryReader = new BinaryReader(stream))
+			using (FileStream output = new FileStream(path, FileMode.Create))
+			using (BinaryWriter binaryWriter = new BinaryWriter(output))
+			{
+				binaryWriter.Write(binaryReader.ReadBytes((int)stream.Length));
+			}
 		}
 
 		private void backgroundWorker_0_DoWork(object sender, DoWorkEventArgs e)
