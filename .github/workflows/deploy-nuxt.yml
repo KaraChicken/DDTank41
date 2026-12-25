@@ -1,4 +1,4 @@
-name: Build Nuxt and publish static site to dist
+name: Build Nuxt and publish static site to dist and GitHub Pages
 on:
   push:
     branches: [DDT-For-JS]
@@ -6,11 +6,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  pages: write
+  id-token: write
 concurrency:
   group: nuxt-static-deploy
   cancel-in-progress: true
 jobs:
   build-and-publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout DDT-For-JS
@@ -19,12 +24,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22.12"
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
       - name: Install dependencies
         working-directory: Nuxt
         run: npm install
       - name: Generate static site
         working-directory: Nuxt
         run: npm run generate
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: Nuxt/.output/public
       - name: Publish generated files to dist branch
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -33,3 +44,6 @@ jobs:
           publish_dir: Nuxt/.output/public
           force_orphan: true
           commit_message: "deploy: publish Nuxt static site from ${{ github.sha }}"
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
