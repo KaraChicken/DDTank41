@@ -2,7 +2,7 @@ name: Build Nuxt and publish static site to dist
 on:
   push:
     branches: [DDT-For-JS]
-    paths: ["Nuxt/**", ".github/workflows/deploy-nuxt.yml"]
+    paths: ["Nuxt/app/**", "Nuxt/nuxt.config.ts", "Nuxt/package.json", "Nuxt/package-lock.json", "Nuxt/tsconfig.json", ".github/workflows/deploy-nuxt.yml"]
   workflow_dispatch:
 permissions:
   contents: write
