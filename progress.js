@@ -24,7 +24,8 @@ window.RESEARCH_MAP = {
         { name: "03 · SQL 與持久化", nodes: [
           { title: "SQL Item Persistence", summary: "C# 物品 Add/Store/Update/Delete/Read 呼叫、ItemInfo mapping 與 Player34 procedure 證據已整理；參數不匹配仍需追執行效果。", status: "持續追查", kind: "SQL 持久化", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/03_MODULES/SQL_ITEM_PERSISTENCE.md", tags: ["CRUD", "Stored Procedures"] },
           { title: "SQL Log Persistence", summary: "CountBussiness、SqlBulkCopy、Log_* tables、timer 與 Db_Count 缺失線索已有分析；實際部署資料庫仍未知。", status: "持續追查", kind: "SQL 日誌", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/03_MODULES/SQL_LOG_PERSISTENCE.md", tags: ["SqlBulkCopy", "Db_Count"] },
-          { title: "SQL 全面盤點缺口", summary: "需持續涵蓋 schema、procedures、views、functions、triggers、資料列、DB 設定、權限與 C# caller mapping。", status: "持續追查", kind: "研究工作包", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/01_ENTRY/CURRENT_STATE.md", tags: ["Schema", "Triggers", "Permissions"] }
+          { title: "SQL 全面盤點缺口", summary: "需持續涵蓋 schema、procedures、views、functions、triggers、資料列、DB 設定、權限與 C# caller mapping。", status: "持續追查", kind: "研究工作包", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/01_ENTRY/CURRENT_STATE.md", tags: ["Schema", "Triggers", "Permissions"] },
+          { title: "SQL 執行語義與非同步邊界", summary: "已確認 CountBussiness 使用的 BeginExecuteNonQuery overload 實際為同步執行；SP 參數由資料庫動態衍生，另有真正非同步 overload 與 Sql_DbObject 連線生命週期風險待追 caller。", status: "初步分析", kind: "SQL 執行層", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/03_MODULES/SQL_EXECUTION_SEMANTICS.md", tags: ["SqlHelper", "DeriveParameters", "Async"] }
         ]},
         { name: "04 · 尚待展開的子系統", nodes: [
           { title: "GameAdmin 權限與管理操作", summary: "需盤點頁面、登入驗證、角色授權、資料修改及管理操作稽核。", status: "待展開", kind: "待研究", url: "https://github.com/KaraChicken/DDTank41/tree/Re-DDT/GameAdmin", tags: ["ASP.NET", "RBAC"] },
