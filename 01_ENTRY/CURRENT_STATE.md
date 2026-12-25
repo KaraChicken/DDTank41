@@ -1070,3 +1070,41 @@ Road.Service 設定有 CountRecord=true 與 SaveRecordInterval；Center.Service 
 4. 尋找權威 DDTank 4.1 Db_Count 備份或匯出；不以 DDT-web 或 6600 schema 代替。
 
 本節及詳細文件只提交至 AI-KNOWLEDGE；Re-DDT、main 維持唯讀；map 僅在研究文件確認後同步。
+
+
+## Section 71 — Public DDTank 4.1 repository and backup provenance expansion（2026-12-25）
+
+### 來源樹與 lineage
+
+本輪擴大比對公開 4.1 repository，並以 GitHub repository metadata、commit SHA、recursive tree 與 blob SHA 區分獨立來源和鏡像：
+
+- [pnkl1999/DDTank41](https://github.com/pnkl1999/DDTank41/tree/7fcb55290e4c7aabd6887d3c1ccd2621b5080924) 的 main commit 7fcb55290e4c7aabd6887d3c1ccd2621b5080924 與本研究 Re-DDT 固定基準完全相同。tracked Database 目錄只有 Db_Membership.bak、Game34.bak、Player34.bak，未見 Db_Count 備份。
+- [RenanTHT/DDTank4.1-Full-Sourcer](https://github.com/RenanTHT/DDTank4.1-Full-Sourcer/tree/7fcb55290e4c7aabd6887d3c1ccd2621b5080924) 是 pnkl1999/DDTank41 的 fork，main 指向相同 commit；不構成獨立資料庫證據。
+- [SkelletonX/DDTank4.1](https://github.com/SkelletonX/DDTank4.1/tree/09f8cdb2891ef0b49f44c4d6f68035a728623c00) 的舊版 4.1 lineage，其 main commit 為 09f8cdb2891ef0b49f44c4d6f68035a728623c00。trminhchu/DDTank4.1 與 TDaniloJ/Source-Files-4.1 觀察到相同 commit/tree，故視為同一份鏡像。該 tree 含 Db_Membership_20200702.BAK、Db_Tank41.BAK、Db_Tank_20200702.BAK，未見 Db_Count 備份；同時包含 CountBussiness 與 ItemRecordBussiness 程式碼。
+- [leduythuccs/DDTank41-Linux](https://github.com/leduythuccs/DDTank41-Linux/tree/bcafda9e9a50eb105615441eba8221087f8e2d40) 是 pnkl1999/DDTank41 的 fork，固定 commit bcafda9e9a50eb105615441eba8221087f8e2d40。README 表示它由原 SQL Server backups 轉換 MariaDB scripts，並有部分手寫替代程序；作者明確表示這是 AI 協助移植，不應把移植後變更視為 pristine SQL Server 證據。
+
+### Linux port 的 SQL 與部署證據
+
+- Database/mariadb 只含 Project_Player34、Project_Game34、Db_Membership 三庫的 schema/data/routines，未見 Db_Count SQL export。
+- deploy/restore-databases.sh 明確只迴圈建立上述三庫，並只對這三庫授權；這是該 Linux port 的部署行為，不足以證明所有 Windows 4.1 發行包都不需要第四庫。
+- Linux fork 的 Bussiness/CountBussiness.cs blob SHA e1ab4b2f3296d11e56cde72cb74894090e75ac34 與 Re-DDT 基準完全相同。ItemRecordBussiness.cs 經移植調整後仍以 countDb 寫入 Log_DropItem、Log_Fight、Log_Item、Log_Money、Log_Server。
+- Linux Road.Service/App.config 有 CountRecord=true 但沒有 tracked countDb；Center.Service/App.config 也沒有 tracked countDb。兩份設定都引用外部 appSettings.local.config，故不能排除部署者透過未追蹤 local config 注入設定。
+- Database/mariadb/routines-report.txt 列出未直接轉換、失敗或手動替代的 SQL 物件，包括動態 SQL、SQL Server backup/database setting 語法、table-valued functions，以及手動提供的 SP_CustomPage。這是 MariaDB port 的轉換限制清單，不是原 SQL Server objects 不存在的證據。
+
+### 證據分級
+
+- **已證實：** Re-DDT 固定 commit 與 pnkl1999 upstream main 完全相同；所檢查的兩組公開 4.1 backup lineage 均只追蹤三個 backup，未追蹤 Db_Count backup；Linux port 只部署三個 DB；Linux CountBussiness blob 與 Re-DDT 相同。
+- **強推論：** 多個公開 4.1 發行／來源包存在「count/log C# code，但沒有隨包追蹤 Db_Count backup」的落差；Db_Count 可能另行提供、部署時外部建立，或被公開包省略。這不是對所有 4.1 部署的普遍否定。
+- **未知：** 是否存在其他官方／私有／歷史部署包含 Db_Count；Linux external local config 是否注入 countDb；不同 backup lineage 是否屬同一資料庫修訂；轉換失敗項目的原始 SQL Server 定義與 runtime 行為。
+
+詳細來源、SHA、轉換失敗物件與限制見 03_MODULES/SQL_CROSS_REPOSITORY_CORRELATION.md Section 7。
+
+### 下一步
+
+1. 追 pnkl1999/DDTank41 的 Git history/forks，找已刪除或未納入 tracked tree 的 DB 與部署包。
+2. 追 Linux port 的 appSettings.local.config 生成路徑與 CountBussiness.SetConfig 全 caller。
+3. 逐項比較 MariaDB conversion scripts 與 Re-DDT 三庫 inventory，記錄所有 translation failure/manual replacement。
+4. 比較 SkelletonX backup metadata，確認是否與 pnkl1999 backup set 同一 DB revision。
+5. 繼續尋找權威 DDTank 4.1 Db_Count 備份或 SQL export；不以 DDT-web、Linux conversion 或 6600 schema 代替。
+
+本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。map 只在研究文件確認後同步。
