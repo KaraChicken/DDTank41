@@ -23,9 +23,9 @@ The shared top-right navigation provides access to the research map.
 
 GitHub Actions workflow: .github/workflows/deploy-nuxt.yml.
 
-On pushes affecting Nuxt/** or the workflow itself, Actions installs dependencies, runs npm run generate, and publishes Nuxt/.output/public to the dist branch using a fresh orphan commit created by native Git commands, then deploys the same artifact to GitHub Pages.
+On pushes affecting Nuxt/** or the workflow itself, Actions installs dependencies, runs npm run generate, and publishes Nuxt/.output/public to the dist branch using a fresh orphan commit created by native Git commands.
 
-GitHub Pages must use the GitHub Actions publishing source (Settings → Pages → Build and deployment). The workflow uploads the generated artifact and runs the Pages deployment action. The dist branch remains the durable static-file snapshot. The website is not considered deployed until the workflow succeeds and Pages reports a published deployment.
+Configure repository Settings → Pages → Build and deployment → Deploy from a branch, then select dist and /(root). GitHub Pages will publish each successful dist branch update. The repository setting must be changed manually; the workflow itself only builds and pushes the static files.
 
 ## Migration constraints
 
