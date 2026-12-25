@@ -1,34 +1,38 @@
-# DDTank 4.1 — Nuxt modernization experiment
+# DDTank 4.1 — Nuxt modernization
 
-This directory contains an isolated Nuxt 4 application created on the `DDT-For-JS` branch.
+This branch is the primary implementation track for the frontend modernization experiment. The Nuxt application lives in the Nuxt/ directory; legacy C# and SQL projects remain present as the source of compatibility requirements.
 
-## Requirements
+## Local development
 
-- Node.js 20.19+ or 22.12+
-- npm
+Requirements: Node.js 22.12+ and npm.
 
-## Run locally
+    cd Nuxt
+    npm install
+    npm run dev
 
-```bash
-cd Nuxt
-npm install
-npm run dev
-```
+Generate the static site locally with npm run generate. The generated static output is .output/public.
 
-## Current scope
+## Routes
 
-- Nuxt 4 application scaffold and initial landing page.
-- Source-level migration inventory in [MIGRATION_MAP.md](./MIGRATION_MAP.md).
-- No connection to SQL Server, legacy services, or production APIs.
-- No production authentication or game-service integration.
+- /: modernization entry page.
+- /map: componentized research atlas imported from the former map branch.
+
+The shared top-right navigation provides access to the research map.
+
+## Automated deployment
+
+GitHub Actions workflow: .github/workflows/deploy-nuxt.yml.
+
+On pushes affecting Nuxt/** or the workflow itself, Actions installs dependencies, runs npm run generate, and publishes Nuxt/.output/public to the dist branch using an orphan deployment commit.
+
+Configure repository Settings → Pages → Build and deployment → Deploy from a branch, then select dist and /(root). The website is not considered deployed until the workflow succeeds and Pages reports a published deployment.
 
 ## Migration constraints
 
-1. Keep the legacy C# services and SQL behavior unchanged while the frontend is evaluated.
-2. Inventory existing routes, page behavior, session/cookie semantics, and request contracts before replacing a page.
+1. Keep legacy C# services and SQL behavior unchanged while the frontend is evaluated.
+2. Inventory routes, authentication, authorization, session/cookie semantics, and request contracts before replacing pages.
 3. Do not connect browser code directly to SQL Server. Database access must remain behind a server-side API/service boundary.
-4. Record each migrated route with its legacy source, API dependencies, compatibility notes, and verification status.
-5. Treat inferred API contracts as provisional until confirmed from the legacy source and runtime behavior.
-6. Do not copy credentials, signing keys, or provider secrets from legacy configuration into Nuxt source or client bundles.
+4. Do not copy credentials, signing keys, or provider secrets from legacy configuration into Nuxt source or client bundles.
+5. Record implementation progress in DEVELOPMENT_LOG.md; keep source-level research conclusions in AI-KNOWLEDGE.
 
-The initial page is a scaffold, not a functional replacement for the existing DDTank game client, request handlers, or administration portal.
+The current application is a scaffold and research-map integration, not a functional replacement for the legacy game client, request handlers, or administration portal.
