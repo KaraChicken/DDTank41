@@ -1304,3 +1304,49 @@ GitHub code search 對本次幾組 WCF／ServiceProcess／System.Web 關鍵字�
 4. 目標版本未選定前不修改 legacy project files；完成研究後才在 DDT-For-JS 建立遷移方案。
 
 本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。
+
+
+## Section 76 — C# 7.3 project-setting verification on DDT-For-JS（2026-12-25）
+
+### 本輪範圍與結果
+
+- 檢查來源：`KaraChicken/DDTank41` / `DDT-For-JS`，本輪修改後 HEAD 為 `bef9dd5be45a24887ab46c4f2cb8899afaf3f1b5`。
+- recursive tree 中共有 19 個 `.csproj`。
+- 18 個非 backup 專案屬於主要 solution 或獨立 launcher solution；本輪確認 18/18 均明確設定 `LangVersion=7.3`。
+- `GameAdmin/Backup/AdminGunny.csproj` 是唯一未設定 LangVersion 的檔案，目標為 .NET Framework v4.0，且未列入作用中的 `GameAdmin/AdminGunny.sln`；本輪將其標記為 archived backup，不納入 active build scope。
+- 本輪修正三個此前漏出的 launcher 專案：Gun321.Client 從 Preview 改為 7.3；GunDaiVietLauncher 與 ZGunLauncher 加入明確 7.3。三份檔案均在修改後重新讀取驗證。
+- `DDTank 3.0.sln` 有 11 個 project entries；`Request.sln` 有 5 個。另有 GameAdmin、Road.Flash、Tank.Flash 及三個 launcher 的獨立 solution，不能只建置主 solution 就宣稱所有 active project 已通過。
+
+### 語言版本與 Target Framework 的界線
+
+部分 launcher 仍以 .NET Framework v4.0 為 target。C# 7.3 是編譯器語言版本，Target Framework 決定可用的 framework API；明確設定 LangVersion 不代表較新 API 自動可用，也不代表舊 framework 的 targeting pack／參考組件已可解析。
+
+### 原始碼語法與建置驗證狀態
+
+- 尚未完成 branch-pinned 全部 `.cs` 原始碼掃描。待檢查的 C# 8+ 候選包括 using declaration、`??=`、switch expression、`is not`、nullable reference annotation/directive、async streams、init-only setter、target-typed new。
+- 本輪 GitHub code-search probe 未取得可用匹配；空結果不能證明原始碼沒有這些語法。
+- `.github/workflows/deploy-nuxt.yml` 只建置 Nuxt：Node.js 22.12、`npm run generate`；沒有 C# build job。
+- 本輪未執行 Windows/Roslyn/MSBuild 編譯，故 compiler acceptance、NuGet restore、各 solution Debug/Release build 與 runtime 均未驗證。不得宣稱 C# 7.3 相容性或 build 已完全通過。
+
+### 證據分級
+
+- **已證實：** 19 個 project files 的數量；18 個非 backup 專案明確 LangVersion=7.3；backup project 未設定且不在 active GameAdmin solution；三個 launcher project file 的設定已修正並重新讀取；現有 workflow 不執行 C# build。
+- **未知：** 所有 active C# source 是否存在 C# 8+ 語法；實際 Roslyn/MSBuild 工具鏈是否接受所有 project；舊式 .NET Framework reference resolution、NuGet restore、Debug/Release build 及 runtime 行為。
+- **不作推論：** 不以 GitHub code-search 空結果視為無高版本語法；不以 project setting 視為編譯通過。
+
+### 變更與下一步
+
+本輪只在 DDT-For-JS 修改三個 launcher `.csproj` 的 LangVersion，提交依序為：
+- `72a3399bc00613d813803ebba4f09a15eb2ee5a2`
+- `a8d7eb92af7e299ea8952fad61415a86475d83fe`
+- `bef9dd5be45a24887ab46c4f2cb8899afaf3f1b5`
+
+詳細紀錄：`06_COMPATIBILITY/CSHARP_7_3_COMPATIBILITY.md`。
+
+下一步：
+1. 對 18 個 active projects 的實際 Compile items 做 branch-pinned 全源碼語法掃描。
+2. 在具備 Roslyn C# 7.3、MSBuild 與 .NET Framework 4.0–4.8 targeting packs 的 Windows 環境逐一 restore/build 所有 active solutions。
+3. 記錄工具鏈版本、命令、退出碼與診斷；修正錯誤時不得擅自提高 LangVersion 或改 TargetFramework。
+4. 若 backup project 未重新啟用，持續排除於 active build scope。
+
+本節與詳細報告只提交 AI-KNOWLEDGE；Re-DDT、main 不修改。
