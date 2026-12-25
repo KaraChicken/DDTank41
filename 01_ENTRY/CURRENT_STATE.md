@@ -963,3 +963,37 @@ Nuxt.js + SQLite 平行研究線改採技術專書式編排，避免每份章節
 - AI-KNOWLEDGE 已更新專書式前言、目錄、閱讀入口與研究地圖入口。
 - `map` 分支已建立網站資產與部署 workflow。
 - `Re-DDT` 與 `main` 仍指向原始基準 commit `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`，未修改。
+
+
+## Section 68 — SQL helper execution semantics and async boundary audit（2026-12-25）
+
+詳細文件：`03_MODULES/SQL_EXECUTION_SEMANTICS.md`。
+
+### 新確認的來源行為
+
+1. `CountBussiness` 呼叫 `SqlHelper.BeginExecuteNonQuery(ConnectionString, procedureName, objectArguments)`，實際選中的是 `SqlHelper.BeginExecuteNonQuery(string, string, params object[])`（`SqlDataProvider/DAL/SqlHelper.cs` lines 467–479）。該 overload 先取得 SP 參數、綁定值，再呼叫同步 `ExecuteNonQuery`；**CountBussiness 這條路徑不是非同步 SQL 執行**。不能只依方法名稱判定非同步。
+2. `SqlHelperParameterCache.GetSpParameterSet` 透過 `SqlCommandBuilder.DeriveParameters` 連線讀取 SP 參數（`SqlHelperParameterCache.cs` lines 16–30），預設移除 ReturnValue 參數，再依 connection string + SP name 快取參數陣列。
+3. `AssignParameterValues` 要求傳入值數量與衍生參數數量完全相等；不相等會先拋出 `ArgumentException`，SP 尚未執行。缺少 SP 或參數 metadata 讀取失敗也可能在執行前失敗。
+4. `CountBussiness` 的四個方法各自 catch `Exception` 並記錄錯誤；不回傳執行結果。底層 `ExecuteNonQuery` 的整數回傳值被丟棄，因此此 API 不會用 affected-row count 或 SP return code 判定業務成功。
+5. 此 CountBussiness overload 最終以 null transaction 執行；helper 本身沒有建立 `SqlTransaction`。SP、trigger 或其他 DB-side object 仍可能自行管理交易，現階段未知。
+6. 同一個 `SqlHelper` 類別另有 `BeginExecuteNonQuery(SqlConnection, CommandType, string, ...)` overload，才真正呼叫 `SqlCommand.BeginExecuteNonQuery()`；該 wrapper 隨後清除 command parameters，且沒有提供 callback／IAsyncResult／EndExecuteNonQuery API。它與 CountBussiness 使用的 string/string overload 必須分開分析。
+7. `Sql_DbObject.RunProcedure` 使用同步 `ExecuteNonQuery`；`Sql_DbObject.BeginRunProcedure` 則啟動 `BeginExecuteNonQuery`，但在同一方法 finally 立即關閉連線，方法內未呼叫 `EndExecuteNonQuery`，也未向呼叫端提供 async result。這是已確認的 source-level async lifecycle hazard；是否有實際 caller 及 runtime 結果仍未知。
+
+### 對 Db_Count 追查的影響
+
+由於 CountBussiness 會在執行前向目標 DB 動態衍生 SP 參數，必須取得權威 DDTank 4.1 Db_Count 或同版本 SQL 匯出，才能驗證四支程序的參數數量、型別、預設值及程序內容。不能以 C# 呼叫參數數量取代 SP 定義，也不能以 6600-era Db_Count6600 代替 4.1 證據。
+
+### 證據分類
+
+- **已證實：** CountBussiness 實際使用同步 overload；參數由資料庫動態衍生；數量不符會在執行前丟出例外；例外只被記錄，呼叫端沒有成功結果；Sql_DbObject 另有同步與非同步兩條不同路徑。
+- **未知：** 四支 SP 在部署 DB 中是否存在及其完整定義；SetConfig 與四支公開方法的全 repo caller；非同步 overload 是否被其他 caller 使用；實際部署的 SQL 交易與執行結果。
+
+### 下一步
+
+1. 取得權威 DDTank 4.1 Db_Count 備份、SQL 匯出或部署證據。
+2. 逐一確認 CountBussiness.SetConfig 與四支公開方法的全 repo 呼叫端。
+3. 追查 `Sql_DbObject.BeginRunProcedure` 及 SqlHelper 真正非同步 overload 的 caller。
+4. 將動態衍生的 SP signatures 與權威 SQL 定義逐項比對。
+5. 持續擴大 SQL caller ↔ schema ↔ transaction ↔ trigger ↔ permissions 關聯圖。
+
+Re-DDT 與 main 維持唯讀；本節及詳細文件只提交至 AI-KNOWLEDGE。
