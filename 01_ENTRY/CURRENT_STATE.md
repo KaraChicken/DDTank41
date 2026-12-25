@@ -1108,3 +1108,46 @@ Road.Service 設定有 CountRecord=true 與 SaveRecordInterval；Center.Service 
 5. 繼續尋找權威 DDTank 4.1 Db_Count 備份或 SQL export；不以 DDT-web、Linux conversion 或 6600 schema 代替。
 
 本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。map 只在研究文件確認後同步。
+
+
+## Section 72 — Older 4.1 configuration confirms Db_Count deployment dependency（2026-12-25）
+
+### 已確認
+
+在固定 commit 09f8cdb2891ef0b49f44c4d6f68035a728623c00 的 SkelletonX/DDTank4.1 lineage：
+
+- Road.Service/App.config line 46 的 countDb appSetting 明確指定 Db_Count；同檔 AppID=1、SubID=1、ServerID=4、CountRecord=true。
+- Center.Service/App.config line 7 也指定 Db_Count。
+- Web/web.config line 17 指定 Db_Count。
+- Request/Tank.Request/Web.config line 15 指定 Db_Count，但 line 14 的 CountRecord=false，顯示該旗標具 host-specific 行為。
+- Source Server/Bussiness/ItemRecordBussiness.cs line 28、64、107、146、186 分別以 countDb 建立 SqlBulkCopy，寫入 Log_DropItem、Log_Fight、Log_Item、Log_Money、Log_Server。
+- 該 repository 的 tracked Db 目錄仍只有三個備份：Db_Membership_20200702.BAK、Db_Tank41.BAK、Db_Tank_20200702.BAK，沒有 Db_Count backup。
+
+這是目前找到最明確的 4.1 部署設定證據：至少一份舊 4.1 發行／部署快照在 Road、Center、Web、Request 多個 host 明確配置 Db_Count，且 ItemRecordBussiness 直接消費該設定。它證實這個 source family 將 Db_Count 當成部署依賴，但沒有提供該資料庫的 schema 或 backup。
+
+### SetConfig 仍未解決
+
+CountBussiness.SetConfig 在該 snapshot 的 Source Server/Bussiness/CountBussiness.cs line 129。GitHub code search 查詢 CountBussiness 與 SetConfig 時，結果只顯示兩份 CountBussiness 類別定義與 Insert* 呼叫端，沒有 surfaced SetConfig 呼叫端。這是搜尋索引範圍內的結果，不等於證明不存在 reflection、generated、external 或未索引 caller。
+
+必須區分：
+- ItemRecordBussiness 直接讀 ConfigurationManager.AppSettings["countDb"]。
+- CountBussiness 使用自己的 static ConnectionString、CountRecord，由 SetConfig 寫入。
+- 因此 Road config 有 countDb 與 CountRecord=true，不代表 CountBussiness.SetConfig 已執行。
+- Request host 的 CountRecord=false 也說明不同 host 的記錄旗標不可混為一談。
+
+### 證據分級
+
+- **已證實：** 舊 4.1 snapshot 的多份 host config 明確指定 Db_Count；ItemRecordBussiness 使用此設定寫入五張 Log_* 表；同一 repo 沒有 tracked Db_Count backup。
+- **強推論：** Db_Count 是該 4.1 source family 的預期部署依賴，但 backup/schema 可能另行發放、由 installer 建立或由管理者外部 provision。
+- **未知：** Db_Count 的 schema、資料、SP、view、function、trigger、permission、SQL Agent job；CountBussiness.SetConfig 的實際部署 caller；Db_Count 的原始建立與初始化流程。
+
+歷史設定中的 credentials 不納入研究文件。詳細連結見 SQL_CROSS_REPOSITORY_CORRELATION.md Section 8。
+
+### 下一步
+
+1. 找該舊 4.1 source family 的安裝包、教學影片、發布附件或外部下載，尋找 Db_Count backup/schema。
+2. 確認舊版 Road/Center 的 log flush 生命週期，並分別追 ItemRecordBussiness 與 CountBussiness。
+3. 追查 SetConfig 是否透過其他 assembly、反射或設定載入器呼叫。
+4. 對照此舊 4.1 snapshot 與 pnkl1999/Re-DDT baseline 的程式及資料庫差異，避免混版。
+
+本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。map 只在研究文件確認後同步。
