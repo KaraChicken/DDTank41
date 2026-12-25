@@ -129,3 +129,72 @@ No `Modify_Count_Content` procedure was found in the searched 6600 export. This 
 5. If an authoritative 4.1 Db_Count is recovered, compare all five SqlBulkCopy destination schemas and the four CountBussiness procedure signatures/bodies against the C# mappings.
 
 All findings and this document belong only in AI-KNOWLEDGE. Re-DDT and main remain read-only. Update the map branch only after the research documents are committed and verified.
+
+
+## 7. Additional DDTank 4.1 source-family and backup-provenance investigation
+
+Repository lineage matters: mirrors and forks of the same upstream snapshot must not be counted as independent corroboration.
+
+### 7.1 Upstream source lineage
+
+| Repository | Pinned ref | Relationship / evidence |
+|---|---|---|
+| [pnkl1999/DDTank41](https://github.com/pnkl1999/DDTank41/tree/7fcb55290e4c7aabd6887d3c1ccd2621b5080924) | 7fcb55290e4c7aabd6887d3c1ccd2621b5080924 | Its main commit is exactly the same SHA as the fixed Re-DDT baseline. |
+| [RenanTHT/DDTank4.1-Full-Sourcer](https://github.com/RenanTHT/DDTank4.1-Full-Sourcer/tree/7fcb55290e4c7aabd6887d3c1ccd2621b5080924) | same commit | GitHub metadata identifies pnkl1999/DDTank41 as parent/source; not an independent database snapshot. |
+| [SkelletonX/DDTank4.1](https://github.com/SkelletonX/DDTank4.1/tree/09f8cdb2891ef0b49f44c4d6f68035a728623c00) | 09f8cdb2891ef0b49f44c4d6f68035a728623c00 | A separate older public 4.1 repository lineage. |
+| [trminhchu/DDTank4.1](https://github.com/trminhchu/DDTank4.1/tree/09f8cdb2891ef0b49f44c4d6f68035a728623c00) and [TDaniloJ/Source-Files-4.1](https://github.com/TDaniloJ/Source-Files-4.1/tree/09f8cdb2891ef0b49f44c4d6f68035a728623c00) | same commit/tree | Both point to the same commit/tree. Treat them as mirrors, not independent backups. |
+
+The upstream pnkl1999/DDTank41 tree at the Re-DDT baseline contains three database backups: Database/Db_Membership.bak, Database/Game34.bak, and Database/Player34.bak. No Db_Count backup appears in that tracked Database directory. The RenanTHT fork points to the same commit, so it adds no independent backup evidence.
+
+The older SkelletonX source tree and its two mirrors contain three differently named backups: Db_Membership_20200702.BAK, Db_Tank41.BAK, and Db_Tank_20200702.BAK. No Db_Count backup appears in that tracked Db directory. The tree also contains Source Server/Bussiness/CountBussiness.cs and ItemRecordBussiness.cs; this shows count/log code existed alongside a three-backup distribution, but the backup names and source lineage differ from the pinned Re-DDT snapshot.
+
+### 7.2 Linux port: translated SQL from the upstream 4.1 backups
+
+[leduythuccs/DDTank41-Linux](https://github.com/leduythuccs/DDTank41-Linux/tree/bcafda9e9a50eb105615441eba8221087f8e2d40) is a GitHub fork whose parent/source is pnkl1999/DDTank41. Pin the inspected state to commit bcafda9e9a50eb105615441eba8221087f8e2d40 (2026-11-25).
+
+Its [README database section](https://github.com/leduythuccs/DDTank41-Linux/blob/bcafda9e9a50eb105615441eba8221087f8e2d40/README.md#database) says the MariaDB schema, data, and routines were translated from original SQL Server backups, including T-SQL procedures; it also says some procedures were handwritten for the port. The author describes it as an AI-assisted Linux port and explicitly disclaims understanding the original code. Treat port-specific changes and manual SQL replacements as derivative evidence, not a pristine SQL Server export.
+
+The tracked Database/mariadb directory contains only three database families: Project_Player34, Project_Game34, and Db_Membership, each with schema/data/routines scripts. There is no Db_Count-named SQL export. The pinned [restore-databases.sh](https://github.com/leduythuccs/DDTank41-Linux/blob/bcafda9e9a50eb105615441eba8221087f8e2d40/deploy/restore-databases.sh) loops over exactly those three databases and grants its application login privileges on exactly those three. This establishes the database set provisioned by this Linux port; it does not prove every original Windows deployment omitted a fourth database.
+
+The Linux port retains [CountBussiness.cs](https://github.com/leduythuccs/DDTank41-Linux/blob/bcafda9e9a50eb105615441eba8221087f8e2d40/Bussiness/CountBussiness.cs), whose Git blob SHA e1ab4b2f3296d11e56cde72cb74894090e75ac34 is identical to the pinned Re-DDT CountBussiness.cs blob. It still exposes the same four procedure names and SetConfig. Its adapted [ItemRecordBussiness.cs](https://github.com/leduythuccs/DDTank41-Linux/blob/bcafda9e9a50eb105615441eba8221087f8e2d40/Bussiness/ItemRecordBussiness.cs) still targets the same five Log_* tables through ConfigurationManager.AppSettings["countDb"] and SqlBulkCopy.
+
+The inspected Linux Road.Service/App.config sets CountRecord=true but does not declare countDb; Center.Service/App.config also does not declare countDb. Both files reference an external appSettings.local.config, so tracked files alone cannot exclude an operator-supplied local setting. The port README and restore script do not provision a fourth count database. This reproduces the configuration/schema gap in a derivative package, but does not establish runtime behavior with an operator's local configuration.
+
+### 7.3 SQL translation report: known conversion gaps
+
+The Linux port includes [routines-report.txt](https://github.com/leduythuccs/DDTank41-Linux/blob/bcafda9e9a50eb105615441eba8221087f8e2d40/Database/mariadb/routines-report.txt), a port-generated conversion report. It records conversion failures or manual replacements:
+- Project_Player34: SP_CustomPage_Test, SP_Sys_BackUpData, Sp_Fetch_List, Sp_Sys_DataBaseSet, and table-valued function Split.
+- Project_Game34: SP_CustomPage_Test, SP_Get_GameScript, Sp_Fetch_List, and table-valued function Split.
+- Db_Membership: Pay_Card_Create and tp_Fetch_List.
+- SP_CustomPage is marked as manually supplied in both Player34 and Game34.
+- Warnings are recorded for SP_Active_PullDown and SP_Users_Register due to assignment-expression translation semantics.
+
+These are port conversion findings, not proof that corresponding original SQL Server objects were absent. Dynamic SQL, SQL Server-specific backup/database-setting statements, and table-valued functions need inspection in original T-SQL before their behavior can be considered reconstructed. The report is a completeness checklist, not an authoritative SQL Server object catalog.
+
+### 7.4 Updated evidence assessment
+
+**Confirmed for the inspected public repositories and pinned commits**
+- The Re-DDT baseline is exactly the pnkl1999/DDTank41 main commit.
+- The baseline/upstream tracked Database directory contains three backups and no tracked Db_Count backup.
+- The older SkelletonX lineage and its two mirrors also contain three tracked backups and no tracked Db_Count backup.
+- The Linux fork is derived from pnkl1999/DDTank41; its CountBussiness blob is identical to Re-DDT, its ItemRecordBussiness still names the five Log_* destinations, and its tracked database deployment provisions only the three game databases.
+- The Linux conversion report identifies SQL Server constructs and routines that its MariaDB conversion did not translate directly or replaced manually.
+
+**Strong inference, not a universal negative**
+- Publicly tracked DDTank 4.1 source/backup packages inspected so far distribute count/log C# code without a corresponding tracked Db_Count backup. This strengthens the hypothesis that Db_Count was supplied separately, omitted from public source packs, or depended on an external deployment artifact.
+- The repeated countDb dependency plus absence from several inspected backup sets makes the recovery gap more concrete; it still does not prove the exact original Db_Count schema or runtime installation.
+
+**Unknown**
+- Whether any original 4.1 production/deployment package contains a Db_Count backup, SQL script, installer payload, or remote provisioning step.
+- Whether appSettings.local.config in the Linux fork supplies countDb outside the tracked tree.
+- Whether the Linux port intentionally disables, bypasses, or fails the legacy count/log write paths at runtime.
+- The original SQL Server definitions for all objects flagged by the MariaDB conversion report.
+- Whether the older SkelletonX backup set and the pnkl1999 backup set are from the same exact 4.1 database revision.
+
+### 7.5 Next investigation
+
+1. Inspect the full Git history and forks of pnkl1999/DDTank41 for removed or untracked database artifacts and deployment bundles; do not count identical forks as independent evidence.
+2. Trace the Linux fork's external appSettings.local.config generation and all CountBussiness.SetConfig call paths.
+3. Compare the SQL Server backup-derived MariaDB catalog with the pinned Re-DDT three-database inventory, recording exact object-level differences and every conversion failure/manual replacement.
+4. Inspect the older SkelletonX source lineage and backup metadata to determine whether its three backups represent the same database generation as the pnkl1999 set.
+5. Continue searching for an actual 4.1 Db_Count backup or SQL export. Do not substitute the Linux conversion report, DDT-web configuration, or DDT 6600 schema for that missing source.
