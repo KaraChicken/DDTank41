@@ -10,6 +10,7 @@ concurrency:
 jobs:
   build-and-publish-dist:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       pages: write
@@ -22,7 +23,7 @@ jobs:
           node-version: "22.12"
       - name: Install dependencies
         working-directory: Nuxt
-        run: npm install
+        run: npm install --no-audit --no-fund
       - name: Generate static site
         working-directory: Nuxt
         run: npm run generate
