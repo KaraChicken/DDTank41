@@ -116,3 +116,27 @@ Because the helper discovers stored-procedure parameters from the target databas
 5. Continue mapping SQL call sites to schema objects, transaction boundaries, triggers, permissions, and caller-side error handling.
 
 All research conclusions belong in AI-KNOWLEDGE. Re-DDT and main remain read-only. The map branch is updated only after these research documents are confirmed.
+
+
+## 9. Runtime configuration evidence for CountBussiness / Db_Count
+
+The complete tracked Re-DDT tree was enumerated through the recursive Git tree API (truncated=false). The following tracked service configuration files were then read directly:
+
+- Road.Service/App.config
+- Road.Service/bin/Debug/net48/Road.Service.exe.config
+- Road.Service/bin/Release/net48/Road.Service.exe.config
+- Center.Service/App.config
+- Center.Service/bin/Debug/net48/Center.Service.exe.config
+- Center.Service/bin/Release/net48/Center.Service.exe.config
+
+All six inspected service configs define conString targeting Project_Player34 and crosszoneString targeting Project_Game34. None defines countDb, Db_Count, or a third reporting/count database connection. Road service configs do contain CountRecord=true and SaveRecordInterval; Center configs contain SaveRecordInterval, but these flags/intervals alone do not identify a database connection.
+
+The separate GameAdmin/Backup/Web.config contains an appSetting named countDb whose catalog is Db_Count. This is direct evidence that a GameAdmin backup configuration expected a Db_Count connection. It is not evidence that Road.Service or Center.Service uses that connection. The currently tracked GameAdmin/Web.config does not contain the same key.
+
+### Evidence classification
+
+- Confirmed: the inspected Road/Center service config files point to the two named application databases and contain no explicit Db_Count connection key; the separate GameAdmin backup config explicitly names Db_Count.
+- Not established: whether CountBussiness.SetConfig is called in an uninspected caller, whether its connection string is injected from another configuration source, whether the backup GameAdmin application was deployed, and whether Db_Count existed in the target DDTank 4.1 environment.
+- Important boundary: a config flag named CountRecord is not proof that CountBussiness is initialized or that its procedures execute. The complete call-site chain remains open.
+
+No credential values from configuration files are reproduced in this research record.
