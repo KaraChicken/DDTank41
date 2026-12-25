@@ -4,7 +4,7 @@
 
 - Repository: `KaraChicken/DDTank41`
 - Branch: `DDT-For-JS`
-- Branch HEAD after this pass: `bef9dd5be45a24887ab46c4f2cb8899afaf3f1b5`
+- Branch HEAD at the start of the source-syntax pass: `cee3ae703551e6e58d98c5cf796a75f88d18c90e`
 - Verification date: 2026-12-25
 - Scope: all tracked `.csproj` files in the DDT-For-JS recursive tree, project language-version declarations, solution membership, and available CI workflow.
 - Re-DDT and main were not modified.
@@ -75,3 +75,57 @@ Three project-file-only commits were created on `DDT-For-JS`:
 - `bef9dd5be45a24887ab46c4f2cb8899afaf3f1b5`
 
 Only LangVersion declarations changed. No target framework, package, reference, application logic, database, Re-DDT, or main changes were made.
+
+
+## First targeted source-syntax findings — confirmed C# 8.0 blockers
+
+### Scope and method
+
+- Source branch: `DDT-For-JS`, pinned to HEAD `cee3ae703551e6e58d98c5cf796a75f88d18c90e` (tree `2ed1a1583e60c22b41de20acbaffc15e56809c7a`).
+- Retrieved and inspected 16 branch-pinned C# files: the six largest tracked source files plus ten additional large files across Bussiness, Game.Logic, Game.Server, Tank.Data, Road.Flash, and Source Launcher.
+- Used syntax-family candidate scans, then fetched surrounding source lines for each reported using declaration and switch expression. Obvious regex false positives (ordinary method bodies, comments containing “is not”, and dots in comments) were not counted.
+- This is a targeted sample, not a complete scan of the 2,458 tracked `.cs` files or of evaluated MSBuild Compile items.
+
+### Confirmed syntax incompatible with C# 7.3
+
+The 16 inspected files contain at least 22 confirmed C# 8.0 syntax occurrences:
+
+**Using declarations — 15 occurrences**
+- `Bussiness/PlayerBussiness.cs`: lines 4679, 4761, 4799 (3).
+- `Game.Server/GamePlayer.cs`: lines 1544, 2294, 2940, 3254, 3286, 4245, 4689, 4884, 4965, 5110 (10).
+- `Game.Server/GameServer.cs`: lines 234, 235 (2).
+
+**Switch expressions — 7 occurrences**
+- `Game.Server/GamePlayer.cs`: lines 2383, 2773, 3232 (3).
+- `Game.Logic/PVEGame.cs`: line 1181 (1).
+- `Game.Logic/BaseGame.cs`: lines 1568, 1582, 1602 (3).
+
+These are confirmed C# 8 language constructs, not merely candidate identifiers. The corresponding project files `Bussiness/Bussiness.csproj`, `Game.Server/Game.Server.csproj`, and `Game.Logic/Game.Logic.csproj` explicitly set `LangVersion=7.3` and target `net472`. They are SDK-style projects; the inspected project files do not exclude the listed source files from compilation. Therefore these are confirmed source/project language-version conflicts and expected compiler blockers under C# 7.3.
+
+### Files sampled with no confirmed C# 8+ hit in this scan
+
+- `Bussiness/ProduceBussiness.cs`
+- `Game.Logic/Phy/Object/Player.cs`
+- `Game.Server/Packets/Packets/AbstractPacketLib.cs`
+- `Tank.Data/Tank/Data/ProduceBussiness.cs`
+- `Bussiness/ConsortiaBussiness.cs`
+- `Tank.Data/Tank/Data/PlayerBussiness.cs`
+- `Game.Logic/Living.cs`
+- `Road.Flash/Road.Flash/FlashUtils.cs`
+- `Source Launcher/Launcher/UserControls/HistoryTopUp.cs`
+- `Game.Server/LoginServerConnector.cs`
+
+“No confirmed hit” in this targeted scan is not a proof that the whole file or project is C# 7.3 compatible.
+
+### Severity and remediation direction
+
+- **Confirmed blocker:** C# 8 using declarations and switch expressions occur in projects pinned to C# 7.3.
+- **Not yet established:** the complete number of blockers across all active projects; whether further C# 8/9+ constructs exist; actual compiler diagnostics; NuGet restore and framework-reference validity.
+- If preserving C# 7.3 is the requirement, rewrite using declarations as traditional `using (...)` statements with equivalent scope/disposal semantics, and rewrite switch expressions as conventional switch statements or equivalent C# 7.3 expressions. Do not raise LangVersion as a workaround.
+- No source code was changed in this review pass. No C# build was executed.
+
+### Next steps
+
+1. Continue branch-pinned scanning of the remaining active-project source files, prioritizing all files included by the 18 active projects.
+2. Resolve MSBuild Compile item evaluation and conditional exclusions before treating tracked `.cs` count as compilation-unit count.
+3. After source findings are catalogued, run actual C# 7.3 compilation with the matching SDK/Roslyn and .NET Framework targeting packs; preserve the compiler diagnostics.
