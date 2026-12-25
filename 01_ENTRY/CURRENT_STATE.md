@@ -997,3 +997,38 @@ Nuxt.js + SQLite 平行研究線改採技術專書式編排，避免每份章節
 5. 持續擴大 SQL caller ↔ schema ↔ transaction ↔ trigger ↔ permissions 關聯圖。
 
 Re-DDT 與 main 維持唯讀；本節及詳細文件只提交至 AI-KNOWLEDGE。
+
+
+## Section 69 — CountBussiness runtime configuration cross-check（2026-12-25）
+
+### 已確認的設定檔證據
+
+已透過 Git tree API 完整列舉固定基準 Re-DDT（recursive tree 回傳 truncated=false），並直接讀取下列六個服務設定檔：
+
+- Road.Service/App.config
+- Road.Service/bin/Debug/net48/Road.Service.exe.config
+- Road.Service/bin/Release/net48/Road.Service.exe.config
+- Center.Service/App.config
+- Center.Service/bin/Debug/net48/Center.Service.exe.config
+- Center.Service/bin/Release/net48/Center.Service.exe.config
+
+六份設定均有 conString 指向 Project_Player34、crosszoneString 指向 Project_Game34；均未出現 countDb、Db_Count 或第三個統計資料庫連線設定。
+
+Road.Service 設定有 CountRecord=true 與 SaveRecordInterval；Center.Service 設定有 SaveRecordInterval。這些旗標／週期設定本身不能證明 CountBussiness 已初始化，也不能證明統計 SP 有執行。
+
+另外，GameAdmin/Backup/Web.config 有 countDb appSetting，catalog 為 Db_Count；目前 GameAdmin/Web.config 未見相同設定。這證實的是一份獨立備份管理網站設定曾明確預期 Db_Count，不代表 Road.Service 或 Center.Service 使用它。
+
+### 證據分類
+
+- **已證實：** 被檢查的 Road／Center 六份設定檔只有 Player34 與 Game34 兩個明確 DB connection key；GameAdmin 備份設定另有 Db_Count。
+- **未知：** CountBussiness.SetConfig 的全 repo caller、連線字串是否由其他設定來源注入、GameAdmin/Backup 是否曾部署、Db_Count 是否存在於目標 DDTank 4.1 實際環境。
+- **不可推論：** 不得因 Road.Service 設定有 CountRecord=true，就認定 CountBussiness 已被初始化或四支統計 SP 有成功執行。
+
+### 下一步
+
+1. 繼續追查 CountBussiness.SetConfig 與四支公開方法的呼叫端，特別是設定載入與 GameServer 啟動路徑。
+2. 追查 GameAdmin/Backup 的專案／部署關係，確認 countDb 設定的實際使用範圍。
+3. 尋找同版本 Db_Count 備份、SQL 匯出或部署包；不得用 6600-era schema 代替。
+4. 追查 Sql_DbObject.BeginRunProcedure 與真正 async SqlHelper overload 的 caller。
+
+本節只記錄於 AI-KNOWLEDGE；Re-DDT 與 main 維持唯讀。map 只在本節提交確認後同步。
