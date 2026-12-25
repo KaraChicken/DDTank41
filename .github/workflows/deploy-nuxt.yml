@@ -37,13 +37,18 @@ jobs:
         with:
           path: Nuxt/.output/public
       - name: Publish generated files to dist branch
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_branch: dist
-          publish_dir: Nuxt/.output/public
-          force_orphan: true
-          commit_message: "deploy: publish Nuxt static site from ${{ github.sha }}"
+        working-directory: Nuxt/.output/public
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit -m "deploy: publish Nuxt static site from ${GITHUB_SHA}"
+          git branch -M dist
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin dist
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
