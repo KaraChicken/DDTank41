@@ -7,7 +7,7 @@
 ### 分支與部署
 - DDT-For-JS 從 main 建立，保留舊系統原始檔案，Nuxt 放在獨立 Nuxt/ 目錄。
 - 建立 dist 分支作為 Nuxt 靜態輸出目的地。
-- 新增 GitHub Actions workflow：推送 DDT-For-JS 的 Nuxt/** 或 workflow 變更時，安裝 Node.js 相依套件、執行 npm run generate，再將 Nuxt/.output/public 發布到 dist。
+- 新增 GitHub Actions workflow：推送 DDT-For-JS 的 Nuxt/** 或 workflow 變更時，安裝 Node.js 相依套件、執行 npm run generate，再將 Nuxt/.output/public 以原生 Git orphan commit 推送到 dist，避免依賴第三方部署 action。
 - 部署是否成功須以 Actions run 結果及 dist 分支產物確認；GitHub Pages 亦需設定發布來源為 dist branch root。
 
 ### Nuxt 頁面與組件
