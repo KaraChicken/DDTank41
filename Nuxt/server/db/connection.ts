@@ -8,7 +8,7 @@ let connection: Database.Database | undefined
 export function getDatabase(): Database.Database {
   if (connection) return connection
 
-  const configuredPath = String(useRuntimeConfig().databasePath || '')
+  const configuredPath = String(process.env.NUXT_DB_PATH || useRuntimeConfig().databasePath || '')
   if (!configuredPath) {
     throw new Error('NUXT_DB_PATH must be configured for the SQLite database')
   }
