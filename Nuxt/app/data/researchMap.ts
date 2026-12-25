@@ -37,7 +37,7 @@ export const researchMap = {
     },
     {
       id: "modern", icon: "🧭", name: "Nuxt.js + SQLite 平行重構",
-      description: "獨立提出新系統設計；不覆蓋舊系統證據，尚未建立可部署程式。",
+      description: "Nuxt 4 前端骨架、研究地圖元件與靜態部署流程已建立；SQLite PoC 與舊系統功能遷移仍待驗證。",
       phases: [
         { name: "01 · 研究卷首與總體架構", nodes: [
           { title: "前言與研究邊界", summary: "已集中整理雙軌研究目的、分支規則、證據原則與安全邊界。", status: "文件已建立", kind: "卷首文件", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/05_NUXT_SQLITE/FOREWORD.md", tags: ["Foreword", "Scope"] },
@@ -49,7 +49,7 @@ export const researchMap = {
           { title: "舊功能遷移矩陣", summary: "舊 Launcher API 對應新模組、遷移優先級與正式切換閘門。", status: "提案草案", kind: "遷移規劃", url: "https://github.com/KaraChicken/DDTank41/blob/AI-KNOWLEDGE/05_NUXT_SQLITE/MIGRATION_MATRIX.md", tags: ["Migration", "Compatibility"] }
         ]},
         { name: "03 · 下一階段驗證工作", nodes: [
-          { title: "N0 PoC：SQLite 基礎能力", summary: "待建立 Nuxt skeleton、driver 比較、migration、WAL、foreign keys、busy timeout、backup/restore 與寫入 benchmark。", status: "待展開", kind: "PoC 工作包", url: "https://github.com/KaraChicken/DDTank41/tree/AI-KNOWLEDGE/05_NUXT_SQLITE", tags: ["Driver", "WAL", "Benchmark"] },
+          { title: "N0 PoC：SQLite 基礎能力", summary: "Nuxt 4 skeleton 與靜態產生流程已建立；SQLite driver、migration、WAL、foreign keys、busy timeout、backup/restore 與寫入 benchmark 仍待 PoC。", status: "待展開", kind: "PoC 工作包", url: "https://github.com/KaraChicken/DDTank41/tree/AI-KNOWLEDGE/05_NUXT_SQLITE", tags: ["Driver", "WAL", "Benchmark"] },
           { title: "契約與整合測試", summary: "待以隔離測試資料驗證舊登入、角色查詢、CreateLogin 及新舊 DTO mapping；不接正式帳務。", status: "待展開", kind: "驗證工作包", url: "https://github.com/KaraChicken/DDTank41/tree/AI-KNOWLEDGE/05_NUXT_SQLITE", tags: ["Contract tests", "Sandbox"] }
         ]}
       ]
