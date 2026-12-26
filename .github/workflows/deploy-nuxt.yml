@@ -36,10 +36,19 @@ jobs:
         env:
           NUXT_DB_PATH: ${{ runner.temp }}/ddtank-auth-test.sqlite
           NUXT_APP_BASE_URL: /
+          NUXT_GAME_LOGIN_URL: http://127.0.0.1:4001/CreateLogin.aspx
+          NUXT_GAME_LOGIN_KEY: test-login-key
+          NUXT_GAME_CONFIG_URL: http://127.0.0.1:4001/config.xml
+          NUXT_GAME_SWF_URL: http://127.0.0.1:3000/flash/Loading.swf
+          NUXT_GAME_SOCKET_PROXY_PUBLIC_URL: ws://127.0.0.1:3001
+          NUXT_GAME_SOCKET_PROXY_SECRET: test-proxy-secret
+          NUXT_GAME_SOCKET_TARGETS: '[{"id":"ci-game","host":"127.0.0.1","port":9500}]'
         run: |
+          node scripts/mock-game-login.mjs > "${{ runner.temp }}/mock-game-login.log" 2>&1 &
+          MOCK_PID=$!
           npm run dev -- --host 127.0.0.1 > "${{ runner.temp }}/nuxt-auth-test.log" 2>&1 &
           SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          trap 'kill "$SERVER_PID" "$MOCK_PID" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 60); do
             if curl --silent --fail http://127.0.0.1:3000/api/health > /dev/null; then
               break
