@@ -64,6 +64,7 @@ jobs:
             exit 1
           }
           node scripts/test-auth.mjs
+          node scripts/test-game-socket-proxy.mjs
       - name: Generate static site
         working-directory: Nuxt
         run: npm run generate
