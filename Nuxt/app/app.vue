@@ -1,6 +1,10 @@
+<script setup lang="ts">
+const route = useRoute()
+</script>
+
 <template>
   <div>
-    <header class="site-header">
+    <header v-if="route.path !== '/'" class="site-header">
       <NuxtLink class="brand" to="/">DDTank41 <span>Nuxt</span></NuxtLink>
       <nav class="site-nav" aria-label="主要導覽">
         <NuxtLink to="/" class="nav-link">首頁</NuxtLink>
