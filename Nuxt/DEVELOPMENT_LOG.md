@@ -184,3 +184,5 @@
 - This creates a username-claim/takeover risk if the new registration system is allowed to issue game tickets against a real legacy player database before old-account migration or ownership linking is implemented.
 - Added `NUXT_GAME_LAUNCH_ENABLED`, default `false`. The real game launch API remains disabled unless explicitly enabled. CI sets it to `true` only while using the isolated mock CreateLogin endpoint and a local TCP echo target.
 - Do not enable this flag against real legacy data until the migration/linking and username-collision policy has been implemented and verified.
+
+- Follow-up GitHub Actions run #63 (`51983624435`) passed after the gate was added: Nuxt typecheck, all account/game-launch integration tests, WebSocket-to-TCP echo test, static generation, and publish to `dist` all succeeded. The CI workflow explicitly sets `NUXT_GAME_LAUNCH_ENABLED=true` only with mock services; the default runtime config remains disabled.
