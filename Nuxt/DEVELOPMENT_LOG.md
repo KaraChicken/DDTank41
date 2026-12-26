@@ -177,3 +177,10 @@
 - The legacy C# projects are not compiled by the current Node.js workflow. The C# changes have been compared against their prior source and checked for intended control-flow preservation, but still require a Windows/.NET Framework build and live integration test.
 - Real Codespaces runtime configuration is still required: deployed `CreateLogin.aspx` URL, matching `LoginKey`, browser-accessible config.xml with correct resource/API URLs, exact game server host/port values, WebSocket proxy public URL, allowed frontend Origin, and proxy secret.
 - GitHub Pages remains static-only and cannot run Nitro APIs, persistent SQLite, or the WebSocket-to-TCP proxy. Real account/game operation requires the Nuxt Node runtime, persistent database storage, and proxy process to run in a server environment such as the intended Codespaces test setup or a later persistent host.
+
+
+### Account ownership safety gate
+- Further inspection confirmed that the legacy role-list/login path identifies player records by username, while the new Nuxt SQLite account table is not yet linked to the legacy Membership account namespace.
+- This creates a username-claim/takeover risk if the new registration system is allowed to issue game tickets against a real legacy player database before old-account migration or ownership linking is implemented.
+- Added `NUXT_GAME_LAUNCH_ENABLED`, default `false`. The real game launch API remains disabled unless explicitly enabled. CI sets it to `true` only while using the isolated mock CreateLogin endpoint and a local TCP echo target.
+- Do not enable this flag against real legacy data until the migration/linking and username-collision policy has been implemented and verified.
