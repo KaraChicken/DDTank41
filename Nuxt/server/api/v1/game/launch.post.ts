@@ -50,6 +50,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const config = useRuntimeConfig(event)
+  if (config.gameLaunchEnabled !== true) {
+    throw createError({ statusCode: 503, statusMessage: '遊戲入口尚未啟用；請先完成舊會員帳號遷移或綁定驗證。' })
+  }
   if (!config.gameLoginUrl || !config.gameLoginKey || !config.gameConfigUrl || !config.gameSocketProxyPublicUrl || !config.gameSocketProxySecret || !config.gameSocketTargets) {
     throw createError({ statusCode: 503, statusMessage: '遊戲登入服務尚未完成設定，會員登入功能不受影響。' })
   }
