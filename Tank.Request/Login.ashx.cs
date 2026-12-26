@@ -52,8 +52,8 @@ namespace Tank.Request
                 {
                     return;
                 }
-                string name = strList[0];
-                string pwd = strList[1];
+                string name = strList[0].Trim().ToLowerInvariant();
+                string pwd = strList[1].Trim().ToLowerInvariant();
                 string newPwd = strList[2];
                 string nickname = strList[3];
                 //if (PlayerManager.Login(name, pwd))
