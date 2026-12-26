@@ -39,13 +39,15 @@ namespace Tank.Flash
       
         protected void Page_Load(object sender, EventArgs e)
         {
-            if ((Session["username"] == null) && string.IsNullOrEmpty(Session["username"].ToString()))
+            if (Session["username"] == null || string.IsNullOrEmpty(Session["username"].ToString()))
             {
                 Response.Redirect(LoginOnUrl, false);
+                return;
             }
-            else if (!LoadingManager.Login(Session["username"].ToString(), Session["password"].ToString()))
+            if (Session["password"] == null || !LoadingManager.Login(Session["username"].ToString(), Session["password"].ToString()))
             {
                 Response.Redirect(LoginOnUrl, false);
+                return;
             }
             string result = "";
             try
