@@ -9,7 +9,7 @@ interface SocketProxy {
 
 interface Props {
   user: string
-  key: string
+  gameKey: string
   swfUrl: string
   configUrl: string
   socketProxy: SocketProxy[]
@@ -81,7 +81,7 @@ onMounted(async () => {
       url: props.swfUrl,
       parameters: {
         user: props.user,
-        key: props.key,
+        key: props.gameKey,
         config: props.configUrl,
       },
       socketProxy: props.socketProxy,
