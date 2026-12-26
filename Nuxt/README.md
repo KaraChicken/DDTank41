@@ -33,6 +33,12 @@ Generate the static site locally with `npm run generate`. The generated static o
 
 The shared top-right navigation provides access to the research map.
 
+## GitHub Codespaces Node.js test environment
+
+See [CODESPACES.md](CODESPACES.md) for creating a Node.js 22 Codespace on `DDT-For-JS`, starting Nuxt, and testing the SQLite-backed account APIs. The Codespaces configuration forwards port 3000 privately and stores the disposable test database under `Nuxt/.data/`.
+
+The account API is a new-system test slice. It does not yet establish compatibility with legacy Membership, Player, Center.Server, or the Flash login protocol.
+
 ## SQLite and server API
 
 The first server-side vertical slice uses `better-sqlite3`, versioned SQL migrations, a server-only repository, and Nitro API handlers. See [server runtime documentation](server/README.md).
