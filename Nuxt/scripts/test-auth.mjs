@@ -54,7 +54,7 @@ const gameLaunch = await request('/api/v1/game/launch', {
   method: 'POST',
   cookie: registrationCookie,
 })
-assert.equal(gameLaunch.response.status, 200, 'Issue a temporary game launch ticket')
+assert.equal(gameLaunch.response.status, 200, `Issue a temporary game launch ticket: ${JSON.stringify(gameLaunch.data)}`)
 assert.equal(gameLaunch.data?.data?.user, username.toLowerCase())
 assert.match(gameLaunch.data?.data?.key || '', /^[0-9A-F-]{36}$/)
 assert.equal(gameLaunch.data?.data?.configUrl, process.env.NUXT_GAME_CONFIG_URL)
