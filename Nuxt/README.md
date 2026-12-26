@@ -14,7 +14,7 @@ The detailed execution plan and current findings are in [MIGRATION_MAP.md](MIGRA
 
 ## SWF and Ruffle boundary
 
-The original SWF game is not being rewritten or refactored. Ruffle is the runtime used to load and execute the existing SWF. Nuxt provides the platform shell, pages, account/admin interfaces, and integration; the backend provides business logic and data access. Only the necessary loading/configuration and communication bridge between these components will be implemented. The legacy Flash client protocol must be investigated rather than assumed to be interchangeable with ordinary JSON APIs.
+The original SWF game is not being rewritten or refactored. Ruffle is the runtime used to load and execute the existing SWF. Nuxt provides the platform shell, pages, account/admin interfaces, and integration; the backend provides business logic and data access. The Nuxt game page now embeds Ruffle and loads the original `Loading.swf`. A server-side launch API issues the legacy temporary game credential; a separate Node WebSocket-to-TCP proxy supports the SWF's raw game socket. The SWF remains unchanged. Real service configuration and end-to-end browser verification are still required; see [GAME_RUNTIME.md](GAME_RUNTIME.md).
 
 ## Local Nuxt development
 
@@ -28,16 +28,17 @@ Generate the static site locally with `npm run generate`. The generated static o
 
 ## Routes
 
-- `/`: modernization entry page.
+- `/`: Traditional Chinese account login and registration.
+- `/game`: authenticated game page embedding the original SWF through Ruffle.
 - `/map`: componentized research atlas imported from the former map branch.
 
 The shared top-right navigation provides access to the research map.
 
 ## GitHub Codespaces Node.js test environment
 
-See [CODESPACES.md](CODESPACES.md) for creating a Node.js 22 Codespace on `DDT-For-JS`, starting Nuxt, and testing the SQLite-backed account APIs. The Codespaces configuration forwards port 3000 privately and stores the disposable test database under `Nuxt/.data/`.
+See [CODESPACES.md](CODESPACES.md) for creating a Node.js 22 Codespace on `DDT-For-JS`, starting Nuxt and the optional Ruffle TCP proxy, and testing the SQLite-backed account APIs. The Codespaces configuration forwards port 3000 privately and port 3001 for the WebSocket proxy. Runtime variables are documented in [GAME_RUNTIME.md](GAME_RUNTIME.md).
 
-The account API is a new-system test slice. It does not yet establish compatibility with legacy Membership, Player, Center.Server, or the Flash login protocol.
+The account API and legacy temporary-ticket bridge have CI coverage using a mock login endpoint. This does not yet establish live compatibility with a deployed Membership/Player/Center.Server backend or successful Ruffle gameplay.
 
 ## SQLite and server API
 
