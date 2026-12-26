@@ -32,7 +32,7 @@
 - `/api/v1/auth/me`：讀取目前 Session 的帳號。
 - `/api/v1/auth/logout`：撤銷目前 Session。
 - `/game`：登入後的遊戲頁面，使用 Ruffle 載入原版 `Loading.swf`。
-- `/api/v1/game/launch`：驗證網站 Session，向舊遊戲登入服務取得臨時遊戲憑證，並簽發短效 socket proxy ticket。
+- `/api/v1/game/launch`：驗證網站 Session，向舊遊戲登入服務取得臨時遊戲憑證，並簽發有效期 8 小時的 socket proxy ticket。
 
 SQLite 測試資料預設位於 `Nuxt/.data/ddtank.sqlite`，此目錄已加入 Git 忽略清單，不會被提交。請勿在測試帳號使用真實密碼，也不要把資料庫檔案或憑證提交到 Git。
 
