@@ -58,7 +58,7 @@ namespace Tank.Request
                 string nickname = strList[3];
                 //if (PlayerManager.Login(name, pwd))
                 //if (PlayerManager.Login(name, pwd/*.ToUpper()*/)/* || ValidDate == "1"*/)
-                if(true)
+                if (PlayerManager.Login(name, pwd))
                 {
                     //if (true)
                     //{
