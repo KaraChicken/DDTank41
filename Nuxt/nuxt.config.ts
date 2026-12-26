@@ -5,7 +5,14 @@ export default defineNuxtConfig({
   app: { baseURL: process.env.NUXT_APP_BASE_URL || '/DDTank41/' },
   runtimeConfig: {
     databasePath: '.data/ddtank.sqlite',
+    gameLoginUrl: '',
+    gameLoginKey: '',
+    gameConfigUrl: '',
+    gameSwfUrl: '',
+    gameSocketProxyPublicUrl: '',
+    gameSocketProxySecret: '',
+    gameSocketTargets: '',
   },
-  nitro: { prerender: { routes: ['/', '/map'] } },
+  nitro: { prerender: { routes: ['/', '/map', '/game'] } },
   typescript: { strict: true, typeCheck: true },
 })
