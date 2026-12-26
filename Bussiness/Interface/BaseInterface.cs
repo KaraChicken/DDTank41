@@ -234,9 +234,17 @@ namespace Bussiness.Interface
 				if (!string.IsNullOrEmpty(str))
 				{
 					string[] strArray = content.Split('|');
-					if (strArray.Length > 3)
+					if (strArray.Length == 6 && strArray[2] == "srv" && strArray[3] == "login")
 					{
-						if (md5(strArray[0] + strArray[1] + strArray[2] + str) == strArray[3].ToLower())
+						if (md5(strArray[0] + strArray[1] + strArray[4] + str) == strArray[5].ToLowerInvariant())
+						{
+							return strArray;
+						}
+						result = 5;
+					}
+					else if (strArray.Length > 3)
+					{
+						if (md5(strArray[0] + strArray[1] + strArray[2] + str) == strArray[3].ToLowerInvariant())
 						{
 							return strArray;
 						}
