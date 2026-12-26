@@ -145,3 +145,35 @@
 - The first Actions run for the account implementation reached Nuxt static generation and failed on strict TypeScript checks in `server/utils/auth.ts`: `parts[1]` and `parts[2]` were possibly undefined.
 - Added explicit guards for both parsed scrypt fields; strict type checking remains enabled.
 - Updated the existing Nuxt workflow to run `npm run typecheck` before `npm run generate`. A fresh workflow run is pending; no successful build is claimed yet.
+
+
+## 2026-12-26 — Legacy game login repair and Ruffle launch integration
+
+### Legacy login chain repairs
+- Restored the actual temporary credential check in `Tank.Request/Login.ashx.cs`: the unconditional `if (true)` bypass is replaced with `PlayerManager.Login(name, pwd)`.
+- Reconciled the six-field payload emitted by `Tank.Flash/LoginGame.aspx.cs` (`name|password|srv|login|timestamp|signature`) with `BaseInterface.UnEncryptLogin`. The previous validator expected the signature in field 4 and could not validate the current six-field sender format. The existing four-field validation path remains supported.
+- Normalized the game username and temporary password consistently with `CreateLogin.aspx.cs`, which stores both in lowercase; the Flash launch key remains uppercase as in the legacy launcher, and the HTTP login handler normalizes it before checking.
+- Corrected null Session checks and added early returns in the old Flash launch/player pages so failed session validation cannot continue into game-ticket generation or page rendering.
+- Preserved the existing Flash character workflow: the SWF still chooses nickname and sex and calls `VisualizeRegister.ashx`; these fields were not moved into the Nuxt registration form.
+
+### Nuxt / Ruffle implementation
+- Added `POST /api/v1/game/launch`: requires an authenticated Nuxt account, signs the six-field legacy login ticket, calls the configured `CreateLogin.aspx`, and returns a temporary game key only after the legacy endpoint responds with `0`.
+- Added the `/game` page and `GameRuffle.vue`. Successful login and registration navigate to the game page; Ruffle loads the original `Loading.swf` with user/key/config parameters and the legacy script-access behavior.
+- Added a Node.js WebSocket-to-TCP proxy using a strict server-side host/port allowlist, an Origin allowlist, and short-lived HMAC tickets. This bridges the browser WebSocket transport to the SWF's raw TCP game connection.
+- The deployment workflow stages the original `Source Flash/FlashSV1` runtime assets into `Nuxt/public/flash`, excluding the checked-in config.xml because it contains local development addresses. The generated `dist` branch contains `game/index.html`, `flash/Loading.swf`, `flash/Launcher.swf`, and 262 Flash asset files. SWF source and binary content were not modified.
+- Added `GAME_RUNTIME.md`, updated the Codespaces guide, added an ignored local `.env` and a safe `.env.example`.
+
+### Verification
+- GitHub Actions run #58 (`51983008498`) succeeded on Node.js 22.12:
+  - Nuxt/server typecheck passed.
+  - Existing account tests passed (registration validation, registration/session, duplicate rejection, bad password, username login, email login, session lookup, logout).
+  - Authenticated game launch ticket and HMAC socket-proxy configuration test passed against a mock legacy endpoint.
+  - WebSocket-to-TCP proxy echo round-trip test passed against a local TCP echo server.
+  - Nuxt static generation and publish to `dist` succeeded.
+- Verified the published `dist` tree contains `game/index.html`, `flash/Loading.swf` (188,475 bytes), `flash/Launcher.swf`, and 262 files under `flash/`.
+
+### Outstanding validation / deployment boundaries
+- The CI tests use a mock CreateLogin endpoint and local TCP echo server. They do not prove that the real legacy Tank.Request service accepts the credential, that the live Center.Server list matches the configured proxy targets, or that the original SWF completes gameplay under Ruffle in a real browser.
+- The legacy C# projects are not compiled by the current Node.js workflow. The C# changes have been compared against their prior source and checked for intended control-flow preservation, but still require a Windows/.NET Framework build and live integration test.
+- Real Codespaces runtime configuration is still required: deployed `CreateLogin.aspx` URL, matching `LoginKey`, browser-accessible config.xml with correct resource/API URLs, exact game server host/port values, WebSocket proxy public URL, allowed frontend Origin, and proxy secret.
+- GitHub Pages remains static-only and cannot run Nitro APIs, persistent SQLite, or the WebSocket-to-TCP proxy. Real account/game operation requires the Nuxt Node runtime, persistent database storage, and proxy process to run in a server environment such as the intended Codespaces test setup or a later persistent host.
