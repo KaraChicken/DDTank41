@@ -21,7 +21,7 @@ Nuxt 負責會員登入與遊戲入口；原版遊戲仍由 `Source Flash/FlashS
 | `NUXT_GAME_CONFIG_URL` | 可由瀏覽器讀取的遊戲 `config.xml` 完整網址 |
 | `NUXT_GAME_SWF_URL` | 可選；預設使用 Nuxt baseURL 下的 `flash/Loading.swf` |
 | `NUXT_GAME_SOCKET_PROXY_PUBLIC_URL` | 瀏覽器可連線的 WebSocket proxy base URL，例如 `wss://<codespace>-3001.app.github.dev` |
-| `NUXT_GAME_SOCKET_PROXY_SECRET` | Nuxt API 與 TCP proxy 共用的 HMAC secret |
+| `NUXT_GAME_SOCKET_PROXY_SECRET` | Nuxt API 與 TCP proxy 共用的 HMAC secret（proxy ticket 有效期 8 小時） |
 | `NUXT_GAME_SOCKET_TARGETS` | 遊戲伺服器 TCP allowlist，JSON array，格式見下方 |
 | `NUXT_GAME_SOCKET_ALLOWED_ORIGINS` | 允許連線至 proxy 的前端 Origin，以逗號分隔 |
 | `NUXT_GAME_SOCKET_PORT` | Proxy 監聽埠，預設 `3001` |
