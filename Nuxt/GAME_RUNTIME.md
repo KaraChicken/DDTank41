@@ -39,6 +39,16 @@ host/port 必須與 SWF 從舊系統 ServerList 取得的值完全相同。id �
 
 ## Codespaces 測試
 
+在 Nuxt 目錄先複製範例環境檔並填入實際服務資訊（`.env` 已加入 Git 忽略清單）：
+
+```bash
+cp .env.example .env
+# 編輯 .env，填入真實服務 URL、LoginKey、伺服器 host/port 與 Codespaces Origin
+set -a
+source .env
+set +a
+```
+
 在 Nuxt 目錄安裝相依套件後，分別在兩個終端機啟動：
 
 ```bash
