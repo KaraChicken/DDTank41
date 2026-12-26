@@ -8,10 +8,12 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "typecheck": "nuxt typecheck",
-    "dev:codespaces": "nuxt dev --host 0.0.0.0"
+    "dev:codespaces": "nuxt dev --host 0.0.0.0",
+    "game:socket-proxy": "node scripts/game-socket-proxy.mjs"
   },
   "dependencies": {
-    "better-sqlite3": "^12.2.0"
+    "better-sqlite3": "^12.2.0",
+    "ws": "^8.18.3"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
