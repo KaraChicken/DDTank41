@@ -15,6 +15,8 @@
     cd Nuxt
     npm run dev:codespaces
 
+請先在 `Nuxt/` 複製 `.env.example` 為 `.env`，填妥實際遊戲服務設定。`.env` 已被 Git 忽略，不要把 LoginKey 或 proxy secret 提交到 repository。每個終端機啟動服務前先執行 `set -a; source .env; set +a`，再啟動對應服務。若 Codespaces 已自動啟動 Nuxt，填妥 `.env` 後需重新啟動 Nuxt 才會載入新設定。
+
 遊戲 TCP proxy 需在第二個終端機啟動：
 
     cd Nuxt
