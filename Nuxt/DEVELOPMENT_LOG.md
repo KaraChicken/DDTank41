@@ -159,7 +159,7 @@
 ### Nuxt / Ruffle implementation
 - Added `POST /api/v1/game/launch`: requires an authenticated Nuxt account, signs the six-field legacy login ticket, calls the configured `CreateLogin.aspx`, and returns a temporary game key only after the legacy endpoint responds with `0`.
 - Added the `/game` page and `GameRuffle.vue`. Successful login and registration navigate to the game page; Ruffle loads the original `Loading.swf` with user/key/config parameters and the legacy script-access behavior.
-- Added a Node.js WebSocket-to-TCP proxy using a strict server-side host/port allowlist, an Origin allowlist, and short-lived HMAC tickets. This bridges the browser WebSocket transport to the SWF's raw TCP game connection.
+- Added a Node.js WebSocket-to-TCP proxy using a strict server-side host/port allowlist, an Origin allowlist, and 8-hour HMAC tickets. This bridges the browser WebSocket transport to the SWF's raw TCP game connection.
 - The deployment workflow stages the original `Source Flash/FlashSV1` runtime assets into `Nuxt/public/flash`, excluding the checked-in config.xml because it contains local development addresses. The generated `dist` branch contains `game/index.html`, `flash/Loading.swf`, `flash/Launcher.swf`, and 262 Flash asset files. SWF source and binary content were not modified.
 - Added `GAME_RUNTIME.md`, updated the Codespaces guide, added an ignored local `.env` and a safe `.env.example`.
 
