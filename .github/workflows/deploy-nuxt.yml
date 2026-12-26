@@ -2,7 +2,7 @@ name: Build Nuxt and publish static site to dist
 on:
   push:
     branches: [DDT-For-JS]
-    paths: ["Nuxt/app/**", "Nuxt/server/**", "Nuxt/nuxt.config.ts", "Nuxt/package.json", "Nuxt/package-lock.json", "Nuxt/tsconfig.json", ".github/workflows/deploy-nuxt.yml"]
+    paths: ["Nuxt/app/**", "Nuxt/server/**", "Nuxt/scripts/**", "Nuxt/nuxt.config.ts", "Nuxt/package.json", "Nuxt/package-lock.json", "Nuxt/tsconfig.json", ".github/workflows/deploy-nuxt.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -26,6 +26,30 @@ jobs:
       - name: Type-check Nuxt and server code
         working-directory: Nuxt
         run: npm run typecheck
+      - name: Test authentication API with temporary SQLite database
+        working-directory: Nuxt
+        env:
+          NUXT_DB_PATH: ${{ runner.temp }}/ddtank-auth-test.sqlite
+          NUXT_APP_BASE_URL: /
+        run: |
+          npm run dev -- --host 127.0.0.1 > "${{ runner.temp }}/nuxt-auth-test.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3000/api/health > /dev/null; then
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat "${{ runner.temp }}/nuxt-auth-test.log"
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --silent --fail http://127.0.0.1:3000/api/health > /dev/null || {
+            cat "${{ runner.temp }}/nuxt-auth-test.log"
+            exit 1
+          }
+          node scripts/test-auth.mjs
       - name: Generate static site
         working-directory: Nuxt
         run: npm run generate
