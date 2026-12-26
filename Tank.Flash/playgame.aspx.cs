@@ -78,7 +78,7 @@ namespace Tank.Flash
                     Response.Redirect(LoginOnUrl, false);
                     return;
                 }
-                if (!string.Equals(Request["user"], Session["username"].ToString(), StringComparison.Ordinal))
+                if (!string.Equals(Request["user"], Session["username"].ToString(), StringComparison.OrdinalIgnoreCase))
                 {
                     Response.Redirect(LoginOnUrl, false);
                     return;
