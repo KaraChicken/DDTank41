@@ -5,12 +5,18 @@
   "postCreateCommand": "cd Nuxt && npm install --no-audit --no-fund",
   "postStartCommand": "cd Nuxt && (npm run dev:codespaces > /tmp/ddtank-nuxt.log 2>&1 &)",
   "forwardPorts": [
-    3000
+    3000,
+    3001
   ],
   "portsAttributes": {
     "3000": {
       "label": "DDTank41 Nuxt + Node.js API",
       "onAutoForward": "openBrowser",
+      "visibility": "private"
+    },
+    "3001": {
+      "label": "DDTank41 Ruffle TCP WebSocket proxy",
+      "onAutoForward": "notify",
       "visibility": "private"
     }
   },
