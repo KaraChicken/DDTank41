@@ -42,6 +42,6 @@ Codespaces 停止後，開發伺服器不再對外提供服務；重新啟動後
 
 ## 功能邊界
 
-Nuxt 已加入舊版 `CreateLogin.aspx` 六段簽章橋接、Ruffle 播放頁，以及將 WebSocket 轉送至 allowlist TCP 遊戲伺服器的 Node proxy。舊 C# 登入端也已修正簽章格式、臨時密碼大小寫與登入驗證。這些程式碼尚未以實際遊戲服務完成端對端驗收；必須先填妥 `GAME_RUNTIME.md` 所列的舊服務 URL、LoginKey、可用 config.xml、實際伺服器 IP／Port 及 Codespaces WebSocket URL。CI 目前只用 mock CreateLogin 與 TCP echo server 驗證橋接邏輯，不代表已連上真實遊戲或完成 Ruffle SWF 相容性測試。
+Nuxt 已加入舊版 `CreateLogin.aspx` 六段簽章橋接、Ruffle 播放頁，以及將 WebSocket 轉送至 allowlist TCP 遊戲伺服器的 Node proxy。舊 C# 登入端也已修正簽章格式、臨時密碼大小寫與登入驗證。這些程式碼尚未以實際遊戲服務完成端對端驗收；必須先填妥 `GAME_RUNTIME.md` 所列的舊服務 URL、LoginKey、可用 config.xml、實際伺服器 IP／Port 及 Codespaces WebSocket URL。`NUXT_GAME_LAUNCH_ENABLED` 預設為 `false`；在確認舊會員帳號遷移／綁定規則前，不可對真實舊遊戲資料庫開啟，以免使用者註冊既有 username 後冒用舊角色。CI 只在 mock CreateLogin 與 TCP echo server 中暫時啟用此功能，不代表已連上真實遊戲或完成 Ruffle SWF 相容性測試。
 
 Codespaces 是開發測試環境，不保證持續在線，也不作為正式玩家 API 主機。GitHub Pages 仍只負責靜態網站輸出。
