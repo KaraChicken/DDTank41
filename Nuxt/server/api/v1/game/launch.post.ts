@@ -52,6 +52,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: '遊戲登入服務尚未完成設定，會員登入功能不受影響。' })
   }
 
+  const targets = readSocketTargets(config.gameSocketTargets)
   const username = account.username.trim().toLowerCase()
   const temporaryPassword = randomUUID()
   const timestamp = Math.floor(Date.now() / 1000).toString()
@@ -86,7 +87,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 502, statusMessage: '遊戲服務未能建立臨時登入憑證。' })
   }
 
-  const targets = readSocketTargets(config.gameSocketTargets)
   const expires = Math.floor(Date.now() / 1000) + 15 * 60
   const socketProxy = targets.map((target) => {
     const signature = createHmac('sha256', config.gameSocketProxySecret)
