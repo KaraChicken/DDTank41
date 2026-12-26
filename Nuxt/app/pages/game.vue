@@ -84,7 +84,7 @@ onMounted(launchGame)
       <GameRuffle
         v-else-if="launch"
         :user="launch.user"
-        :key="launch.key"
+        :game-key="launch.key"
         :swf-url="launch.swfUrl"
         :config-url="launch.configUrl"
         :socket-proxy="launch.socketProxy"
