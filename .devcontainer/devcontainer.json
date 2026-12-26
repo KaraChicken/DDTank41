@@ -4,7 +4,9 @@
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
   "postCreateCommand": "cd Nuxt && npm install --no-audit --no-fund",
   "postStartCommand": "cd Nuxt && (npm run dev:codespaces > /tmp/ddtank-nuxt.log 2>&1 &)",
-  "forwardPorts": [3000],
+  "forwardPorts": [
+    3000
+  ],
   "portsAttributes": {
     "3000": {
       "label": "DDTank41 Nuxt + Node.js API",
@@ -13,7 +15,6 @@
     }
   },
   "containerEnv": {
-    "NUXT_APP_BASE_URL": "/",
-    "NUXT_DB_PATH": "/workspaces/DDTank41/Nuxt/.data/ddtank.sqlite"
+    "NUXT_APP_BASE_URL": "/"
   }
 }
