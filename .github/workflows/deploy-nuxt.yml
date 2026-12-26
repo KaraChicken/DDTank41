@@ -2,7 +2,7 @@ name: Build Nuxt and publish static site to dist
 on:
   push:
     branches: [DDT-For-JS]
-    paths: ["Nuxt/app/**", "Nuxt/server/**", "Nuxt/scripts/**", "Nuxt/nuxt.config.ts", "Nuxt/package.json", "Nuxt/package-lock.json", "Nuxt/tsconfig.json", ".github/workflows/deploy-nuxt.yml"]
+    paths: ["Nuxt/app/**", "Nuxt/server/**", "Nuxt/scripts/**", "Source Flash/FlashSV1/**", "Nuxt/nuxt.config.ts", "Nuxt/package.json", "Nuxt/package-lock.json", "Nuxt/tsconfig.json", ".github/workflows/deploy-nuxt.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,6 +20,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22.12"
+      - name: Stage original Flash assets for Ruffle
+        run: |
+          mkdir -p Nuxt/public/flash
+          cp -R "Source Flash/FlashSV1/." Nuxt/public/flash/
+          rm -f Nuxt/public/flash/config.xml
       - name: Install dependencies
         working-directory: Nuxt
         run: npm install --no-audit --no-fund
