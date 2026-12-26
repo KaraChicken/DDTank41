@@ -59,7 +59,7 @@ function rejectUpgrade(socket, status, message) {
 function isValidTicket(id, expiresValue, signature) {
   const expires = Number(expiresValue)
   const now = Math.floor(Date.now() / 1000)
-  if (!Number.isInteger(expires) || expires <= now || expires > now + 20 * 60) return false
+  if (!Number.isInteger(expires) || expires <= now || expires > now + 9 * 60 * 60) return false
   if (typeof signature !== 'string') return false
 
   const expected = createHmac('sha256', secret)
