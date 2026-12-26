@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { getRequestURL } from 'h3'
-import { getAuthenticatedAccount } from '../../../../utils/auth'
+import { getAuthenticatedAccount } from '../../../utils/auth'
 
 interface GameSocketTarget {
   id: string
