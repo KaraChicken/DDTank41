@@ -52,7 +52,7 @@ namespace Tank.Flash
             string result = "";
             try
             {
-                string name = Session["username"].ToString();
+                string name = Session["username"].ToString().Trim().ToLowerInvariant();
                 string password = Guid.NewGuid().ToString();
                 string time = BaseInterface.ConvertDateTimeInt(DateTime.Now).ToString();
                 string key = string.Empty;
