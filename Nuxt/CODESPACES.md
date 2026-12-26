@@ -7,7 +7,7 @@
 1. 在 GitHub 開啟 KaraChicken/DDTank41。
 2. 切換到 `DDT-For-JS` 分支。
 3. 點選 Code → Codespaces → Create codespace on DDT-For-JS。
-4. Codespaces 會依據根目錄的 `.devcontainer/devcontainer.json` 使用 Node.js 22 開發容器、安裝 Nuxt 相依套件，並啟動 Nuxt 開發伺服器。
+4. Codespaces 會依據根目錄的 `.devcontainer/devcontainer.json` 使用 Node.js 22 開發容器、安裝 Nuxt 相依套件，並啟動 Nuxt 開發伺服器。埠 3000（網站）與 3001（遊戲 WebSocket proxy）會自動轉發，預設皆為 Private。
 5. 開啟自動轉發的 3000 埠。該埠預設為 Private，只有獲授權的使用者可以存取。
 
 若伺服器沒有自動啟動，可在 Codespaces 終端機執行：
@@ -20,7 +20,7 @@
     cd Nuxt
     npm run game:socket-proxy
 
-啟動前必須設定遊戲登入、遊戲 config.xml、TCP 目標 allowlist、WebSocket 公開網址、proxy HMAC secret 與允許的前端 Origin。完整變數與格式見 [GAME_RUNTIME.md](GAME_RUNTIME.md)。
+啟動前必須設定遊戲登入、遊戲 config.xml、TCP 目標 allowlist、WebSocket 公開網址、proxy HMAC secret 與允許的前端 Origin。遊戲測試時，請在 Codespaces Ports 面板將 3001 設為 Public，並把 3000 的實際 HTTPS Origin 加入 allowlist；3000 網站埠維持 Private。Proxy 同時要求短效 HMAC ticket 和 Origin allowlist。完整變數與格式見 [GAME_RUNTIME.md](GAME_RUNTIME.md)。
 ## 測試端點
 
 - `/`：繁體中文登入／註冊頁面。
