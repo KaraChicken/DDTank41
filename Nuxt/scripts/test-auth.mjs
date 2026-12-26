@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 
 const baseUrl = process.env.AUTH_TEST_BASE_URL || 'http://127.0.0.1:3000'
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
@@ -46,6 +47,28 @@ const meAfterRegister = await request('/api/v1/auth/me', { cookie: registrationC
 assert.equal(meAfterRegister.response.status, 200)
 assert.equal(meAfterRegister.data?.data?.account?.email, email, 'Registration should create an authenticated session')
 
+const unauthenticatedGameLaunch = await request('/api/v1/game/launch', { method: 'POST' })
+assert.equal(unauthenticatedGameLaunch.response.status, 401, 'Reject game launch without a website session')
+
+const gameLaunch = await request('/api/v1/game/launch', {
+  method: 'POST',
+  cookie: registrationCookie,
+})
+assert.equal(gameLaunch.response.status, 200, 'Issue a temporary game launch ticket')
+assert.equal(gameLaunch.data?.data?.user, username.toLowerCase())
+assert.match(gameLaunch.data?.data?.key || '', /^[0-9A-F-]{36}$/)
+assert.equal(gameLaunch.data?.data?.configUrl, process.env.NUXT_GAME_CONFIG_URL)
+assert.equal(gameLaunch.data?.data?.swfUrl, process.env.NUXT_GAME_SWF_URL)
+assert.equal(gameLaunch.data?.data?.socketProxy?.[0]?.host, '127.0.0.1')
+assert.equal(gameLaunch.data?.data?.socketProxy?.[0]?.port, 9500)
+const socketProxyUrl = new URL(gameLaunch.data.data.socketProxy[0].proxyUrl)
+const ticketExpiry = socketProxyUrl.searchParams.get('expires')
+const expectedProxySignature = createHmac('sha256', process.env.NUXT_GAME_SOCKET_PROXY_SECRET)
+  .update('ci-game.' + ticketExpiry)
+  .digest('base64url')
+assert.equal(socketProxyUrl.pathname, '/ws/ci-game')
+assert.equal(socketProxyUrl.searchParams.get('signature'), expectedProxySignature)
+
 const duplicate = await request('/api/v1/auth/register', {
   method: 'POST',
   body: { username, email: `other-${email}`, password, passwordConfirm: password },
@@ -92,4 +115,5 @@ console.log('PASS: incorrect password rejection')
 console.log('PASS: login by username')
 console.log('PASS: login by email')
 console.log('PASS: session lookup')
+console.log('PASS: authenticated temporary game launch ticket and socket proxy configuration')
 console.log('PASS: logout and session invalidation')
