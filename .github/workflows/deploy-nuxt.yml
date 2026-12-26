@@ -36,6 +36,7 @@ jobs:
         env:
           NUXT_DB_PATH: ${{ runner.temp }}/ddtank-auth-test.sqlite
           NUXT_APP_BASE_URL: /
+          NUXT_GAME_LAUNCH_ENABLED: true
           NUXT_GAME_LOGIN_URL: http://127.0.0.1:4001/CreateLogin.aspx
           NUXT_GAME_LOGIN_KEY: test-login-key
           NUXT_GAME_CONFIG_URL: http://127.0.0.1:4001/config.xml
