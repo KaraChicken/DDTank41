@@ -15,6 +15,12 @@
     cd Nuxt
     npm run dev:codespaces
 
+遊戲 TCP proxy 需在第二個終端機啟動：
+
+    cd Nuxt
+    npm run game:socket-proxy
+
+啟動前必須設定遊戲登入、遊戲 config.xml、TCP 目標 allowlist、WebSocket 公開網址、proxy HMAC secret 與允許的前端 Origin。完整變數與格式見 [GAME_RUNTIME.md](GAME_RUNTIME.md)。
 ## 測試端點
 
 - `/`：繁體中文登入／註冊頁面。
@@ -23,6 +29,8 @@
 - `/api/v1/auth/login`：以帳號或電子郵件登入。
 - `/api/v1/auth/me`：讀取目前 Session 的帳號。
 - `/api/v1/auth/logout`：撤銷目前 Session。
+- `/game`：登入後的遊戲頁面，使用 Ruffle 載入原版 `Loading.swf`。
+- `/api/v1/game/launch`：驗證網站 Session，向舊遊戲登入服務取得臨時遊戲憑證，並簽發短效 socket proxy ticket。
 
 SQLite 測試資料預設位於 `Nuxt/.data/ddtank.sqlite`，此目錄已加入 Git 忽略清單，不會被提交。請勿在測試帳號使用真實密碼，也不要把資料庫檔案或憑證提交到 Git。
 
@@ -32,6 +40,6 @@ Codespaces 停止後，開發伺服器不再對外提供服務；重新啟動後
 
 ## 功能邊界
 
-這一階段建立的是 Nuxt 新系統的網站帳號與 Session 測試垂直切片，使用 SQLite、scrypt 密碼雜湊及 HttpOnly Cookie。它尚未完成與舊版 DDTank Membership、Player、Center.Server／Flash 登入協議的相容整合；不能把網站帳號註冊成功等同於舊遊戲角色已建立或能進入遊戲。
+Nuxt 已加入舊版 `CreateLogin.aspx` 六段簽章橋接、Ruffle 播放頁，以及將 WebSocket 轉送至 allowlist TCP 遊戲伺服器的 Node proxy。舊 C# 登入端也已修正簽章格式、臨時密碼大小寫與登入驗證。這些程式碼尚未以實際遊戲服務完成端對端驗收；必須先填妥 `GAME_RUNTIME.md` 所列的舊服務 URL、LoginKey、可用 config.xml、實際伺服器 IP／Port 及 Codespaces WebSocket URL。CI 目前只用 mock CreateLogin 與 TCP echo server 驗證橋接邏輯，不代表已連上真實遊戲或完成 Ruffle SWF 相容性測試。
 
 Codespaces 是開發測試環境，不保證持續在線，也不作為正式玩家 API 主機。GitHub Pages 仍只負責靜態網站輸出。
