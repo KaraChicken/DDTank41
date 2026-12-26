@@ -21,6 +21,7 @@ interface RuffleLoadOptions {
   socketProxy: SocketProxy[]
   autoplay: 'on'
   allowFullscreen: boolean
+  allowScriptAccess: boolean
 }
 
 interface RufflePlayerElement extends HTMLElement {
@@ -87,6 +88,7 @@ onMounted(async () => {
       socketProxy: props.socketProxy,
       autoplay: 'on',
       allowFullscreen: true,
+      allowScriptAccess: true,
     })
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '遊戲播放器載入失敗。'
