@@ -140,3 +140,8 @@
 - Email verification, CAPTCHA, production abuse controls/rate limiting, password reset, and integration with legacy game-character creation remain outstanding.
 - GitHub Pages remains static-only. The existing workflow does not deploy Nitro APIs or SQLite.
 - Build/typecheck and runtime API tests must be confirmed by a fresh Actions run and an actual Codespaces session before marking this slice verified.
+
+### Build feedback and follow-up
+- The first Actions run for the account implementation reached Nuxt static generation and failed on strict TypeScript checks in `server/utils/auth.ts`: `parts[1]` and `parts[2]` were possibly undefined.
+- Added explicit guards for both parsed scrypt fields; strict type checking remains enabled.
+- Updated the existing Nuxt workflow to run `npm run typecheck` before `npm run generate`. A fresh workflow run is pending; no successful build is claimed yet.
