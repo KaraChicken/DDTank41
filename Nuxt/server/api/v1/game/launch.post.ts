@@ -89,7 +89,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 502, statusMessage: '遊戲服務未能建立臨時登入憑證。' })
   }
 
-  const expires = Math.floor(Date.now() / 1000) + 15 * 60
+  const expires = Math.floor(Date.now() / 1000) + 8 * 60 * 60
   const socketProxy = targets.map((target) => {
     const signature = createHmac('sha256', config.gameSocketProxySecret)
       .update(target.id + '.' + expires)
