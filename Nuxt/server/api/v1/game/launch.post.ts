@@ -8,12 +8,14 @@ interface GameSocketTarget {
   port: number
 }
 
-function readSocketTargets(value: string): GameSocketTarget[] {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(value)
-  } catch {
-    throw createError({ statusCode: 503, statusMessage: '遊戲連線代理設定格式錯誤。' })
+function readSocketTargets(value: unknown): GameSocketTarget[] {
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw createError({ statusCode: 503, statusMessage: '遊戲連線代理設定格式錯誤。' })
+    }
   }
 
   if (!Array.isArray(parsed) || parsed.length === 0) {
