@@ -29,6 +29,7 @@ function readSocketTargets(value: string): GameSocketTarget[] {
       || ids.has(target.id)
       || typeof target.host !== 'string'
       || !/^[A-Za-z0-9.:-]+$/.test(target.host)
+      || typeof target.port !== 'number'
       || !Number.isInteger(target.port)
       || (target.port as number) < 1
       || (target.port as number) > 65535
