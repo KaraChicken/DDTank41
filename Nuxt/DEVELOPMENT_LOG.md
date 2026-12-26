@@ -122,3 +122,21 @@
 - The current Actions workflow builds Nuxt only (Node.js 22.12 / npm run generate); it does not compile C#.
 - Detailed evidence and next steps: `AI-KNOWLEDGE/06_COMPATIBILITY/CSHARP_7_3_COMPATIBILITY.md`, Section 76 of `AI-KNOWLEDGE/01_ENTRY/CURRENT_STATE.md`.
 - No TargetFramework, package, reference, application logic, database, Re-DDT, or main changes were made.
+
+## 2026-12-26 — Codespaces Node.js account test slice and Traditional Chinese landing page
+
+### Implemented on DDT-For-JS
+- Added a root Dev Container definition using the Node.js 22 development image. Codespaces installs Nuxt dependencies, starts the dev server on port 3000, and forwards the port privately.
+- Added a Codespaces-specific Nuxt development script and configurable app base URL. The normal GitHub Pages base path remains the default when the Codespaces environment variable is absent.
+- Added SQLite migration `0002_accounts` for new-system website accounts and persisted sessions. Existing `game_servers` schema and repository were not changed.
+- Added server-only account helpers using Node.js scrypt password hashes, random opaque session tokens stored as SHA-256 hashes, seven-day HttpOnly/SameSite=Lax cookies, and session expiry.
+- Added register, login, current-session, and logout API endpoints under `/api/v1/auth`. Registration validates account, email, password length, and confirmation; normalized account/email uniqueness is enforced by SQLite.
+- Connected the landing-page forms to the new API, added session status/logout, and translated the login/registration interface and footer labels into Traditional Chinese.
+- Added `Nuxt/CODESPACES.md` with setup, endpoint, database lifecycle, and scope instructions.
+
+### Explicit limits
+- This is a new Nuxt website-account test vertical slice, not a completed repair or replacement of the legacy Membership / Player / Center.Server / Flash game-login chain. No claim is made that a newly registered website account can already enter the original game.
+- Codespaces is a disposable development environment, not an always-on production API host. SQLite test data is local to the Codespace and must be backed up before deleting that Codespace.
+- Email verification, CAPTCHA, production abuse controls/rate limiting, password reset, and integration with legacy game-character creation remain outstanding.
+- GitHub Pages remains static-only. The existing workflow does not deploy Nitro APIs or SQLite.
+- Build/typecheck and runtime API tests must be confirmed by a fresh Actions run and an actual Codespaces session before marking this slice verified.
