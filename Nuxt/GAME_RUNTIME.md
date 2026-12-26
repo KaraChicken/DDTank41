@@ -12,10 +12,11 @@ Nuxt 負責會員登入與遊戲入口；原版遊戲仍由 `Source Flash/FlashS
 
 ## 伺服器環境變數
 
-以下變數只設定在 Node/Nitro 伺服器環境，不可放進前端程式碼或提交到 Git。
+以下變數只設定在 Node/Nitro 伺服器環境，不可放進前端程式碼或提交到 Git。`NUXT_GAME_LAUNCH_ENABLED` 預設關閉。舊版角色清單依 username 取得，若新 SQLite 會員可任意註冊既有舊帳號名稱，會造成角色帳號冒用風險；未完成舊會員匯入、帳號綁定或名稱衝突檢查前，不可對真實舊遊戲資料庫開啟此旗標。CI 只在 mock 測試中設為 `true`。
 
 | 變數 | 用途 |
 | --- | --- |
+| `NUXT_GAME_LAUNCH_ENABLED` | 遊戲入口總開關，預設 `false`；只有完成舊會員帳號遷移／綁定驗證後才可在真實環境啟用 |
 | `NUXT_GAME_LOGIN_URL` | 舊系統 `Tank.Request/CreateLogin.aspx` 的完整網址 |
 | `NUXT_GAME_LOGIN_KEY` | 舊系統 `LoginKey`，只供伺服器產生登入簽章 |
 | `NUXT_GAME_CONFIG_URL` | 可由瀏覽器讀取的遊戲 `config.xml` 完整網址 |
