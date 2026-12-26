@@ -67,14 +67,21 @@ namespace Tank.Flash
         {
             try
             {
-                if ((Session["username"] == null) && string.IsNullOrEmpty(Session["username"].ToString()))
+                if (Session["username"] == null || string.IsNullOrEmpty(Session["username"].ToString()))
                 {
                     Response.Redirect(LoginOnUrl, false);
+                    return;
                 }
-                else if (!LoadingManager.Login(Request["user"], Session["password"].ToString()))
+                if (Session["password"] == null || !LoadingManager.Login(Session["username"].ToString(), Session["password"].ToString()))
                 {
                     LoadingManager.Remove(Session["username"].ToString());
                     Response.Redirect(LoginOnUrl, false);
+                    return;
+                }
+                if (!string.Equals(Request["user"], Session["username"].ToString(), StringComparison.Ordinal))
+                {
+                    Response.Redirect(LoginOnUrl, false);
+                    return;
                 }
                 else if ("1" == ConfigurationManager.AppSettings["content2"])
                 {
