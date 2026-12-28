@@ -1,7 +1,19 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { createServer } from 'node:http'
+import { createServer, type IncomingMessage } from 'node:http'
+import type { Duplex } from 'node:stream'
 import net from 'node:net'
 import { WebSocket, WebSocketServer } from 'ws'
+
+interface SocketTarget {
+  id: string
+  host: string
+  port: number
+}
+
+interface ResolvedTarget {
+  host: string
+  port: number
+}
 
 const rawTargets = process.env.NUXT_GAME_SOCKET_TARGETS || ''
 const secret = process.env.NUXT_GAME_SOCKET_PROXY_SECRET || ''
@@ -22,19 +34,20 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('NUXT_GAME_SOCKET_PORT must be a valid TCP port.')
 }
 
-let targetList
+let parsedTargets: unknown
 try {
-  targetList = JSON.parse(rawTargets)
+  parsedTargets = JSON.parse(rawTargets)
 } catch {
   throw new Error('NUXT_GAME_SOCKET_TARGETS must be a JSON array.')
 }
 
-if (!Array.isArray(targetList) || targetList.length === 0) {
+if (!Array.isArray(parsedTargets) || parsedTargets.length === 0) {
   throw new Error('NUXT_GAME_SOCKET_TARGETS must contain at least one server.')
 }
 
-const targets = new Map()
-for (const target of targetList) {
+const targets = new Map<string, ResolvedTarget>()
+for (const rawTarget of parsedTargets as unknown[]) {
+  const target = rawTarget as Partial<SocketTarget> | null
   if (
     !target
     || typeof target.id !== 'string'
@@ -43,20 +56,20 @@ for (const target of targetList) {
     || typeof target.host !== 'string'
     || !/^[A-Za-z0-9.:-]+$/.test(target.host)
     || !Number.isInteger(target.port)
-    || target.port < 1
-    || target.port > 65535
+    || (target.port as number) < 1
+    || (target.port as number) > 65535
   ) {
     throw new Error('Each socket target must have a unique id, a valid host and a valid port.')
   }
-  targets.set(target.id, { host: target.host, port: target.port })
+  targets.set(target.id, { host: target.host, port: target.port as number })
 }
 
-function rejectUpgrade(socket, status, message) {
+function rejectUpgrade(socket: Duplex, status: number, message: string): void {
   socket.write(`HTTP/1.1 ${status} ${message}\r\nConnection: close\r\n\r\n`)
   socket.destroy()
 }
 
-function isValidTicket(id, expiresValue, signature) {
+function isValidTicket(id: string, expiresValue: string | null, signature: string | null): boolean {
   const expires = Number(expiresValue)
   const now = Math.floor(Date.now() / 1000)
   if (!Number.isInteger(expires) || expires <= now || expires > now + 9 * 60 * 60) return false
@@ -65,7 +78,7 @@ function isValidTicket(id, expiresValue, signature) {
   const expected = createHmac('sha256', secret)
     .update(id + '.' + expires)
     .digest()
-  let provided
+  let provided: Buffer
   try {
     provided = Buffer.from(signature, 'base64url')
   } catch {
@@ -80,8 +93,8 @@ const server = createServer((_request, response) => {
 })
 const webSockets = new WebSocketServer({ noServer: true, perMessageDeflate: false })
 
-server.on('upgrade', (request, socket, head) => {
-  let requestUrl
+server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+  let requestUrl: URL
   try {
     requestUrl = new URL(request.url || '/', 'http://localhost')
   } catch {
@@ -101,7 +114,7 @@ server.on('upgrade', (request, socket, head) => {
     return
   }
 
-  const targetId = match[1]
+  const targetId = match[1]!
   const target = targets.get(targetId)
   if (!target || !isValidTicket(targetId, requestUrl.searchParams.get('expires'), requestUrl.searchParams.get('signature'))) {
     rejectUpgrade(socket, 403, 'Forbidden')

@@ -19,7 +19,7 @@ await new Promise((resolve, reject) => {
   echoServer.listen(targetPort, '127.0.0.1', resolve)
 })
 
-const proxy = spawn(process.execPath, ['scripts/game-socket-proxy.mjs'], {
+const proxy = spawn(process.execPath, ['--experimental-strip-types', 'scripts/game-socket-proxy.ts'], {
   env: {
     ...process.env,
     NUXT_GAME_SOCKET_TARGETS: JSON.stringify([{ id: targetId, host: '127.0.0.1', port: targetPort }]),

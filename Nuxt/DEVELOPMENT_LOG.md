@@ -186,3 +186,57 @@
 - Do not enable this flag against real legacy data until the migration/linking and username-collision policy has been implemented and verified.
 
 - Follow-up GitHub Actions run #63 (`51983624435`) passed after the gate was added: Nuxt typecheck, all account/game-launch integration tests, WebSocket-to-TCP echo test, static generation, and publish to `dist` all succeeded. The CI workflow explicitly sets `NUXT_GAME_LAUNCH_ENABLED=true` only with mock services; the default runtime config remains disabled.
+
+## 2026-12-28 — C# service migration boundaries
+
+- Added a service-by-service migration matrix to `MIGRATION_MAP.md` for Tank.Flash, Tank.Request, Center, Fighting, Road/Game.Server, GameAdmin, and the game TCP transport bridge.
+- Source inspection confirms Center and Fighting are TCP server runtimes; Center additionally hosts WCF operations. Road hosts the primary game TCP runtime and includes Windows Service/Win32 console controls. Their domain logic and protocol state are not equivalent to Nuxt HTTP handlers.
+- Nuxt currently owns the website account HTTP slice and ticket issuance. The WebSocket-to-TCP proxy only forwards bytes. The existing SQLite `game_servers` list is a new-system catalog and does not represent live Center state.
+- Documented the staged target: Nitro for HTTP/control plane, a separate Node TCP runtime/adapter for long-lived game sockets, and compatibility adapters until each C# domain module has equivalent protocol and state behavior.
+- No C# host was removed or retargeted. No new API/data schema was invented without a verified caller contract. The next implementation needs a selected vertical slice and source-backed route/protocol inventory.
+
+## 2026-12-28 — Node.js + TypeScript game transport foundation
+
+- Confirmed Node.js + TypeScript as the backend target. Nitro remains the HTTP/control plane; long-lived Center/Fighting/Road TCP listeners are separate Node runtime processes that can share TypeScript protocol modules.
+- Added a TypeScript codec for the legacy 20-byte `GSPacketIn` header, big-endian fields, packet length bounds, checksum generation, TCP chunk reassembly, and the legacy stateful 8-byte stream cipher with per-direction key state.
+- Added a reusable Node `net.Server` lifecycle that serializes packet dispatch per socket, pauses reads while async handlers run, and closes malformed or failed connections. It exposes session `send`/`setKey` hooks so a Game.Server login handler can rotate cipher keys before the next buffered packet is decoded.
+- Converted the WebSocket-to-TCP proxy entrypoint from JavaScript to TypeScript and updated its npm/CI invocations to use Node's TypeScript stripping support; the package's Node 22.12+ baseline is retained.
+- The codec now covers the source-level legacy cipher algorithm; wire compatibility still needs fixture/real-client comparison. RSA login/key extraction and each service's packet handlers/business state still need dedicated implementations before any C# listener can be replaced.
+
+## 2026-12-28 — Tank.Request ServerList to Nitro
+
+- Added a Nitro compatibility route at `/ServerList.ashx` that returns the legacy Result/Item XML attributes, skips state `-1`, subtracts 69 from the advertised port, and calculates the visible-server online total as the C# handler does.
+- Added a server-only SOAP 1.1 adapter for Center.Service's existing BasicHttp `GetServerList` operation and a SAX-based DataContract response parser. The route reads the live Center list and does not use the new SQLite catalog.
+- Added `NUXT_CENTER_WCF_URL` runtime configuration. When Center.Service is unavailable or unconfigured, the route returns the legacy failure XML response.
+- This moves one Tank.Request HTTP handler to Nitro while retaining Center.Service as its temporary backend source. It does not yet replace the Center TCP/WCF service.
+- Added source-derived compatibility fixtures for packet bytes/checksum, encrypted packet key rotation within a buffered TCP chunk, Center BasicHttp SOAP request/response, and the legacy XML response. The live Nitro `/ServerList.ashx` route is also exercised against a mock Center WCF endpoint.
+- Validation passed: `npm run typecheck`, `npm run test:compatibility`, `node scripts/test-auth.mjs`, `node scripts/test-game-socket-proxy.mjs`, and `npm run build`. The production build emitted the existing unresolved `/DDTank41/legacy-assets/bg.jpg` asset warning; the Nitro build completed.
+- The source inventory is still broad: 135 Tank.Request `.ashx.cs`/`.aspx.cs` handlers and 7 active GameAdmin `.aspx.cs` pages (19 more are under `Backup/`), plus Center/Fighting/Road TCP packet dispatch and domain state. At that point only `ServerList.ashx` had a Nitro counterpart; other features were not migrated by that slice.
+
+## 2026-12-28 — Additional Tank.Request compatibility routes
+
+- Added Nitro `/CheckRegistration.ashx`, preserving the legacy always-registered XML fields and zlib-compressed response body.
+- Added Nitro `/CreatShortCut.ashx`, preserving its existing `Not support right now` response.
+- Extended source-derived compatibility fixtures and the live Nitro integration check to cover both routes.
+- Three of the 135 Tank.Request handler files now have Nitro counterparts. The remaining handlers, active GameAdmin pages, and Center/Fighting/Road business runtimes remain migration work.
+- Validation passed after these additions: `npm run typecheck`, `npm run test:compatibility`, and `npm run build`. The production Nitro bundle was started with a mock Center BasicHttp endpoint; live `ServerList.ashx`, compressed `CheckRegistration.ashx`, and `CreatShortCut.ashx` responses matched their legacy fixtures. The build retains the existing unresolved `/DDTank41/legacy-assets/bg.jpg` warning.
+
+## 2026-12-28 — Core game physics migration slice
+
+- Updated the migration order to move core `Game.Logic` calculations before partitioning remaining work by Center, Fighting, Road/Game.Server, Tank.Request, and GameAdmin service boundaries.
+- Added `server/domain/gamePhysics.ts` with source-equation ports for `EulerVector` single-precision integration, `Living.ComputDX`, `ComputeVx`, `ComputeVy`, `GetShootForceAndAngle` search, and float-to-int point conversion.
+- Added fixed compatibility fixtures for repeated Euler updates, launch velocities, bounded shoot-solution selection, and coordinate truncation. These are source-derived fixtures; the current environment has no `dotnet` runtime, so a compiled C# differential run is not available yet.
+- This is one independently testable core-logic slice. Player, room, collision, weapon, and full battle state transitions remain to be migrated before the core is complete.
+
+## 2026-12-28 — Terrain and geometry core batch
+
+- Added TypeScript ports of `PointHelper` distance/length/integer normalization and packed `Tile` occupancy, vertical-line, first-solid-point, and quick rectangle queries.
+- Added the pure `Map` terrain-layer, movement-boundary, and down/up surface scan rules, preserving the legacy packed-bit layout and inclusive map edge checks.
+- Added `BombObject` force-factor calculation, integer line interpolation, and 3-pixel collision probe generation.
+- Extended compatibility fixtures for geometry, bit ordering, out-of-bounds behavior, layer precedence, surface scanning, float force products, and bomb movement probes. The batch remains source-derived because `dotnet` is unavailable in this environment.
+
+## 2026-12-28 — Shared physics object model batch
+
+- Added TypeScript base models for `Physics` and `PhysicalObj` state, including map-gated movement, death transitions, legacy bounds defaults, ball action remapping, and layer priority/type defaults.
+- Added half-open rectangle overlap and `Map.FindPhysicalObjects` behavior across normal and bomb-specific bounds.
+- Extended compatibility fixtures for object state transitions, edge-touch collision behavior, physical action mappings, and layer defaults. Higher-level `Living`, player, room, and action scheduler state are still pending.

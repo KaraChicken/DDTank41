@@ -6,7 +6,7 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 
 ## 核心架構決策
 
-1. **先統一後端版本與執行基準**：盤點所有後端服務、共用專案、Target Framework、執行環境、依賴、通訊協定及部署方式，再選定統一且受支援的目標版本。尚未完成相容性盤點前，不預設目標版本，也不宣稱已完成統一。
+1. **以 Node.js + TypeScript 作為新後端目標**：Nuxt/Nitro 承載 HTTP 與網站 API；長連線遊戲服務使用獨立 Node TCP runtime。舊 C# Target Framework 清單作為遷移相容性證據，不再作為新系統 runtime 選擇題。
 2. **再建立前後端串接**：由 Nuxt 前端透過明確、版本化的 API／協定連接後端。先盤點登入、身分驗證、授權、Session/Cookie、玩家資料、遊戲流程與管理功能的契約。
 3. **依實際資料需求反推資料模型與 SQL**：以已確認的前後端資料契約、業務規則、讀寫流程及一致性需求推導 schema、欄位、關聯、索引、約束與交易。
 4. **以 SQLite 作為統一持久化資料庫**：資料存取集中在後端 repository／資料存取層。舊 SQL Server schema、Stored Procedure 與資料只作為業務語意及相容性證據，不直接照搬成新 schema。
@@ -21,17 +21,17 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 
 ## 現有基線與待辦
 
-- 已確認現有 C# 專案存在 Target Framework 不一致：`Game.Server`、`Bussiness` 使用 `net472`；`Center.Service`、`Fighting.Service`、`Road.Service` 使用 `net48`。這是目前原始碼設定的觀察，不代表已決定新後端目標版本。
-- Nuxt 4／Nitro 已有初始 SQLite server-side slice（`game_servers` 與伺服器清單 API）。這只是新系統的初步模型，不代表完整遊戲 schema，也不代表後端版本已統一或前後端串接已完成。
+- 已確認現有 C# 專案存在 Target Framework 不一致：`Game.Server`、`Bussiness` 使用 `net472`；`Center.Service`、`Fighting.Service`、`Road.Service` 使用 `net48`。新後端目標已決定採 Node.js + TypeScript；這些差異影響舊服務相容及逐步退役計畫。
+- Nuxt 4／Nitro 已有初始 SQLite server-side slice（`game_servers` 與伺服器清單 API）。這只是新系統的初步模型，不代表完整遊戲 schema，也不代表所有 C# 服務已替換。
 - 現有 GitHub Pages 流程只發布靜態 Nuxt 產物；Nitro API 與 SQLite 需要另選支援 Node.js 的持續運行主機及持久化本機磁碟。
 - SWF／Ruffle 的載入、跨域、瀏覽器相容性、ExternalInterface／JS bridge 與舊伺服器通訊仍需實測。
 
 ## 重構階段
 
-### Phase 0 — 後端版本統一
-- 盤點所有服務、共用 library、專案引用、Target Framework、NuGet 套件、Windows-only API、WCF／Remoting／ServiceProcess 等平台相依。
-- 釐清後端保留 C# 的範圍與目標執行環境，再比較可行的統一版本及遷移成本。
-- 建立可重現建置、測試與部署流程；完成前不進行依賴新版本假設的前後端整合。
+### Phase 0 — Node.js + TypeScript 遷移基礎
+- 盤點所有服務的 API、封包、狀態、資料讀寫、排程及部署契約；識別 WCF／Windows Service 等舊平台相依要由何種 Node adapter 取代。
+- 建立共用 TypeScript protocol/domain packages 與分開部署的 Nitro HTTP、TCP runtime；逐項做舊新輸入輸出相容比對。
+- 保留舊 C# host 作為過渡相容端，直到對應模組完成等價驗證再切流量及退役。
 
 ### Phase 1 — 前後端契約與串接
 - 以實際頁面及遊戲流程盤點 API／協定、DTO、錯誤格式、驗證授權與 Session 行為。
@@ -54,6 +54,34 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 | Game entry / Flash host | `Tank.Flash/index.aspx` embeds `Loading.swf` in a 1008×608 Flash object | Nuxt 提供遊戲入口；Ruffle 執行原始 SWF，不重構遊戲本體。 |
 | Game request endpoints | `Tank.Request` contains many `.ashx` handlers and XML response/configuration files | 先盤點實際呼叫端、payload、驗證與 Session 契約，再決定相容層或新 API。 |
 | Administration portal | `GameAdmin/Default.aspx` is an ASP.NET Web Forms page using `Site.master` | 依頁面、權限與資料需求逐項遷移至 Nuxt 與後端 API。 |
+
+目前源碼盤點計數：`Tank.Request` 有 135 個 `.ashx.cs`／`.aspx.cs` handler 檔；`GameAdmin` 排除 `Backup/` 後有 7 個 `.aspx.cs` 頁面 code-behind（另有 19 個備份頁面）。這是檔案數，不是已驗證可用 API 的數目；需再按 SWF caller、資料相依與授權逐項分類。
+
+## C# 服務遷移矩陣
+
+「Nuxt 生態」在此指 Nuxt 4/Nitro 作為網站、HTTP API 與 Node.js 執行入口；它不會自動替代舊 TCP 封包協定。服務拆分依目前原始碼可觀察到的責任，遷移完成前保留舊服務作為相容執行端。
+
+| 舊服務／專案 | 已確認的責任與協定 | Nuxt 生態中的目標 | 目前狀態／門檻 |
+|---|---|---|---|
+| `Tank.Flash` | ASP.NET Flash host，提供 Loading.swf 與登入頁 | Nuxt 頁面 + Ruffle 靜態資產 | 遊戲入口已由 `/game` 與 Ruffle 承接；SWF 保持原樣。 |
+| `Tank.Request` | 大量 ASP.NET `.ashx`/`.aspx`；遊戲客戶端依賴舊 HTTP/XML/Session 契約 | Nitro API 分域遷移；過渡期讓未遷移路由繼續由舊服務處理 | 已遷 `ServerList.ashx`、`CheckRegistration.ashx`、`CreatShortCut.ashx`；ServerList 暫經 BasicHttp/WCF 讀 Center live state。其他端點仍須逐個盤點。 |
+| `Center.Service` + `Center.Server` | TCP 監聽（預設設定註記 9202）、伺服器註冊／狀態、玩家與世界管理，另有 WCF `CenterService` | Nitro 管理/查詢 API；Node TCP/WCF 相容服務或保留 C# adapter，直到封包與操作契約完整重製 | 尚未遷移。Nuxt server list 目前是 SQLite 新系統 catalog，不能冒充即時 Center 狀態。 |
+| `Fighting.Service` + `Fighting.Server` | TCP 監聽（預設設定註記 9208）、對戰房間、遊戲循環及伺服器間封包 | Node TCP runtime + shared protocol/domain modules；管理查詢走 Nitro API | 尚未遷移。依賴 `Game.Logic` 與 C# 封包/房間狀態，不能由一般 HTTP handler 取代。 |
+| `Road.Service` + `Game.Server` | 主遊戲 TCP runtime、玩家/房間/地圖/遊戲邏輯；含 Windows Service/Win32 console 控制 | Node TCP runtime + domain modules；Nitro 提供帳號、管理及低頻 HTTP API | 尚未遷移。這是最大範圍；需先取得完整 protocol、狀態生命週期、計時/併發與資料交易契約，分模組替換並做雙端比對。 |
+| `GameAdmin` | ASP.NET Web Forms 管理介面，直接使用既有業務與資料層 | Nuxt 管理 UI + Nitro admin API + SQLite repositories | 尚未遷移。需先盤點頁面、角色權限、危險操作及真實資料來源；不得先開放未授權管理 API。 |
+| 遊戲 TCP 傳輸 | SWF 使用舊遊戲 socket protocol | Node WebSocket-to-TCP proxy 作瀏覽器傳輸橋接；遊戲服務仍需理解原 TCP protocol | Proxy 已完成；它只轉送 bytes，不替代 Center/Fighting/Road 的協定實作。 |
+
+### 遷移切片順序
+
+1. **完成服務契約 inventory**：逐一記錄 Tank.Request 路由與 SWF 呼叫點、三個伺服器的封包 ID/DTO/握手/狀態轉移、WCF 操作、SQL/交易，以及部署與觀測需求。每項標示已證實、推論或未知。
+2. **建立 Node TCP 相容層**：把 framing、編解碼、封包驗證及連線生命週期整理成 TypeScript 模組；`server/protocol/gsPacket.ts` 與 `server/runtime/gameTcpServer.ts` 已提供封包傳輸基礎，各服務 dispatch 仍待遷移。
+3. **先遷移核心遊戲邏輯**：從 `Game.Logic` 的可獨立驗證計算開始，接著移動戰鬥、玩家與房間狀態規則；每個模組附 C# 來源方程／輸出 fixture 與邊界案例比對。已新增 Euler／發射解計算、PointHelper、bit-packed Tile 查詢、Map 地形掃描、BombObject 路徑採樣，以及 Physics／PhysicalObj 共用狀態與碰撞查詢；Living、Player 與完整戰鬥流程仍未遷完。
+4. **再按服務邊界分區遷移剩餘功能**：依序拆分 Center、Fighting、Road/Game.Server、Tank.Request 與 GameAdmin 的責任與資料所有權，避免跨服務混放。HTTP 契約依 SWF caller 和服務依賴逐批接入 Nitro；TCP 服務保留獨立 Node runtime。每次切換都要有封包／狀態／HTTP 輸出對照、資料一致性策略、回退路徑及負載結果。
+5. **最後退出 C# runtime**：只有當路由、協定、排程任務、管理能力、資料寫入與部署/監控全部有已驗證替代品，才移除相應 C# host。不能以 Nuxt build 成功當作 C# 服務已替代的證據。
+
+### 現階段架構選擇
+
+Nuxt/Nitro 負責 HTTP、網站與控制面；長連線遊戲協定由同一 Node.js 生態中的獨立 TCP runtime/adapter 承載。兩者可共用 TypeScript packages，但不能把高頻遊戲 socket、HTTP 管理 API、SQLite transaction 混成單一 Nuxt request handler。舊 C# 遊戲 host 在對應模組完成等價驗證前仍是相容性依據。
 
 ## 研究與安全限制
 

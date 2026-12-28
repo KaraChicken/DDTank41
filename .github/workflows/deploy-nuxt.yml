@@ -2,7 +2,7 @@ name: Build Nuxt and publish static site to dist
 on:
   push:
     branches: [DDT-For-JS]
-    paths: ["Nuxt/app/**", "Nuxt/server/**", "Nuxt/scripts/**", "Source Flash/FlashSV1/**", "Nuxt/nuxt.config.ts", "Nuxt/package.json", "Nuxt/package-lock.json", "Nuxt/tsconfig.json", ".github/workflows/deploy-nuxt.yml"]
+    paths: ["Nuxt/app/**", "Nuxt/server/**", "Nuxt/scripts/**", "Nuxt/*.d.ts", "Source Flash/FlashSV1/**", "Nuxt/nuxt.config.ts", "Nuxt/package.json", "Nuxt/package-lock.json", "Nuxt/tsconfig.json", ".github/workflows/deploy-nuxt.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -44,12 +44,16 @@ jobs:
           NUXT_GAME_SOCKET_PROXY_PUBLIC_URL: ws://127.0.0.1:3001
           NUXT_GAME_SOCKET_PROXY_SECRET: test-proxy-secret
           NUXT_GAME_SOCKET_TARGETS: '[{"id":"ci-game","host":"127.0.0.1","port":9500}]'
+          NUXT_CENTER_WCF_URL: http://127.0.0.1:4002/CenterService/
+          NUXT_COMPAT_TEST_BASE_URL: http://127.0.0.1:3000
         run: |
           node scripts/mock-game-login.mjs > "${{ runner.temp }}/mock-game-login.log" 2>&1 &
           MOCK_PID=$!
+          node scripts/mock-center-wcf.mjs > "${{ runner.temp }}/mock-center-wcf.log" 2>&1 &
+          CENTER_PID=$!
           npm run dev -- --host 127.0.0.1 > "${{ runner.temp }}/nuxt-auth-test.log" 2>&1 &
           SERVER_PID=$!
-          trap 'kill "$SERVER_PID" "$MOCK_PID" 2>/dev/null || true' EXIT
+          trap 'kill "$SERVER_PID" "$MOCK_PID" "$CENTER_PID" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 60); do
             if curl --silent --fail http://127.0.0.1:3000/api/health > /dev/null; then
               break
@@ -66,6 +70,7 @@ jobs:
           }
           node scripts/test-auth.mjs
           node scripts/test-game-socket-proxy.mjs
+          npm run test:compatibility
       - name: Generate static site
         working-directory: Nuxt
         run: npm run generate

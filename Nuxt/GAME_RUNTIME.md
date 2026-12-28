@@ -27,6 +27,7 @@ Nuxt 負責會員登入與遊戲入口；原版遊戲仍由 `Source Flash/FlashS
 | `NUXT_GAME_SOCKET_ALLOWED_ORIGINS` | 允許連線至 proxy 的前端 Origin，以逗號分隔 |
 | `NUXT_GAME_SOCKET_PORT` | Proxy 監聽埠，預設 `3001` |
 | `NUXT_GAME_SOCKET_HOST` | Proxy 監聽介面，預設 `0.0.0.0` |
+| `NUXT_CENTER_WCF_URL` | Center.Service 的 BasicHttp `CenterService` endpoint；Nitro 以它讀取 live ServerList，例如 `http://127.0.0.1:2008/CenterService/` |
 
 `NUXT_GAME_SOCKET_TARGETS` 範例：
 
@@ -66,3 +67,5 @@ npm run game:socket-proxy
 GitHub Actions 會把 `Source Flash/FlashSV1` 的原始 SWF 與相依資源複製到 `Nuxt/public/flash`，並排除含舊 localhost 位址的原始 `config.xml`。CI 的遊戲登入測試使用 mock CreateLogin endpoint，只驗證簽章格式、Nuxt 憑證橋接及 socket proxy 設定產生；不代表已連上真實遊戲伺服器，也不代表已完成實機 Ruffle 相容性測試。
 
 目前 `dist` GitHub Pages 工作流程仍是純靜態部署。GitHub Pages 不會執行 Nitro API、SQLite 或 WebSocket-to-TCP proxy。要讓會員登入與遊戲真正可用，Nuxt API、持久化 SQLite、以及 WebSocket proxy 必須部署在可執行 Node.js 的環境；Pages 只能作為靜態前端發佈目標。
+
+`ServerList.ashx` 已開始由 Nitro route 接手，公開相容路徑為 `/ServerList.ashx`。Nuxt 透過內網 `NUXT_CENTER_WCF_URL` 呼叫仍在執行的 Center.Service BasicHttp endpoint，並輸出舊版 `<Result><Item ... /></Result>` 格式。這個 route 遷移了 Tank.Request 的 HTTP/XML handler；Center TCP/WCF host 仍是 live state source。

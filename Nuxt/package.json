@@ -9,10 +9,12 @@
     "preview": "nuxt preview",
     "typecheck": "nuxt typecheck",
     "dev:codespaces": "nuxt dev --host 0.0.0.0",
-    "game:socket-proxy": "node scripts/game-socket-proxy.mjs"
+    "game:socket-proxy": "node --experimental-strip-types scripts/game-socket-proxy.ts",
+    "test:compatibility": "node --experimental-strip-types scripts/test-migration-compat.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
+    "sax": "^1.6.1",
     "ws": "^8.18.3"
   },
   "devDependencies": {

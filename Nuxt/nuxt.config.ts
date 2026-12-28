@@ -5,6 +5,7 @@ export default defineNuxtConfig({
   app: { baseURL: process.env.NUXT_APP_BASE_URL || '/DDTank41/' },
   runtimeConfig: {
     databasePath: '.data/ddtank.sqlite',
+    centerWcfUrl: '',
     gameLaunchEnabled: false,
     gameLoginUrl: '',
     gameLoginKey: '',
