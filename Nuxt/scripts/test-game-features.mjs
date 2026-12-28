@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import Database from 'better-sqlite3'
+import { inflateSync } from 'node:zlib'
+
+const baseUrl = process.env.FEATURE_TEST_BASE_URL || 'http://127.0.0.1:3000'
+const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+
+async function request(path, { method = 'GET', body, cookie } = {}) {
+  const headers = {}
+  if (body) headers['content-type'] = 'application/json'
+  if (cookie) headers.cookie = cookie
+  const response = await fetch(new URL(path, baseUrl), { method, headers, body: body ? JSON.stringify(body) : undefined })
+  const raw = Buffer.from(await response.arrayBuffer())
+  let data
+  try { data = raw.length ? JSON.parse(raw.toString('utf8')) : null } catch { data = raw }
+  return { response, data, raw }
+}
+
+function cookieFrom(result) {
+  const value = result.response.headers.getSetCookie().find(cookie => cookie.startsWith('ddtank_session='))
+  assert.ok(value, 'Expected authenticated session cookie')
+  return value.split(';', 1)[0]
+}
+
+async function register(label) {
+  const username = `feat_${label}_${suffix}`.slice(0, 32)
+  const result = await request('/api/v1/auth/register', {
+    method: 'POST', body: { username, email: `${username}@example.test`, password: 'FeatureTest-2026!', passwordConfirm: 'FeatureTest-2026!' },
+  })
+  assert.equal(result.response.status, 200, `Register ${label}: ${JSON.stringify(result.data)}`)
+  return { username, cookie: cookieFrom(result) }
+}
+
+const owner = await register('owner')
+const applicant = await register('member')
+const lobby = await request('/api/v1/lobby', { cookie: owner.cookie })
+assert.equal(lobby.response.status, 200, 'Load authenticated lobby')
+assert.equal(lobby.data?.data?.character?.nickname, owner.username, 'Registration provisions a game character')
+
+const databasePath = process.env.NUXT_DB_PATH
+assert.ok(databasePath, 'NUXT_DB_PATH is required to seed test inventory')
+const db = new Database(databasePath)
+const ownerId = lobby.data.data.character.id
+db.prepare(`INSERT INTO game_inventory_items (character_id, template_id, item_name, category_id, slot_id, bag_type, count, place, begin_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(ownerId, 701, '測試裝備', 1, 1, 0, 1, 0, Date.now())
+db.close()
+
+const inventory = await request('/api/v1/inventory', { cookie: owner.cookie })
+assert.equal(inventory.response.status, 200)
+assert.equal(inventory.data?.data?.items?.length, 1, 'Load owned inventory')
+const itemId = inventory.data.data.items[0].id
+const equip = await request(`/api/v1/inventory/${itemId}/equip`, { method: 'POST', body: { equipped: true }, cookie: owner.cookie })
+assert.equal(equip.response.status, 200, 'Equip an owned item')
+assert.equal(equip.data?.data?.equipped, true)
+const equippedXml = await request('/LoadUserEquip.ashx', { cookie: owner.cookie })
+assert.equal(equippedXml.response.status, 200)
+assert.match(equippedXml.raw.toString('utf8'), /<Result[^>]*Agility="10"/)
+assert.match(equippedXml.raw.toString('utf8'), /<Item[^>]*IsUsed="true"[^>]*ItemID="\d+"/)
+const itemsXml = await request('/LoadUserItems.ashx', { cookie: owner.cookie })
+assert.equal(itemsXml.response.status, 200)
+assert.match(itemsXml.raw.toString('utf8'), /<Item[^>]*TemplateID="701"/)
+
+const created = await request('/api/v1/guilds', { method: 'POST', body: { name: `G${suffix.slice(-5)}`, description: 'Feature test guild', openApply: false }, cookie: owner.cookie })
+assert.equal(created.response.status, 200, `Create guild: ${JSON.stringify(created.data)}`)
+const guildId = created.data.data.guild.id
+const guildList = await request('/api/v1/guilds', { cookie: applicant.cookie })
+assert.equal(guildList.data.data.guilds.length > 0, true, 'Search/list guilds')
+const application = await request(`/api/v1/guilds/${guildId}/join`, { method: 'POST', cookie: applicant.cookie })
+assert.equal(application.data.data.state, 'pending', 'Closed guilds create applications')
+const applications = await request(`/api/v1/guilds/${guildId}/applications`, { cookie: owner.cookie })
+assert.equal(applications.data.data.applications.length, 1, 'Guild owner can inspect applications')
+const applicantId = (await request('/api/v1/lobby', { cookie: applicant.cookie })).data.data.character.id
+const review = await request(`/api/v1/guilds/${guildId}/applications/${applicantId}/review`, { method: 'POST', body: { approve: true }, cookie: owner.cookie })
+assert.equal(review.response.status, 200, 'Guild owner can approve an application')
+const members = await request(`/api/v1/guilds/${guildId}/members`, { cookie: applicant.cookie })
+assert.equal(members.data.data.members.length, 2, 'List guild members after approval')
+const legacyMembers = await request(`/ConsortiaUsersList.ashx?page=1&size=10&order=0&consortiaID=${guildId}&userID=-1&state=-1`, { cookie: owner.cookie })
+assert.equal(legacyMembers.response.status, 200)
+assert.match(legacyMembers.raw.toString('utf8'), /<Item[^>]*UserName=/, 'Match legacy ConsortiaUsersList XML response')
+const leaveOwner = await request(`/api/v1/guilds/${guildId}/leave`, { method: 'POST', cookie: owner.cookie })
+assert.equal(leaveOwner.response.status, 409, 'Chairman cannot leave without transfer')
+const leaveMember = await request(`/api/v1/guilds/${guildId}/leave`, { method: 'POST', cookie: applicant.cookie })
+assert.equal(leaveMember.response.status, 200, 'Member can leave guild')
+
+const legacyGuilds = await request(`/ConsortiaList.ashx?page=1&size=10&order=0&consortiaID=-1&name=&level=-1&openApply=-1`, { cookie: owner.cookie })
+assert.equal(legacyGuilds.response.status, 200)
+assert.match(inflateSync(legacyGuilds.raw).toString('utf8'), /<Item[^>]*ConsortiaName=/, 'Match compressed legacy ConsortiaList response')
+
+console.log('PASS: lobby character provisioning and profile load')
+console.log('PASS: inventory ownership, equip state, and legacy LoadUser XML routes')
+console.log('PASS: guild create/list/apply/review/member listing/leave rules')
+console.log('PASS: compressed legacy ConsortiaList and ConsortiaUsersList XML routes')

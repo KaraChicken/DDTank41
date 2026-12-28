@@ -31,22 +31,26 @@ export default defineEventHandler(async (event) => {
   const now = Date.now()
   const db = getDatabase()
   try {
-    const result = db.prepare(`
-      INSERT INTO account_users (
-        username, username_normalized, email, email_normalized,
-        password_hash, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      username,
-      username.toLowerCase(),
-      email,
-      email.toLowerCase(),
-      hashPassword(password),
-      now,
-      now,
-    )
-
-    const accountId = Number(result.lastInsertRowid)
+    const accountId = db.transaction(() => {
+      const result = db.prepare(`
+        INSERT INTO account_users (
+          username, username_normalized, email, email_normalized,
+          password_hash, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        username,
+        username.toLowerCase(),
+        email,
+        email.toLowerCase(),
+        hashPassword(password),
+        now,
+        now,
+      )
+      const id = Number(result.lastInsertRowid)
+      db.prepare('INSERT INTO game_characters (account_id, nickname, created_at, updated_at) VALUES (?, ?, ?, ?)')
+        .run(id, username, now, now)
+      return id
+    })()
     createAccountSession(event, accountId)
 
     return {

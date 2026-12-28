@@ -1,8 +1,9 @@
 import type Database from 'better-sqlite3'
 import { migration as initialMigration } from './migrations/0001_initial'
 import { migration as accountsMigration } from './migrations/0002_accounts'
+import { migration as gameplayMigration } from './migrations/0003_lobby_guild_inventory'
 
-const migrations = [initialMigration, accountsMigration]
+const migrations = [initialMigration, accountsMigration, gameplayMigration]
 
 export function runMigrations(db: Database.Database): void {
   db.exec(`

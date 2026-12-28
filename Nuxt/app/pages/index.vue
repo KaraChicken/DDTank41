@@ -56,7 +56,7 @@ async function submitLogin() {
       },
     })
     currentAccount.value = result.data.account
-    await navigateTo('/game')
+    await navigateTo('/lobby')
   } catch (error) {
     showMessage(getErrorMessage(error, '登入失敗，請確認帳號及密碼。'))
   } finally {
@@ -99,7 +99,7 @@ async function submitRegistration() {
     currentAccount.value = result.data.account
     registerPassword.value = ''
     registerPasswordConfirm.value = ''
-    await navigateTo('/game')
+    await navigateTo('/lobby')
   } catch (error) {
     showMessage(getErrorMessage(error, '註冊失敗，請稍後再試。'))
   } finally {
@@ -108,7 +108,7 @@ async function submitRegistration() {
 }
 
 async function enterGame() {
-  await navigateTo('/game')
+  await navigateTo('/lobby')
 }
 
 async function logout() {
@@ -158,7 +158,7 @@ onMounted(async () => {
         <div v-if="currentAccount" class="legacy-form">
           <h2>已登入</h2>
           <p class="legacy-switch-copy">目前登入帳號：<strong>{{ currentAccount.username }}</strong></p>
-          <button class="legacy-submit" type="button" :disabled="isSubmitting" @click="enterGame">進入遊戲</button>
+          <button class="legacy-submit" type="button" :disabled="isSubmitting" @click="enterGame">進入大廳</button>
           <button class="legacy-submit" type="button" :disabled="isSubmitting" @click="logout">登出</button>
         </div>
 

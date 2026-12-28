@@ -71,6 +71,7 @@ jobs:
           node scripts/test-auth.mjs
           node scripts/test-game-socket-proxy.mjs
           npm run test:compatibility
+          npm run test:game-features
       - name: Generate static site
         working-directory: Nuxt
         run: npm run generate

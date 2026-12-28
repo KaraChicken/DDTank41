@@ -240,3 +240,11 @@
 - Added TypeScript base models for `Physics` and `PhysicalObj` state, including map-gated movement, death transitions, legacy bounds defaults, ball action remapping, and layer priority/type defaults.
 - Added half-open rectangle overlap and `Map.FindPhysicalObjects` behavior across normal and bomb-specific bounds.
 - Extended compatibility fixtures for object state transitions, edge-touch collision behavior, physical action mappings, and layer defaults. Higher-level `Living`, player, room, and action scheduler state are still pending.
+
+## 2026-12-28 — Lobby, guild, and inventory migration slice
+
+- Added SQLite gameplay schema for characters, guilds, membership, applications, and inventory items. Existing accounts receive a same-name character during migration; new registrations create the account and character atomically.
+- Added authenticated APIs and Nuxt pages for lobby/profile/server list, guild create/search/join/application review/member list/leave, and inventory listing/equip state.
+- Added legacy XML compatibility routes for `LoadUserItems.ashx`, `LoadUserEquip.ashx`, `ConsortiaList.ashx`, and `ConsortiaUsersList.ashx`; guild list output uses the legacy zlib response format.
+- Added end-to-end coverage that registers two accounts, seeds one owned inventory item, exercises equip state and legacy XML, creates a guild, applies, approves, lists members, and checks leave rules.
+- Validation passed: `npm run typecheck`, `npm run test:game-features`, and `git diff --check`. Full import of old player/item/guild rows is still blocked on a legacy database export/source connection, which is absent from this workspace.

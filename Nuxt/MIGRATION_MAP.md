@@ -64,7 +64,7 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 | 舊服務／專案 | 已確認的責任與協定 | Nuxt 生態中的目標 | 目前狀態／門檻 |
 |---|---|---|---|
 | `Tank.Flash` | ASP.NET Flash host，提供 Loading.swf 與登入頁 | Nuxt 頁面 + Ruffle 靜態資產 | 遊戲入口已由 `/game` 與 Ruffle 承接；SWF 保持原樣。 |
-| `Tank.Request` | 大量 ASP.NET `.ashx`/`.aspx`；遊戲客戶端依賴舊 HTTP/XML/Session 契約 | Nitro API 分域遷移；過渡期讓未遷移路由繼續由舊服務處理 | 已遷 `ServerList.ashx`、`CheckRegistration.ashx`、`CreatShortCut.ashx`；ServerList 暫經 BasicHttp/WCF 讀 Center live state。其他端點仍須逐個盤點。 |
+| `Tank.Request` | 大量 ASP.NET `.ashx`/`.aspx`；遊戲客戶端依賴舊 HTTP/XML/Session 契約 | Nitro API 分域遷移；過渡期讓未遷移路由繼續由舊服務處理 | 已遷 ServerList／註冊／捷徑及大廳、公會、背包基本路由；大廳、公會、背包有新的 authenticated API 與 Nuxt 頁面。舊 SQL Server 其餘交易端點及完整 SWF protocol 仍待逐項移植。 |
 | `Center.Service` + `Center.Server` | TCP 監聽（預設設定註記 9202）、伺服器註冊／狀態、玩家與世界管理，另有 WCF `CenterService` | Nitro 管理/查詢 API；Node TCP/WCF 相容服務或保留 C# adapter，直到封包與操作契約完整重製 | 尚未遷移。Nuxt server list 目前是 SQLite 新系統 catalog，不能冒充即時 Center 狀態。 |
 | `Fighting.Service` + `Fighting.Server` | TCP 監聽（預設設定註記 9208）、對戰房間、遊戲循環及伺服器間封包 | Node TCP runtime + shared protocol/domain modules；管理查詢走 Nitro API | 尚未遷移。依賴 `Game.Logic` 與 C# 封包/房間狀態，不能由一般 HTTP handler 取代。 |
 | `Road.Service` + `Game.Server` | 主遊戲 TCP runtime、玩家/房間/地圖/遊戲邏輯；含 Windows Service/Win32 console 控制 | Node TCP runtime + domain modules；Nitro 提供帳號、管理及低頻 HTTP API | 尚未遷移。這是最大範圍；需先取得完整 protocol、狀態生命週期、計時/併發與資料交易契約，分模組替換並做雙端比對。 |
@@ -82,6 +82,13 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 ### 現階段架構選擇
 
 Nuxt/Nitro 負責 HTTP、網站與控制面；長連線遊戲協定由同一 Node.js 生態中的獨立 TCP runtime/adapter 承載。兩者可共用 TypeScript packages，但不能把高頻遊戲 socket、HTTP 管理 API、SQLite transaction 混成單一 Nuxt request handler。舊 C# 遊戲 host 在對應模組完成等價驗證前仍是相容性依據。
+
+### 大廳、公會與背包切片
+
+- `/lobby` 以 authenticated game character、SQLite server catalog 與既有遊戲入口組成大廳；登入／註冊後建立或遷入一個角色。
+- `/guild` 與 `/api/v1/guilds` 支援建立、搜尋、成員檢視、開放加入、封閉申請、會長審核及成員離會；公會與角色採 SQLite 關聯及交易維護。
+- `/inventory` 與 `/api/v1/inventory` 支援背包讀取、裝備與卸下；`LoadUserItems.ashx`、`LoadUserEquip.ashx`、`ConsortiaList.ashx`、`ConsortiaUsersList.ashx` 保留相容 XML 輸出。
+- 道具／角色資料表與路由已建立，但此工作區沒有舊 SQL Server 連線或資料匯出，因此舊帳號道具、公會及角色資料尚未匯入；目前角色由舊帳號名稱建立，背包需待資料匯入或遊戲獎勵服務接通後才會有實際物品。
 
 ## 研究與安全限制
 
