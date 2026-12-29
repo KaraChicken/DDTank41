@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import Database from 'better-sqlite3'
 import { runMigrations } from '../server/db/migrate.ts'
 
-function createDatabase(): Database.Database {
+function createDatabase() {
   const db = new Database(':memory:')
   db.pragma('foreign_keys = ON')
   return db
 }
 
-function migrationVersions(db: Database.Database): string[] {
-  return (db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: string }>)
+function migrationVersions(db) {
+  return db.prepare('SELECT version FROM schema_migrations ORDER BY version').all()
     .map(row => row.version)
 }
 
@@ -30,7 +30,7 @@ try {
 
   const tables = new Set((db.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'table'",
-  ).all() as Array<{ name: string }>).map(row => row.name))
+  ).all()).map(row => row.name))
   for (const table of [
     'game_servers',
     'account_users',
@@ -57,7 +57,7 @@ try {
       INSERT INTO account_sessions (token_hash, account_id, expires_at, created_at)
       VALUES (?, ?, ?, ?)
     `).run('orphan-session', -999, now + 1000, now),
-    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_FOREIGNKEY',
+    error => error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY',
     'Account sessions must reject missing account owners',
   )
 
@@ -66,7 +66,7 @@ try {
       INSERT INTO game_inventory_items (character_id, template_id, item_name, begin_at, count)
       VALUES (?, ?, ?, ?, ?)
     `).run(-999, 1, 'orphan-item', now, 1),
-    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_FOREIGNKEY',
+    error => error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY',
     'Inventory items must reject missing character owners',
   )
 
@@ -80,7 +80,7 @@ try {
       INSERT INTO game_inventory_items (character_id, template_id, item_name, begin_at, count)
       VALUES (1, 1, 'invalid-count', ?, -1)
     `).run(now),
-    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_CHECK',
+    error => error.code === 'SQLITE_CONSTRAINT_CHECK',
     'Inventory item count must not be negative',
   )
 
@@ -99,22 +99,22 @@ try {
 
   assert.throws(
     () => insertLegacyLink.run(secondAccount.lastInsertRowid, 'Db_Membership', 'legacy-user-42', 'admin_review', now, now),
-    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE',
+    error => error.code === 'SQLITE_CONSTRAINT_UNIQUE',
     'One legacy identity must not be linked to multiple new accounts',
   )
   assert.throws(
     () => insertLegacyLink.run(account.lastInsertRowid, 'Db_Membership', 'legacy-user-43', 'admin_review', now, now),
-    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE',
+    error => error.code === 'SQLITE_CONSTRAINT_UNIQUE',
     'One account must not receive multiple identities from the same namespace',
   )
   assert.throws(
     () => insertLegacyLink.run(account.lastInsertRowid, 'Db_Membership', 'legacy-user-44', 'unverified', now, now),
-    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_CHECK',
+    error => error.code === 'SQLITE_CONSTRAINT_CHECK',
     'Legacy links must use an explicitly supported verification method',
   )
   assert.throws(
     () => insertLegacyLink.run(-999, 'Db_Membership', 'legacy-user-45', 'admin_review', now, now),
-    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_FOREIGNKEY',
+    error => error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY',
     'Legacy links must reference an existing account',
   )
 
