@@ -122,6 +122,14 @@ The above implementation and test coverage must not be represented as a complete
 - Center server registry now models source startup/registration/ping/disconnect state transitions and load thresholds.
 - Fighting room action queue now models source batch snapshot/drain, per-action exception isolation, and 20/5,000/250 ms interval constants.
 - Road login registry now models source player-ID map behavior, duplicate-client replacement, account lookup, LoginClient transfer, and stale-client-safe removal.
-- Independent test suites are wired into CI. Latest run 52480405773 is pending; these additional suites are not yet marked passed.
+- Independent Center/Fighting/Road domain suites are wired into CI. Run 52480405773 completed successfully, including these suites. The subsequent Center TCP listener integration has its own CI run; do not infer its result from the earlier run.
 - Full service migration remains open: Center packet handlers/persistence/timers, Fighting matchmaking and battle lifecycle, Road TCP login and Game.Logic/player lifecycle are not replaced.
 
+
+
+### Center TCP listener slice — 2026-12-30
+- Added a Node Center TCP listener that composes the HMAC peer authenticator, Center server registry, and shared game TCP framing runtime.
+- New protocol extension: packet 243 HMAC handshake, packet 244 acknowledgement, and authenticated packet 12 online-count heartbeat. Legacy RSA packet 0 is intentionally rejected; the existing C# connector is not yet upgraded.
+- Added loopback TCP integration coverage for fragmented handshake frames, authenticated heartbeat/state transitions, duplicate peer rejection, tampered signature rejection, unauthenticated heartbeat rejection, and disconnect cleanup.
+- CI run 52586117229 is validating this slice. Do not mark it passed until the run completes.
+- Center business packet dispatch, WCF replacement, player presence, timers, persistence and production secret provisioning remain outstanding. Fighting/Road listeners and full lifecycle migration also remain outstanding.
