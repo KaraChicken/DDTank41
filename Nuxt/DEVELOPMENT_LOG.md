@@ -285,3 +285,10 @@
 - The HMAC peer handshake is a new protocol and is not yet wired to a Center TCP listener or the C# Game connector.
 - The TCP runtime test validates the generic transport only; it does not establish full legacy service or live client compatibility.
 - The existing legacy RSA login, Game packet checksum behavior, Center/Fighting packet dispatch, and full Road game lifecycle still require independent C#-derived fixtures and live interoperability tests.
+
+### Additional P1 service-domain slices
+- Added and tested Center server peer lifecycle/load-state registry based on the source `ServerMgr` behavior.
+- Added and tested Fighting room action queue snapshot/drain semantics and source-derived loop/pickup/cleanup intervals.
+- Added and tested Road `LoginMgr` player-session map semantics, duplicate replacement, and stale socket cleanup protection.
+- Added the three new suites to GitHub Actions. The run for the resulting code is pending at the time of this log entry; do not mark these three new suites as passed until that run completes.
+
