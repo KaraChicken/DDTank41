@@ -29,3 +29,10 @@ Only handshake and heartbeat are enabled. Player presence, chat, guild, mail, wo
 `npm run test:center-tcp` runs a real loopback TCP integration test for fragmented handshake delivery, HMAC acceptance, heartbeat state changes, duplicate/tampered/unauthenticated peer rejection, and disconnect cleanup.
 
 This test verifies Node listener behavior only. It does not establish C# interoperability, live database integration, production secret provisioning, TLS/network hardening, or complete Center service migration.
+
+
+## CI verification
+
+GitHub Actions run [52586554254](https://github.com/KaraChicken/DDTank41/actions/runs/52586554254) passed on code commit `fe1f064c740b971bc865aa06050578cb56535f0b`. This included Nuxt typecheck, the Center TCP integration suite, the existing API/protocol/domain/database suites, static generation, and publication to `dist`.
+
+This passing test run validates the Node listener slice only. It does not establish C# connector interoperability or production Center service replacement.
