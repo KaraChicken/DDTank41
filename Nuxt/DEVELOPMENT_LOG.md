@@ -260,7 +260,7 @@
 ### Verification status
 - The CI test scripts are executed by GitHub Actions; the TCP test initially exposed a remaining TypeScript annotation in an `.mjs` file, which was removed before the successful run.
 - Attempted `npm ci`, but the committed lockfile is not synchronized with the dependency tree (`cac` and `commander` mismatches). Reverted CI to `npm install` so the pipeline can proceed; lockfile regeneration remains required before reintroducing `npm ci`.
-- GitHub Actions run for the latest test commit is pending/in progress; the migration test is **not yet recorded as passed**.
+- GitHub Actions run `52479839337` passed the migration tests on code commit `33e16c2378343cf2df50e9e707ceb9c32ab073ad`.
 - SQLite CI now covers a file backup/restore round-trip, but production backup scheduling/retention and disaster-recovery drills remain unverified. It does not validate multi-process concurrency, legacy SQL Server data import, or live game services.
 
 
