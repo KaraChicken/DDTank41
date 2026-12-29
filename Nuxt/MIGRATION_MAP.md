@@ -131,5 +131,5 @@ The above implementation and test coverage must not be represented as a complete
 - Added a Node Center TCP listener that composes the HMAC peer authenticator, Center server registry, and shared game TCP framing runtime.
 - New protocol extension: packet 243 HMAC handshake, packet 244 acknowledgement, and authenticated packet 12 online-count heartbeat. Legacy RSA packet 0 is intentionally rejected; the existing C# connector is not yet upgraded.
 - Added loopback TCP integration coverage for fragmented handshake frames, authenticated heartbeat/state transitions, duplicate peer rejection, tampered signature rejection, unauthenticated heartbeat rejection, and disconnect cleanup.
-- CI run 52586117229 is validating this slice. Do not mark it passed until the run completes.
+- CI run 52586117229 failed because the .mjs test used a TypeScript-only type import. That syntax has been removed; rerun 52586336918 is pending. Do not mark the listener slice passed until the rerun completes.
 - Center business packet dispatch, WCF replacement, player presence, timers, persistence and production secret provisioning remain outstanding. Fighting/Road listeners and full lifecycle migration also remain outstanding.
