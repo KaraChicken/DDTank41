@@ -259,6 +259,7 @@
 
 ### Verification status
 - The test script passes a local Node.js syntax check.
+- Switched CI dependency installation from `npm install` to `npm ci`, using the committed lockfile for deterministic dependency resolution.
 - GitHub Actions run for the latest test commit is pending/in progress; the migration test is **not yet recorded as passed**.
 - These tests cover SQLite migration mechanics and constraints only. They do not validate production backup/restore, multi-process concurrency, legacy SQL Server data import, or live game services.
 
