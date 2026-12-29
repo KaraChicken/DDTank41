@@ -37,10 +37,10 @@ function assertCredential(credential: CenterPeerCredential): void {
   if (!Number.isSafeInteger(credential.serverId) || credential.serverId <= 0) {
     throw new TypeError('Center peer serverId must be a positive safe integer.')
   }
-  if (!credential.serverName.trim() || credential.serverName.length > 128) {
+  if (typeof credential.serverName !== 'string' || !credential.serverName.trim() || credential.serverName.length > 128) {
     throw new TypeError('Center peer serverName must contain 1 to 128 characters.')
   }
-  if (Buffer.byteLength(credential.secret, 'utf8') < 32) {
+  if (typeof credential.secret !== 'string' || Buffer.byteLength(credential.secret, 'utf8') < 32) {
     throw new TypeError('Center peer shared secrets must contain at least 32 UTF-8 bytes.')
   }
 }
@@ -88,6 +88,7 @@ export function createCenterPeerAuthenticator(
 
   return {
     verify(handshake, now = Date.now()) {
+      if (!handshake || typeof handshake !== 'object') return null
       if (
         !Number.isSafeInteger(handshake.serverId)
         || handshake.serverId <= 0
