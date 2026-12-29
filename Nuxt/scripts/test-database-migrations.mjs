@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import Database from 'better-sqlite3'
+import { runMigrations } from '../server/db/migrate.ts'
+
+function createDatabase(): Database.Database {
+  const db = new Database(':memory:')
+  db.pragma('foreign_keys = ON')
+  return db
+}
+
+function migrationVersions(db: Database.Database): string[] {
+  return (db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as Array<{ version: string }>)
+    .map(row => row.version)
+}
+
+// Fresh database: all migrations apply and register exactly once.
+const db = createDatabase()
+try {
+  runMigrations(db)
+  const firstRun = migrationVersions(db)
+  assert.deepEqual(firstRun, [
+    '0001_initial',
+    '0002_accounts',
+    '0003_lobby_guild_inventory',
+  ])
+
+  runMigrations(db)
+  assert.deepEqual(migrationVersions(db), firstRun, 'Re-running migrations must be idempotent')
+
+  const tables = new Set((db.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table'",
+  ).all() as Array<{ name: string }>).map(row => row.name))
+  for (const table of [
+    'game_servers',
+    'account_users',
+    'account_sessions',
+    'game_characters',
+    'game_guilds',
+    'game_guild_members',
+    'game_guild_applications',
+    'game_inventory_items',
+  ]) {
+    assert.ok(tables.has(table), `Expected migrated table: ${table}`)
+  }
+
+  const now = Date.now()
+  const account = db.prepare(`
+    INSERT INTO account_users
+      (username, username_normalized, email, email_normalized, password_hash, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('migration_test', 'migration_test', 'migration@example.test', 'migration@example.test', 'test-hash', now, now)
+
+  assert.throws(
+    () => db.prepare(`
+      INSERT INTO account_sessions (token_hash, account_id, expires_at, created_at)
+      VALUES (?, ?, ?, ?)
+    `).run('orphan-session', -999, now + 1000, now),
+    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_FOREIGNKEY',
+    'Account sessions must reject missing account owners',
+  )
+
+  assert.throws(
+    () => db.prepare(`
+      INSERT INTO game_inventory_items (character_id, template_id, item_name, begin_at, count)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(-999, 1, 'orphan-item', now, 1),
+    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_FOREIGNKEY',
+    'Inventory items must reject missing character owners',
+  )
+
+  db.prepare(`
+    INSERT INTO game_characters (account_id, nickname, created_at, updated_at)
+    VALUES (?, ?, ?, ?)
+  `).run(account.lastInsertRowid, 'migration_character', now, now)
+
+  assert.throws(
+    () => db.prepare(`
+      INSERT INTO game_inventory_items (character_id, template_id, item_name, begin_at, count)
+      VALUES (1, 1, 'invalid-count', ?, -1)
+    `).run(now),
+    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_CHECK',
+    'Inventory item count must not be negative',
+  )
+
+  assert.deepEqual(db.pragma('foreign_key_check'), [], 'Migrated schema must have no foreign-key violations')
+} finally {
+  db.close()
+}
+
+// A failing migration must roll back its DDL and must not be marked as applied.
+const rollbackDb = createDatabase()
+try {
+  rollbackDb.exec('CREATE TABLE account_users (sentinel INTEGER)')
+  assert.throws(() => runMigrations(rollbackDb), /already exists/)
+
+  assert.deepEqual(migrationVersions(rollbackDb), ['0001_initial'])
+  const accountSessions = rollbackDb.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'account_sessions'",
+  ).get()
+  assert.equal(accountSessions, undefined, 'DDL from a failed migration must roll back')
+
+  rollbackDb.exec('DROP TABLE account_users')
+  runMigrations(rollbackDb)
+  assert.deepEqual(migrationVersions(rollbackDb), [
+    '0001_initial',
+    '0002_accounts',
+    '0003_lobby_guild_inventory',
+  ])
+  assert.deepEqual(rollbackDb.pragma('foreign_key_check'), [])
+} finally {
+  rollbackDb.close()
+}
+
+console.log('PASS: fresh SQLite migration sequence')
+console.log('PASS: migration rerun idempotency')
+console.log('PASS: foreign-key and CHECK constraints')
+console.log('PASS: failed migration DDL and version rollback')
+console.log('PASS: successful migration retry after rollback')
