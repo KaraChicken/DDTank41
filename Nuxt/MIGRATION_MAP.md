@@ -118,3 +118,10 @@ The above implementation and test coverage must not be represented as a complete
 - The successful run used npm install. npm ci remains unavailable until the committed lockfile is regenerated and synchronized (cac/commander dependency mismatch).
 - Passing CI proves the checked-in test/build workflow, not legacy SQL Server import, C# wire compatibility, or full Center/Fighting/Road replacement.
 
+### Further P1 domain coverage — 2026-12-29
+- Center server registry now models source startup/registration/ping/disconnect state transitions and load thresholds.
+- Fighting room action queue now models source batch snapshot/drain, per-action exception isolation, and 20/5,000/250 ms interval constants.
+- Road login registry now models source player-ID map behavior, duplicate-client replacement, account lookup, LoginClient transfer, and stale-client-safe removal.
+- Independent test suites are wired into CI. Latest run 52480405773 is pending; these additional suites are not yet marked passed.
+- Full service migration remains open: Center packet handlers/persistence/timers, Fighting matchmaking and battle lifecycle, Road TCP login and Game.Logic/player lifecycle are not replaced.
+
