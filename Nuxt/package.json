@@ -16,6 +16,7 @@
     "test:tcp": "node --experimental-strip-types scripts/test-game-tcp-server.mjs",
     "test:center-auth": "node --experimental-strip-types scripts/test-center-peer-auth.mjs",
     "test:center-registry": "node --experimental-strip-types scripts/test-center-server-registry.mjs",
+    "test:center-tcp": "node --experimental-strip-types scripts/test-center-tcp-server.mjs",
     "test:fighting-queue": "node --experimental-strip-types scripts/test-fighting-room-queue.mjs",
     "test:road-sessions": "node --experimental-strip-types scripts/test-road-login-session-registry.mjs"
   },
