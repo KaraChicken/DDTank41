@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict'
 import net from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
-import {
-  GamePacketStreamCodec,
-  type GamePacket,
-} from '../server/protocol/gsPacket.ts'
+import { GamePacketStreamCodec } from '../server/protocol/gsPacket.ts'
 import { createGameTcpServer } from '../server/runtime/gameTcpServer.ts'
 
-const errors: string[] = []
-let resolveClientError: (() => void) | undefined
-const received: number[] = []
+const errors = []
+let resolveClientError
+const received = []
 const server = createGameTcpServer({
   host: '127.0.0.1',
   port: 0,
@@ -28,8 +25,8 @@ const server = createGameTcpServer({
   },
 })
 
-let client: net.Socket | undefined
-let malformed: net.Socket | undefined
+let client
+let malformed
 try {
   await new Promise<void>((resolve, reject) => {
     server.once('listening', resolve)
@@ -55,14 +52,14 @@ try {
     }
   })
 
-  const first: GamePacket = {
+  const first = {
     code: 7,
     clientId: 101,
     parameter1: 0,
     parameter2: 0,
     payload: Buffer.from('center-login'),
   }
-  const second: GamePacket = {
+  const second = {
     code: 12,
     clientId: 101,
     parameter1: 1,
