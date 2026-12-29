@@ -90,16 +90,21 @@ try {
 // A failing migration must roll back its DDL and must not be marked as applied.
 const rollbackDb = createDatabase()
 try {
-  rollbackDb.exec('CREATE TABLE account_users (sentinel INTEGER)')
+  rollbackDb.exec(`
+    CREATE TABLE migration_sentinel (id INTEGER);
+    CREATE INDEX idx_account_sessions_expiry ON migration_sentinel(id);
+  `)
   assert.throws(() => runMigrations(rollbackDb), /already exists/)
 
   assert.deepEqual(migrationVersions(rollbackDb), ['0001_initial'])
-  const accountSessions = rollbackDb.prepare(
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'account_sessions'",
-  ).get()
-  assert.equal(accountSessions, undefined, 'DDL from a failed migration must roll back')
+  for (const table of ['account_users', 'account_sessions']) {
+    const created = rollbackDb.prepare(
+      'SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = ?',
+    ).get(table)
+    assert.equal(created, undefined, `DDL for ${table} from a failed migration must roll back`)
+  }
 
-  rollbackDb.exec('DROP TABLE account_users')
+  rollbackDb.exec('DROP INDEX idx_account_sessions_expiry; DROP TABLE migration_sentinel;')
   runMigrations(rollbackDb)
   assert.deepEqual(migrationVersions(rollbackDb), [
     '0001_initial',
