@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import Database from 'better-sqlite3'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { runMigrations } from '../server/db/migrate.ts'
 import { migration as initialMigration } from '../server/db/migrations/0001_initial.ts'
 import { migration as accountsMigration } from '../server/db/migrations/0002_accounts.ts'
@@ -173,6 +176,41 @@ try {
   upgradeDb.close()
 }
 
+// Exercise a file-backed SQLite backup and restore round-trip.
+const backupDirectory = mkdtempSync(join(tmpdir(), 'ddtank-sqlite-backup-'))
+let backupSource
+let restoredDb
+try {
+  const sourcePath = join(backupDirectory, 'source.sqlite')
+  const backupPath = join(backupDirectory, 'backup.sqlite')
+  backupSource = new Database(sourcePath)
+  backupSource.pragma('foreign_keys = ON')
+  runMigrations(backupSource)
+  const now = Date.now()
+  const backupAccount = backupSource.prepare(`
+    INSERT INTO account_users
+      (username, username_normalized, email, email_normalized, password_hash, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('backup_user', 'backup_user', 'backup@example.test', 'backup@example.test', 'backup-hash', now, now)
+  await backupSource.backup(backupPath)
+  backupSource.close()
+  backupSource = undefined
+
+  restoredDb = new Database(backupPath)
+  restoredDb.pragma('foreign_keys = ON')
+  assert.equal(
+    restoredDb.prepare('SELECT username FROM account_users WHERE id = ?').get(backupAccount.lastInsertRowid).username,
+    'backup_user',
+    'Restored SQLite backup must preserve account data',
+  )
+  assert.deepEqual(restoredDb.pragma('foreign_key_check'), [])
+  assert.equal(restoredDb.pragma('integrity_check')[0].integrity_check, 'ok')
+} finally {
+  restoredDb?.close()
+  backupSource?.close()
+  rmSync(backupDirectory, { recursive: true, force: true })
+}
+
 // A failing migration must roll back its DDL and must not be marked as applied.
 const rollbackDb = createDatabase()
 try {
@@ -210,3 +248,4 @@ console.log('PASS: foreign-key and CHECK constraints')
 console.log('PASS: verified legacy account identity uniqueness and ownership constraints')
 console.log('PASS: failed migration DDL and version rollback')
 console.log('PASS: successful migration retry after rollback')
+console.log('PASS: SQLite file backup and restore integrity round-trip')
