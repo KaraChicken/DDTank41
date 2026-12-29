@@ -21,7 +21,7 @@ const serverDefinition = {
   mustLevel: 10,
   total: 100,
 }
-const errors: string[] = []
+const errors = []
 const { server, registry } = createCenterTcpServer({
   host: '127.0.0.1',
   port: 0,
@@ -30,11 +30,11 @@ const { server, registry } = createCenterTcpServer({
   onClientError: error => errors.push(error.message),
 })
 
-function waitForPacket(socket: net.Socket, expectedCode: number): Promise<GamePacket> {
+function waitForPacket(socket, expectedCode) {
   return new Promise((resolve, reject) => {
     const codec = new GamePacketStreamCodec()
     const timeout = setTimeout(() => reject(new Error(`Timed out waiting for packet ${expectedCode}.`)), 2000)
-    const onError = (error: Error) => {
+    const onError = error => {
       clearTimeout(timeout)
       reject(error)
     }
@@ -57,7 +57,7 @@ function waitForPacket(socket: net.Socket, expectedCode: number): Promise<GamePa
   })
 }
 
-function connect(port: number): Promise<net.Socket> {
+function connect(port) {
   const socket = net.createConnection({ host: '127.0.0.1', port })
   return new Promise((resolve, reject) => {
     socket.once('connect', () => resolve(socket))
@@ -85,12 +85,12 @@ function handshakePacket(nonce = randomBytes(16).toString('base64url'), tamper =
   }
 }
 
-let peer: net.Socket | undefined
-let duplicate: net.Socket | undefined
-let invalid: net.Socket | undefined
-let unauthenticated: net.Socket | undefined
+let peer
+let duplicate
+let invalid
+let unauthenticated
 try {
-  await new Promise<void>((resolve, reject) => {
+  await new Promise((resolve, reject) => {
     server.once('listening', resolve)
     server.once('error', reject)
   })
@@ -123,12 +123,12 @@ try {
 
   duplicate = await connect(address.port)
   duplicate.write(new GamePacketStreamCodec().encode(handshakePacket()))
-  await new Promise<void>(resolve => duplicate!.once('close', () => resolve()))
+  await new Promise(resolve => duplicate.once('close', () => resolve()))
   assert.equal(registry.get(4)?.state, 4, 'A duplicate peer must not replace an active connection.')
 
   invalid = await connect(address.port)
   invalid.write(new GamePacketStreamCodec().encode(handshakePacket(randomBytes(16).toString('base64url'), true)))
-  await new Promise<void>(resolve => invalid!.once('close', () => resolve()))
+  await new Promise(resolve => invalid.once('close', () => resolve()))
   assert.equal(registry.get(4)?.state, 4, 'An invalid signature must not mutate registry state.')
 
   unauthenticated = await connect(address.port)
@@ -139,12 +139,12 @@ try {
     parameter2: 0,
     payload: pingPayload,
   }))
-  await new Promise<void>(resolve => unauthenticated!.once('close', () => resolve()))
+  await new Promise(resolve => unauthenticated.once('close', () => resolve()))
 
   peer.destroy()
-  await new Promise<void>(resolve => {
-    if (peer!.destroyed) resolve()
-    else peer!.once('close', resolve)
+  await new Promise(resolve => {
+    if (peer.destroyed) resolve()
+    else peer.once('close', resolve)
   })
   await delay(20)
   assert.equal(registry.get(4)?.online, 0)
@@ -159,5 +159,5 @@ try {
   duplicate?.destroy()
   invalid?.destroy()
   unauthenticated?.destroy()
-  await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
 }
