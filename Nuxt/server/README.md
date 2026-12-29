@@ -8,14 +8,16 @@ Set `NUXT_DB_PATH` to an absolute path on a persistent local disk in production.
 
 The initial connection enables and verifies foreign keys, configures a 5-second busy timeout, enables WAL, and uses NORMAL synchronous mode. Migrations run transactionally at first connection.
 
-## Initial schema
+## Current schema migrations
 
-Migration `0001_initial` creates:
+The migration runner creates `schema_migrations` and applies each version transactionally:
 
-- `schema_migrations`: applied migration versions.
-- `game_servers`: new-system server catalog metadata only. It intentionally contains no host credentials, SQL passwords, WCF secrets, or private keys.
+- `0001_initial`: `game_servers`, new-system server catalog metadata only.
+- `0002_accounts`: `account_users` and hashed `account_sessions`.
+- `0003_lobby_guild_inventory`: `game_characters`, guild membership/application tables, and `game_inventory_items`.
+- `0004_legacy_account_links`: verified namespace-scoped links between a new account and a legacy identity. This stores identity references and verification metadata only; it does not import legacy users or store legacy password hashes.
 
-The server catalog is a new-system model, not a claim that the legacy database has this exact schema. No seed data is inserted automatically.
+The server catalog and game tables are new-system models, not claims that the legacy SQL Server databases have these exact schemas. No legacy data is imported automatically and no seed data is inserted automatically. See `LEGACY_ACCOUNT_MIGRATION.md` before attempting account cutover.
 
 ## API
 
@@ -31,3 +33,9 @@ These routes require a running Nuxt/Nitro Node server. They are not executable f
 - Keep transactions short; never hold a DB transaction across network calls.
 - The synchronous `better-sqlite3` driver is an initial PoC choice, not yet a production performance sign-off.
 - Backup/restore, concurrency, event-loop latency, and migration failure tests remain required before production use.
+
+## Migration verification
+
+GitHub Actions run `52479839337` passed the current SQLite migration tests, including fresh creation, idempotent re-run, v3-to-v4 data-preserving upgrade, foreign-key/CHECK constraints, failed-migration rollback/retry, and a file-backed backup/restore integrity round-trip.
+
+This is not a production database sign-off. Multi-process concurrency, production backup retention and disaster recovery, SQL Server import reconciliation, and live game-service traffic remain unverified.
