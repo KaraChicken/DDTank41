@@ -248,3 +248,17 @@
 - Added legacy XML compatibility routes for `LoadUserItems.ashx`, `LoadUserEquip.ashx`, `ConsortiaList.ashx`, and `ConsortiaUsersList.ashx`; guild list output uses the legacy zlib response format.
 - Added end-to-end coverage that registers two accounts, seeds one owned inventory item, exercises equip state and legacy XML, creates a guild, applies, approves, lists members, and checks leave rules.
 - Validation passed: `npm run typecheck`, `npm run test:game-features`, and `git diff --check`. Full import of old player/item/guild rows is still blocked on a legacy database export/source connection, which is absent from this workspace.
+
+## 2026-12-29 — SQLite migration integrity coverage
+
+### Implementation
+- Added `scripts/test-database-migrations.mjs` and the `npm run test:database` command.
+- Added CI coverage for a fresh migration sequence, repeated migration idempotency, required table creation, account/session and character/inventory foreign keys, inventory count constraints, and `PRAGMA foreign_key_check`.
+- Added a deliberate migration failure after earlier DDL statements have executed; the test verifies the transaction rolls back the created account tables and does not record the failed migration version, then retries successfully.
+- Updated migration module imports to explicit `.ts` paths so the Node.js 22 type-stripping test runner can resolve the TypeScript modules without a bundler.
+
+### Verification status
+- The test script passes a local Node.js syntax check.
+- GitHub Actions run for the latest test commit is pending/in progress; the migration test is **not yet recorded as passed**.
+- These tests cover SQLite migration mechanics and constraints only. They do not validate production backup/restore, multi-process concurrency, legacy SQL Server data import, or live game services.
+
