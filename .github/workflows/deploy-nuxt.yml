@@ -27,7 +27,7 @@ jobs:
           rm -f Nuxt/public/flash/config.xml
       - name: Install dependencies
         working-directory: Nuxt
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Type-check Nuxt and server code
         working-directory: Nuxt
         run: npm run typecheck
