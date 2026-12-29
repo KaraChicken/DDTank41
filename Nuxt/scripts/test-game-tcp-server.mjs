@@ -28,7 +28,7 @@ const server = createGameTcpServer({
 let client
 let malformed
 try {
-  await new Promise<void>((resolve, reject) => {
+  await new Promise((resolve, reject) => {
     server.once('listening', resolve)
     server.once('error', reject)
   })
@@ -36,15 +36,15 @@ try {
   assert.ok(address && typeof address !== 'string')
 
   client = net.createConnection({ host: '127.0.0.1', port: address.port })
-  await new Promise<void>((resolve, reject) => {
-    client!.once('connect', resolve)
-    client!.once('error', reject)
+  await new Promise((resolve, reject) => {
+    client.once('connect', resolve)
+    client.once('error', reject)
   })
 
   const codec = new GamePacketStreamCodec()
   const responses: GamePacket[] = []
   let resolveResponses: (() => void) | undefined
-  const twoResponses = new Promise<void>((resolve) => { resolveResponses = resolve })
+  const twoResponses = new Promise((resolve) => { resolveResponses = resolve })
   client.on('data', (chunk) => {
     for (const packet of codec.decode(chunk)) {
       responses.push(packet)
@@ -86,12 +86,12 @@ try {
   assert.deepEqual(errors, [], 'Valid traffic must not trigger client errors.')
 
   malformed = net.createConnection({ host: '127.0.0.1', port: address.port })
-  await new Promise<void>((resolve, reject) => {
+  await new Promise((resolve, reject) => {
     malformed.once('connect', resolve)
     malformed.once('error', reject)
   })
   const invalid = Buffer.from([0, 1, 0, 20, ...new Array(16).fill(0)])
-  const malformedError = new Promise<void>((resolve) => { resolveClientError = resolve })
+  const malformedError = new Promise((resolve) => { resolveClientError = resolve })
   malformed.write(invalid)
   await Promise.race([
     malformedError,
@@ -106,5 +106,5 @@ try {
 } finally {
   client?.destroy()
   malformed?.destroy()
-  await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
 }
