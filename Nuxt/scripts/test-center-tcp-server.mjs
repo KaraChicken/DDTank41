@@ -80,7 +80,7 @@ function handshakePacket(nonce = randomBytes(16).toString('base64url'), tamper =
     parameter2: 0,
     payload: Buffer.from(JSON.stringify({
       ...unsigned,
-      signature: tamper ? `${signature.slice(0, -1)}A` : signature,
+      signature: tamper ? `${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}` : signature,
     })),
   }
 }
