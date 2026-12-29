@@ -42,7 +42,7 @@ try {
   })
 
   const codec = new GamePacketStreamCodec()
-  const responses: GamePacket[] = []
+  const responses = []
   let resolveResponses: (() => void) | undefined
   const twoResponses = new Promise((resolve) => { resolveResponses = resolve })
   client.on('data', (chunk) => {
