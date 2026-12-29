@@ -74,6 +74,7 @@ jobs:
           npm run test:game-features
           npm run test:tcp
           npm run test:center-auth
+          npm run test:center-registry
           npm run test:database
       - name: Generate static site
         working-directory: Nuxt
