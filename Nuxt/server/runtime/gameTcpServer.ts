@@ -2,7 +2,7 @@ import { createServer, type Server, type Socket } from 'node:net'
 import {
   GamePacketStreamCodec,
   type GamePacket,
-} from '../protocol/gsPacket'
+} from '../protocol/gsPacket.ts'
 
 export interface GameTcpSession {
   socket: Socket
