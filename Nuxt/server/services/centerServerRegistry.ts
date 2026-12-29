@@ -88,8 +88,9 @@ export class CenterServerRegistry {
     if (server.state === 1) {
       throw new Error(`Center server ${serverId} has no registered peer.`)
     }
+    const state = getCenterServerState(online, server.total)
     server.online = online
-    server.state = getCenterServerState(online, server.total)
+    server.state = state
     return cloneServer(server)
   }
 
