@@ -12,7 +12,8 @@
     "game:socket-proxy": "node --experimental-strip-types scripts/game-socket-proxy.ts",
     "test:compatibility": "node --experimental-strip-types scripts/test-migration-compat.ts",
     "test:game-features": "node scripts/test-game-features.mjs",
-    "test:database": "node --experimental-strip-types scripts/test-database-migrations.mjs"
+    "test:database": "node --experimental-strip-types scripts/test-database-migrations.mjs",
+    "test:tcp": "node --experimental-strip-types scripts/test-game-tcp-server.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
