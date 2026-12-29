@@ -259,7 +259,28 @@
 
 ### Verification status
 - The test script passes a local Node.js syntax check.
-- Switched CI dependency installation from `npm install` to `npm ci`, using the committed lockfile for deterministic dependency resolution.
+- Attempted `npm ci`, but the committed lockfile is not synchronized with the dependency tree (`cac` and `commander` mismatches). Reverted CI to `npm install` so the pipeline can proceed; lockfile regeneration remains required before reintroducing `npm ci`.
 - GitHub Actions run for the latest test commit is pending/in progress; the migration test is **not yet recorded as passed**.
 - These tests cover SQLite migration mechanics and constraints only. They do not validate production backup/restore, multi-process concurrency, legacy SQL Server data import, or live game services.
 
+
+## 2026-12-29 — P0/P1 implementation batch
+
+### P0 — SQLite and legacy identity safety
+- Added migration `0004_legacy_account_links`: namespace-scoped legacy IDs, required verified method/timestamp, unique source identity and account namespace, and restrictive account FK.
+- Extended migration tests for link uniqueness, foreign-key ownership, supported verification methods, migration idempotency, and transactional rollback.
+- Added `LEGACY_ACCOUNT_MIGRATION.md` documenting the separate Db_Membership/Tank.Flash and launcher Mem_Account credential paths and the gates for a safe import.
+- No real legacy accounts were imported. The source DB export, password verification semantics, and mapping to per-server player IDs are still required.
+
+### P1 — TCP and Center peer foundation
+- Added arbitrary-fragment and coalesced-frame coverage to the legacy packet compatibility suite.
+- Added a TCP runtime integration test for ordered async packet dispatch, response framing, and malformed frame rejection.
+- Added a new HMAC-SHA256 Center peer authentication primitive with timestamp validation, constant-time signature checks, nonce replay protection, and a bounded replay cache.
+- Added tests for Center peer identity, signature tampering, timestamp expiry, replay, unknown peers, and weak secrets.
+- Added `GAME_SERVICES_MIGRATION.md` recording the source-derived Center RSA login flow, its peer identity validation gap, and the remaining Center/Fighting/Road responsibilities.
+
+### Verification status
+- GitHub Actions must run against the latest final commit before these new tests can be marked as passed.
+- The HMAC peer handshake is a new protocol and is not yet wired to a Center TCP listener or the C# Game connector.
+- The TCP runtime test validates the generic transport only; it does not establish full legacy service or live client compatibility.
+- The existing legacy RSA login, Game packet checksum behavior, Center/Fighting packet dispatch, and full Road game lifecycle still require independent C#-derived fixtures and live interoperability tests.
