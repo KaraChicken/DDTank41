@@ -8,6 +8,7 @@ import {
 import { createGameTcpServer } from '../server/runtime/gameTcpServer.ts'
 
 const errors: string[] = []
+let resolveClientError: (() => void) | undefined
 const received: number[] = []
 const server = createGameTcpServer({
   host: '127.0.0.1',
@@ -21,10 +22,14 @@ const server = createGameTcpServer({
       payload: Buffer.from(packet.payload),
     })
   },
-  onClientError: error => errors.push(error.message),
+  onClientError: error => {
+    errors.push(error.message)
+    resolveClientError?.()
+  },
 })
 
 let client: net.Socket | undefined
+let malformed: net.Socket | undefined
 try {
   await new Promise<void>((resolve, reject) => {
     server.once('listening', resolve)
@@ -83,24 +88,16 @@ try {
   ], 'Return complete responses through the TCP session.')
   assert.deepEqual(errors, [], 'Valid traffic must not trigger client errors.')
 
-  const malformed = net.createConnection({ host: '127.0.0.1', port: address.port })
+  malformed = net.createConnection({ host: '127.0.0.1', port: address.port })
   await new Promise<void>((resolve, reject) => {
     malformed.once('connect', resolve)
     malformed.once('error', reject)
   })
   const invalid = Buffer.from([0, 1, 0, 20, ...new Array(16).fill(0)])
+  const malformedError = new Promise<void>((resolve) => { resolveClientError = resolve })
   malformed.write(invalid)
   await Promise.race([
-    new Promise<void>((resolve) => {
-      const poll = async () => {
-        for (let attempt = 0; attempt < 30; attempt += 1) {
-          if (errors.length > 0) return resolve()
-          await delay(25)
-        }
-        throw new Error('TCP runtime did not report the malformed frame.')
-      }
-      void poll()
-    }),
+    malformedError,
     delay(1500).then(() => { throw new Error('Timed out waiting for malformed-frame rejection.') }),
   ])
   assert.match(errors[0] || '', /Invalid packet magic/)
@@ -111,5 +108,6 @@ try {
   console.log('PASS: malformed frame rejection and socket error reporting')
 } finally {
   client?.destroy()
+  malformed?.destroy()
   await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
 }
