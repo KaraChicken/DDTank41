@@ -75,6 +75,7 @@ jobs:
           npm run test:tcp
           npm run test:center-auth
           npm run test:center-registry
+          npm run test:center-tcp
           npm run test:fighting-queue
           npm run test:road-sessions
           npm run test:database
