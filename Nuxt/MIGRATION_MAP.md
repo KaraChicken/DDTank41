@@ -113,3 +113,8 @@ Nuxt/Nitro 負責 HTTP、網站與控制面；長連線遊戲協定由同一 Nod
 
 The above implementation and test coverage must not be represented as a completed legacy-service migration. Only GitHub Actions results on the latest commit can establish CI status.
 
+### Verification update — 2026-12-29
+- GitHub Actions run 52479839337 passed on code commit 33e16c2378343cf2df50e9e707ceb9c32ab073ad: Nuxt typecheck, auth API, WebSocket-to-TCP proxy, compatibility suite, game-feature suite, TCP runtime suite, Center peer-auth suite, SQLite migration suite, static generation, and dist publication.
+- The successful run used npm install. npm ci remains unavailable until the committed lockfile is regenerated and synchronized (cac/commander dependency mismatch).
+- Passing CI proves the checked-in test/build workflow, not legacy SQL Server import, C# wire compatibility, or full Center/Fighting/Road replacement.
+
