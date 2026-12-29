@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import net from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
-import { GamePacketStreamCodec, type GamePacket } from '../server/protocol/gsPacket.ts'
+import { GamePacketStreamCodec } from '../server/protocol/gsPacket.ts'
 import {
   CENTER_PEER_HANDSHAKE_ACK_CODE,
   CENTER_PEER_HANDSHAKE_CODE,
@@ -65,7 +65,7 @@ function connect(port: number): Promise<net.Socket> {
   })
 }
 
-function handshakePacket(nonce = randomBytes(16).toString('base64url'), tamper = false): GamePacket {
+function handshakePacket(nonce = randomBytes(16).toString('base64url'), tamper = false) {
   const unsigned = {
     serverId: 4,
     serverName: 'Road-4',
