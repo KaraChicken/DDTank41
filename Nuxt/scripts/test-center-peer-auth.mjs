@@ -26,6 +26,7 @@ assert.deepEqual(
   'Accept a valid authenticated Center peer handshake.',
 )
 assert.equal(authenticator.verify(handshake, now), null, 'Reject a replayed nonce.')
+assert.equal(authenticator.verify(null, now), null, 'Reject a missing handshake without throwing.')
 
 const badSignature = { ...handshake, nonce: randomBytes(16).toString('base64url') }
 assert.equal(authenticator.verify(badSignature, now), null, 'Reject a signature bound to another nonce.')
