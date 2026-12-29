@@ -258,16 +258,17 @@
 - Updated migration module imports to explicit `.ts` paths so the Node.js 22 type-stripping test runner can resolve the TypeScript modules without a bundler.
 
 ### Verification status
-- The test script passes a local Node.js syntax check.
+- The CI test scripts are executed by GitHub Actions; the TCP test initially exposed a remaining TypeScript annotation in an `.mjs` file, which was removed before the successful run.
 - Attempted `npm ci`, but the committed lockfile is not synchronized with the dependency tree (`cac` and `commander` mismatches). Reverted CI to `npm install` so the pipeline can proceed; lockfile regeneration remains required before reintroducing `npm ci`.
 - GitHub Actions run for the latest test commit is pending/in progress; the migration test is **not yet recorded as passed**.
-- These tests cover SQLite migration mechanics and constraints only. They do not validate production backup/restore, multi-process concurrency, legacy SQL Server data import, or live game services.
+- SQLite CI now covers a file backup/restore round-trip, but production backup scheduling/retention and disaster-recovery drills remain unverified. It does not validate multi-process concurrency, legacy SQL Server data import, or live game services.
 
 
 ## 2026-12-29 — P0/P1 implementation batch
 
 ### P0 — SQLite and legacy identity safety
 - Added migration `0004_legacy_account_links`: namespace-scoped legacy IDs, required verified method/timestamp, unique source identity and account namespace, and restrictive account FK.
+- Added an upgrade test proving v3-to-v4 preserves existing accounts/characters, plus a file-backed SQLite backup/restore integrity round-trip.
 - Extended migration tests for link uniqueness, foreign-key ownership, supported verification methods, migration idempotency, and transactional rollback.
 - Added `LEGACY_ACCOUNT_MIGRATION.md` documenting the separate Db_Membership/Tank.Flash and launcher Mem_Account credential paths and the gates for a safe import.
 - No real legacy accounts were imported. The source DB export, password verification semantics, and mapping to per-server player IDs are still required.
@@ -280,7 +281,7 @@
 - Added `GAME_SERVICES_MIGRATION.md` recording the source-derived Center RSA login flow, its peer identity validation gap, and the remaining Center/Fighting/Road responsibilities.
 
 ### Verification status
-- GitHub Actions must run against the latest final commit before these new tests can be marked as passed.
+- GitHub Actions run `52479839337` on commit `33e16c2378343cf2df50e9e707ceb9c32ab073ad` completed successfully.
 - The HMAC peer handshake is a new protocol and is not yet wired to a Center TCP listener or the C# Game connector.
 - The TCP runtime test validates the generic transport only; it does not establish full legacy service or live client compatibility.
 - The existing legacy RSA login, Game packet checksum behavior, Center/Fighting packet dispatch, and full Road game lifecycle still require independent C#-derived fixtures and live interoperability tests.
