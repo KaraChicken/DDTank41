@@ -22,6 +22,7 @@ try {
     '0001_initial',
     '0002_accounts',
     '0003_lobby_guild_inventory',
+    '0004_legacy_account_links',
   ])
 
   runMigrations(db)
@@ -39,6 +40,7 @@ try {
     'game_guild_members',
     'game_guild_applications',
     'game_inventory_items',
+    'legacy_account_links',
   ]) {
     assert.ok(tables.has(table), `Expected migrated table: ${table}`)
   }
@@ -82,6 +84,40 @@ try {
     'Inventory item count must not be negative',
   )
 
+  const secondAccount = db.prepare(`
+    INSERT INTO account_users
+      (username, username_normalized, email, email_normalized, password_hash, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('migration_test_2', 'migration_test_2', 'migration2@example.test', 'migration2@example.test', 'test-hash', now, now)
+
+  const insertLegacyLink = db.prepare(`
+    INSERT INTO legacy_account_links
+      (account_id, source_namespace, legacy_subject_id, verification_method, verified_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `)
+  insertLegacyLink.run(account.lastInsertRowid, 'Db_Membership', 'legacy-user-42', 'legacy_password', now, now)
+
+  assert.throws(
+    () => insertLegacyLink.run(secondAccount.lastInsertRowid, 'Db_Membership', 'legacy-user-42', 'admin_review', now, now),
+    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE',
+    'One legacy identity must not be linked to multiple new accounts',
+  )
+  assert.throws(
+    () => insertLegacyLink.run(account.lastInsertRowid, 'Db_Membership', 'legacy-user-43', 'admin_review', now, now),
+    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE',
+    'One account must not receive multiple identities from the same namespace',
+  )
+  assert.throws(
+    () => insertLegacyLink.run(account.lastInsertRowid, 'Db_Membership', 'legacy-user-44', 'unverified', now, now),
+    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_CHECK',
+    'Legacy links must use an explicitly supported verification method',
+  )
+  assert.throws(
+    () => insertLegacyLink.run(-999, 'Db_Membership', 'legacy-user-45', 'admin_review', now, now),
+    (error: unknown) => (error as { code?: string }).code === 'SQLITE_CONSTRAINT_FOREIGNKEY',
+    'Legacy links must reference an existing account',
+  )
+
   assert.deepEqual(db.pragma('foreign_key_check'), [], 'Migrated schema must have no foreign-key violations')
 } finally {
   db.close()
@@ -110,6 +146,7 @@ try {
     '0001_initial',
     '0002_accounts',
     '0003_lobby_guild_inventory',
+    '0004_legacy_account_links',
   ])
   assert.deepEqual(rollbackDb.pragma('foreign_key_check'), [])
 } finally {
@@ -119,5 +156,6 @@ try {
 console.log('PASS: fresh SQLite migration sequence')
 console.log('PASS: migration rerun idempotency')
 console.log('PASS: foreign-key and CHECK constraints')
+console.log('PASS: verified legacy account identity uniqueness and ownership constraints')
 console.log('PASS: failed migration DDL and version rollback')
 console.log('PASS: successful migration retry after rollback')
