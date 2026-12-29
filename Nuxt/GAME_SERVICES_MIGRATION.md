@@ -76,3 +76,14 @@ These are local runtime/protocol unit and integration tests. They do not prove l
 7. Run load, soak, reconnect, failover and graceful-shutdown tests before cutover. Keep the legacy services available for rollback until equivalence is demonstrated.
 
 No service is considered migrated merely because the generic TCP server starts or the static Nuxt build succeeds.
+
+## Additional source-derived service slices
+
+The following service-domain foundations are now implemented and independently tested:
+
+- `server/services/centerServerRegistry.ts`: mirrors Center startup state, peer registration, ping-derived online/load state, and disconnect reset. Its load thresholds match the inspected `ServerMgr.GetState` source logic, including the strict greater-than-half boundary.
+- `server/services/fightingRoomActionQueue.ts`: mirrors the legacy room action queue's snapshot-and-clear batch behavior, per-action exception isolation, and deferred execution of actions enqueued during a drain. The 20 ms loop, 5-second match pickup, and 250 ms room cleanup intervals are recorded as source-derived constants.
+- `server/services/roadLoginSessionRegistry.ts`: ports the inspected `LoginMgr` player-ID map semantics, duplicate-client replacement, account lookup, transfer via `LoginClient`, and identity-checked stale-socket cleanup. Disconnect/kick side effects remain the network caller's responsibility.
+
+These modules are domain-level slices only. They are not yet wired into a live Center/Fighting/Road listener, database repository, packet dispatcher, or production lifecycle. Matchmaking, battle execution, full player login and gameplay remain unimplemented.
+
