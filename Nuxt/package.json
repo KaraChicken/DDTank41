@@ -15,7 +15,8 @@
     "test:database": "node --experimental-strip-types scripts/test-database-migrations.mjs",
     "test:tcp": "node --experimental-strip-types scripts/test-game-tcp-server.mjs",
     "test:center-auth": "node --experimental-strip-types scripts/test-center-peer-auth.mjs",
-    "test:center-registry": "node --experimental-strip-types scripts/test-center-server-registry.mjs"
+    "test:center-registry": "node --experimental-strip-types scripts/test-center-server-registry.mjs",
+    "test:fighting-queue": "node --experimental-strip-types scripts/test-fighting-room-queue.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
