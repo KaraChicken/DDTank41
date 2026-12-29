@@ -306,6 +306,6 @@
 
 ### Verification and limits
 - Prior run 52480405773 completed successfully. It includes the previously added Center peer-auth, Center registry, Fighting queue, Road session, TCP, compatibility, database, typecheck, and static-generation steps.
-- Listener run 52586117229 failed at the new test's TypeScript-only type import in an .mjs file; all preceding workflow tests and typecheck passed. Removed that syntax and started rerun 52586336918 on commit 8a1267733f7cfde2d95b035a92f6316f69da9098; rerun status is pending.
+- Listener run 52586117229 failed at the new test's TypeScript-only type import in an .mjs file; all preceding workflow tests and typecheck passed. Removed the type import and started rerun 52586336918, which then exposed remaining TypeScript annotations in the `.mjs` file. Converted the test to plain JavaScript and started run 52586554254 on commit fe1f064c740b971bc865aa06050578cb56535f0b; this run is in progress.
 - This is a new Node↔Node protocol extension, not compatibility with the existing C# RSA connector. Packet 0 remains unsupported by the new listener; the C# connector must be migrated and tested against independent byte fixtures before peer cutover.
 - Only peer handshake, heartbeat/load state, duplicate rejection, and disconnect cleanup are implemented. Center's player presence, business packet routing, WCF replacement, timers, persistence, and production secret provisioning remain open. Fighting and Road are not yet connected to live listeners.
