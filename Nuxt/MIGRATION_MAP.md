@@ -96,3 +96,20 @@ Nuxt/Nitro 負責 HTTP、網站與控制面；長連線遊戲協定由同一 Nod
 - 研究結論及其證據以 AI-KNOWLEDGE 為準；此分支只記錄重構決策、實作與待辦。
 - 舊設定可能含有憑證、簽章金鑰及服務秘密；不得複製到 Nuxt source、client bundle、範例設定或文件。新服務使用 server-side secret configuration。
 - 不將舊 SQL Server schema 或 Stored Procedure 未經需求驗證就轉成 SQLite schema。
+
+## 2026-12-29 P0/P1 execution status
+
+### P0
+- SQLite migration integrity test suite added and extended through migration `0004_legacy_account_links`.
+- Legacy identity binding now has a namespace-scoped schema with uniqueness and restrictive FK constraints.
+- Actual legacy account import remains blocked pending authoritative Db_Membership / Mem_Account exports, password-verification semantics, and per-server player ID mapping. See `LEGACY_ACCOUNT_MIGRATION.md`.
+- Do not match or link legacy accounts by username alone. Keep `NUXT_GAME_LAUNCH_ENABLED=false` until verified ownership and account/player mapping are complete.
+
+### P1
+- Generic TCP runtime now has an integration test for fragmented/coalesced packets, ordered async dispatch, and malformed-frame rejection.
+- Packet compatibility tests now exercise arbitrary TCP split boundaries and encrypted stream fragmentation.
+- A new HMAC Center-peer authenticator is implemented with timestamp, server identity, constant-time signature and replay checks. It is a new protocol, not yet wired to the listener or legacy C# connector.
+- Center, Fighting and Road are not fully migrated. Full packet dispatch, room/match state, player lifecycle, persistence, timers, and production cutover remain open. See `GAME_SERVICES_MIGRATION.md`.
+
+The above implementation and test coverage must not be represented as a completed legacy-service migration. Only GitHub Actions results on the latest commit can establish CI status.
+
