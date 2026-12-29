@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import Database from 'better-sqlite3'
 import { runMigrations } from '../server/db/migrate.ts'
+import { migration as initialMigration } from '../server/db/migrations/0001_initial.ts'
+import { migration as accountsMigration } from '../server/db/migrations/0002_accounts.ts'
+import { migration as gameplayMigration } from '../server/db/migrations/0003_lobby_guild_inventory.ts'
 
 function createDatabase() {
   const db = new Database(':memory:')
@@ -123,6 +126,53 @@ try {
   db.close()
 }
 
+// Upgrade an existing v3 database without losing account or character rows.
+const upgradeDb = createDatabase()
+try {
+  upgradeDb.exec(`
+    CREATE TABLE schema_migrations (
+      version TEXT PRIMARY KEY,
+      applied_at INTEGER NOT NULL
+    ) STRICT;
+  `)
+  for (const item of [initialMigration, accountsMigration, gameplayMigration]) {
+    item.up(upgradeDb)
+    upgradeDb.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(item.version, Date.now())
+  }
+
+  const now = Date.now()
+  const existingAccount = upgradeDb.prepare(`
+    INSERT INTO account_users
+      (username, username_normalized, email, email_normalized, password_hash, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('upgrade_user', 'upgrade_user', 'upgrade@example.test', 'upgrade@example.test', 'existing-hash', now, now)
+  upgradeDb.prepare(`
+    INSERT INTO game_characters (account_id, nickname, created_at, updated_at)
+    VALUES (?, ?, ?, ?)
+  `).run(existingAccount.lastInsertRowid, 'upgrade_character', now, now)
+
+  runMigrations(upgradeDb)
+  assert.deepEqual(migrationVersions(upgradeDb), [
+    '0001_initial',
+    '0002_accounts',
+    '0003_lobby_guild_inventory',
+    '0004_legacy_account_links',
+  ])
+  assert.equal(
+    upgradeDb.prepare('SELECT username FROM account_users WHERE id = ?').get(existingAccount.lastInsertRowid).username,
+    'upgrade_user',
+    'Upgrading v3 to v4 must preserve existing account rows',
+  )
+  assert.equal(
+    upgradeDb.prepare('SELECT nickname FROM game_characters WHERE account_id = ?').get(existingAccount.lastInsertRowid).nickname,
+    'upgrade_character',
+    'Upgrading v3 to v4 must preserve existing character rows',
+  )
+  assert.deepEqual(upgradeDb.pragma('foreign_key_check'), [])
+} finally {
+  upgradeDb.close()
+}
+
 // A failing migration must roll back its DDL and must not be marked as applied.
 const rollbackDb = createDatabase()
 try {
@@ -155,6 +205,7 @@ try {
 
 console.log('PASS: fresh SQLite migration sequence')
 console.log('PASS: migration rerun idempotency')
+console.log('PASS: v3-to-v4 upgrade preserves existing accounts and characters')
 console.log('PASS: foreign-key and CHECK constraints')
 console.log('PASS: verified legacy account identity uniqueness and ownership constraints')
 console.log('PASS: failed migration DDL and version rollback')
