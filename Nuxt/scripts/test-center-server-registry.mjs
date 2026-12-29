@@ -42,6 +42,8 @@ assert.equal(registry.updateOnlineCount(4, 50).state, 2)
 assert.equal(registry.updateOnlineCount(4, 51).state, 4)
 assert.equal(registry.updateOnlineCount(4, 100).state, 5)
 assert.throws(() => registry.updateOnlineCount(4, -1), RangeError)
+assert.equal(registry.get(4).online, 100, 'Invalid ping data must not partially mutate registry state.')
+assert.equal(registry.get(4).state, 5)
 
 const snapshot = registry.get(4)
 snapshot.name = 'mutated-copy'
