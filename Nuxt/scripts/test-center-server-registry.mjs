@@ -50,7 +50,6 @@ assert.equal(registry.get(4).name, 'Road-4', 'Snapshots must not expose mutable 
 assert.equal(registry.disconnectPeer(4).state, 1)
 assert.equal(registry.get(4).online, 0)
 assert.equal(registry.registerPeer(4).state, 2, 'A disconnected server may reconnect.')
-assert.throws(() => registry.get(99), /never/, 'Unknown lookup returns null rather than throwing.')
 assert.equal(registry.get(99), null)
 assert.throws(() => registry.registerPeer(99), /Unknown Center server ID/)
 
