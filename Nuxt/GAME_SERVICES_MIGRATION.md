@@ -1,6 +1,6 @@
 # Center, Fighting and Road migration contract
 
-Status: transport foundation and a new Center-peer authentication primitive are implemented and testable. The three legacy services are not yet replaced; the new authentication primitive is not yet wired to a listening Center runtime.
+Status: transport foundation, Center peer authentication, and a new-protocol Center TCP listener integration slice are implemented and covered by CI. The legacy Center service is not replaced; Fighting and Road remain domain-only slices.
 
 ## Center peer handshake evidence
 
@@ -24,7 +24,7 @@ Source-level security finding: the inspected Center `HandleLogin` reads the serv
 - constant-time signature comparison;
 - replay rejection with a bounded in-memory nonce cache.
 
-This is a new protocol contract, not wire-compatible with the legacy RSA packet. It is not yet connected to `createGameTcpServer`, a Center listener, the existing C# Game connector, or a secret-management/deployment system. Do not enable it for live traffic until both ends are migrated and interoperability tests pass. Do not embed secrets in source, SQLite, or client bundles.
+This is a new protocol contract, not wire-compatible with the legacy RSA packet. It is now connected to `createGameTcpServer` through `server/services/centerTcpServer.ts`. Packet 243 carries the JSON HMAC handshake; packet 244 acknowledges registration; packet 12 carries the authenticated online count. The existing C# Game connector still speaks RSA and has not been updated. Do not route legacy peers to this listener until both ends are migrated and interoperability tests pass. Production secret provisioning is still outstanding; do not embed secrets in source, SQLite, or client bundles.
 
 ## Center service responsibilities still to migrate
 
@@ -85,5 +85,15 @@ The following service-domain foundations are now implemented and independently t
 - `server/services/fightingRoomActionQueue.ts`: mirrors the legacy room action queue's snapshot-and-clear batch behavior, per-action exception isolation, and deferred execution of actions enqueued during a drain. The 20 ms loop, 5-second match pickup, and 250 ms room cleanup intervals are recorded as source-derived constants.
 - `server/services/roadLoginSessionRegistry.ts`: ports the inspected `LoginMgr` player-ID map semantics, duplicate-client replacement, account lookup, transfer via `LoginClient`, and identity-checked stale-socket cleanup. Disconnect/kick side effects remain the network caller's responsibility.
 
-These modules are domain-level slices only. They are not yet wired into a live Center/Fighting/Road listener, database repository, packet dispatcher, or production lifecycle. Matchmaking, battle execution, full player login and gameplay remain unimplemented.
+The Center registry and HMAC authentication are now wired into the new-protocol TCP listener for peer registration, heartbeat load state, duplicate rejection, and disconnect cleanup. This listener still lacks Center's legacy business packet dispatcher, player presence, WCF operations, timers, and persistence. Fighting and Road remain domain-level slices not wired into listeners, repositories, packet dispatchers, or production lifecycles. Matchmaking, battle execution, full player login and gameplay remain unimplemented.
 
+
+
+## Center TCP listener integration slice — 2026-12-30
+
+- Added `server/services/centerTcpServer.ts`, wiring `centerPeerAuth.ts` and `centerServerRegistry.ts` into the shared TCP runtime.
+- Defined a versioned Node peer extension: packet 243 for HMAC handshake, packet 244 for registration acknowledgement, and packet 12 for authenticated four-byte online-count heartbeat.
+- The listener rejects legacy RSA packet 0, unknown packets, unauthenticated heartbeats, invalid signatures, duplicate active registrations, and malformed heartbeat payloads.
+- Authenticated disconnects reset the registry state and online count.
+- Added `test:center-tcp` and included it in the GitHub Actions workflow. Run 52480405773 previously completed successfully with the earlier Center/Fighting/Road domain suites; the listener-specific run is tracked separately.
+- This is not legacy C# wire compatibility and not full Center migration. The C# connector, Center business handlers, WCF service, timers, persistence, and production secret provisioning remain outstanding.
