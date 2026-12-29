@@ -292,3 +292,20 @@
 - Added and tested Road `LoginMgr` player-session map semantics, duplicate replacement, and stale socket cleanup protection.
 - Added the three new suites to GitHub Actions. The run for the resulting code is pending at the time of this log entry; do not mark these three new suites as passed until that run completes.
 
+
+
+## 2026-12-30 — Center TCP listener integration slice
+
+### Implemented on DDT-For-JS
+- Added `server/services/centerTcpServer.ts` to compose the existing HMAC authenticator, Center server registry, and shared TCP runtime.
+- Added a versioned Node peer protocol extension: packet 243 for JSON HMAC handshake, packet 244 for registration acknowledgement, and packet 12 for authenticated online-count heartbeat.
+- Added strict rejection for the legacy RSA handshake packet 0, unauthenticated heartbeat, invalid signature, duplicate active peer, malformed heartbeat, and unsupported business packet codes.
+- Added disconnect cleanup to reset the corresponding Center server state and online count.
+- Added `test:center-tcp` to package scripts and the GitHub Actions workflow.
+- Added `CENTER_TCP_LISTENER.md` documenting the protocol and current limitations.
+
+### Verification and limits
+- Prior run 52480405773 completed successfully. It includes the previously added Center peer-auth, Center registry, Fighting queue, Road session, TCP, compatibility, database, typecheck, and static-generation steps.
+- New listener integration run 52586117229 is in progress on commit 8877d75fe5221231bc6fbf4a6dc1287cab21e0bc; its result is not yet known.
+- This is a new Node↔Node protocol extension, not compatibility with the existing C# RSA connector. Packet 0 remains unsupported by the new listener; the C# connector must be migrated and tested against independent byte fixtures before peer cutover.
+- Only peer handshake, heartbeat/load state, duplicate rejection, and disconnect cleanup are implemented. Center's player presence, business packet routing, WCF replacement, timers, persistence, and production secret provisioning remain open. Fighting and Road are not yet connected to live listeners.
