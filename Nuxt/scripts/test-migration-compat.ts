@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { inflateSync } from 'node:zlib'
 import {
+  GamePacketProtocolError,
   GamePacketStreamCodec,
   encodeGamePacket,
   type GamePacket,
@@ -61,6 +62,41 @@ const expectedFrame = Buffer.from([
   0x00, 0x00, 0x01, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2,
 ])
 assert.deepEqual(encodeGamePacket(packet), expectedFrame, 'Match GSPacketIn.WriteHeader bytes for a new packet.')
+
+const frameCodec = new GamePacketStreamCodec()
+for (let split = 1; split < expectedFrame.length; split++) {
+  const fragmented = new GamePacketStreamCodec()
+  fragmented.push(expectedFrame.subarray(0, split))
+  assert.equal(fragmented.readPacket(), undefined, `Do not emit a partial unencrypted frame at byte ${split}.`)
+  fragmented.push(expectedFrame.subarray(split))
+  assert.deepEqual(fragmented.readPacket(), packet, `Reassemble an unencrypted frame split at byte ${split}.`)
+  assert.equal(fragmented.readPacket(), undefined)
+}
+frameCodec.push(Buffer.concat([expectedFrame, expectedFrame]))
+assert.deepEqual(frameCodec.readPacket(), packet, 'Decode the first frame from a coalesced TCP chunk.')
+assert.deepEqual(frameCodec.readPacket(), packet, 'Decode the second frame from a coalesced TCP chunk.')
+assert.equal(frameCodec.readPacket(), undefined)
+assert.throws(
+  () => new GamePacketStreamCodec().decode(Buffer.from([0, 1, 0, 20, ...new Array(16).fill(0)])),
+  GamePacketProtocolError,
+  'Reject an invalid packet magic value.',
+)
+assert.throws(
+  () => new GamePacketStreamCodec().decode(Buffer.from([0x71, 0xab, 0, 19, ...new Array(16).fill(0)])),
+  GamePacketProtocolError,
+  'Reject packet lengths smaller than the 20-byte header.',
+)
+
+const encryptedFixtureSender = new GamePacketStreamCodec(true)
+const encryptedFixture = encryptedFixtureSender.encode(packet)
+for (let split = 1; split < encryptedFixture.length; split++) {
+  const fragmented = new GamePacketStreamCodec(true)
+  fragmented.push(encryptedFixture.subarray(0, split))
+  assert.equal(fragmented.readPacket(), undefined, `Do not emit a partial encrypted frame at byte ${split}.`)
+  fragmented.push(encryptedFixture.subarray(split))
+  assert.deepEqual(fragmented.readPacket(), packet, `Reassemble an encrypted frame split at byte ${split}.`)
+  assert.equal(fragmented.readPacket(), undefined)
+}
 
 let eulerState = { x: 0, velocity: 100, acceleration: 0 }
 for (let step = 0; step < 3; step++) eulerState = computeEulerStep(eulerState, 10, 0.25, 0, 0.1)
@@ -194,6 +230,7 @@ console.log('PASS: legacy GSPacketIn header/checksum bytes')
 console.log('PASS: source-derived Game.Logic Euler integration and launch solution fixtures')
 console.log('PASS: source-derived PointHelper, packed Tile, and Map terrain query fixtures')
 console.log('PASS: source-derived Physics, PhysicalObj, Layer and collision-bound fixtures')
-console.log('PASS: encrypted stream framing and in-chunk key rotation')
+console.log('PASS: encrypted stream framing, arbitrary TCP fragmentation, coalescing and in-chunk key rotation')
+console.log('PASS: invalid packet magic and undersized frame rejection')
 console.log('PASS: Center BasicHttp SOAP request, DataContract parse and Tank.Request ServerList XML compatibility')
 console.log('PASS: legacy CheckRegistration compressed response and CreatShortCut text response')
