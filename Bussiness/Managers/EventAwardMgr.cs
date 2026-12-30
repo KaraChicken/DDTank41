@@ -177,6 +177,7 @@ namespace Bussiness.Managers
 			using (ProduceBussiness bussiness = new ProduceBussiness())
 			{
 			return bussiness.GetEventAwardInfos();
+			}
         }
 
         public static Dictionary<int, List<EventAwardInfo>> LoadEventAwards(EventAwardInfo[] EventAwards)
@@ -216,5 +217,4 @@ namespace Bussiness.Managers
 			return true;
         }
     }
-			}
 }
