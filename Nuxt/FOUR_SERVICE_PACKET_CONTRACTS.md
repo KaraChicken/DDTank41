@@ -1,0 +1,194 @@
+# 四大服務封包契約盤點（第一輪）
+
+> 分支：migration/four-service-plan  
+> 狀態：靜態來源盤點；尚未完成所有 payload 欄位與跨版本互通驗證。  
+> 標記：Confirmed = 直接由 switch / constructor / handler 證實；Inferred = 依呼叫方向推定；Unknown = 尚未完成。
+
+## 1. 重要協定原則
+
+1. GSPacketIn.Code 是 signed 16-bit packet code；TCP frame header 另含 client ID、Parameter1、Parameter2。payload 欄位需逐 handler 記錄，不能只憑 code 推定完整 schema。
+2. 同一個 code 可在不同連線方向代表不同語意。以下每張表均標示方向，不得跨連線直接套用。
+3. 舊 Center / Fighting peer 登入使用 RSA public-key exchange（packet 0），再以 packet 1 回送加密登入資料。Node Center 新 HMAC peer handshake 使用 243 / 244，是明確的協定擴充，不是舊 RSA 協定的 wire-compatible 替代。
+4. Game.Server 的 client packet handlers 是另一個 namespace/連線方向：由 PacketProcessor 動態掃描 assembly 中的 IPacketHandler + PacketHandlerAttribute 並註冊到 512 個元素的 handler array。不能把 Center/Fighting peer opcode 當成遊戲客戶端 opcode。
+
+## 2. Center ↔ Game.Server
+
+### 2.1 Game.Server → Center（Center.Server.ServerClient.OnRecvPacket）
+
+來源：Center.Server/ServerClient.cs:472-618
+
+| Code | 舊 Center handler | 行為摘要 | 狀態 |
+|---:|---|---|---|
+| 1 | HandleLogin | RSA 解密 server identity，檢查 server ID / state，註冊連線 | Confirmed |
+| 2, 7, 8, 9, 16, 17, 18 | 無處理（return） | 明確忽略 | Confirmed |
+| 3 | HandleUserLogin | 嘗試登記 player login，回傳 allow/deny | Confirmed |
+| 4 | HandleUserOffline | 批次玩家離線，更新 presence 並廣播 | Confirmed |
+| 5 | HandleUserOnline | 批次玩家上線，更新 presence 並向其他 peers 廣播 | Confirmed |
+| 6 | HandleQuestUserState | 查詢玩家是否有目前 server | Confirmed |
+| 10 | HandkeItemStrengthen | 廣播強化封包 | Confirmed |
+| 11 | HandleReload | 讀取 reload type/count/result 並記錄 | Confirmed |
+| 12 | HandlePing | 更新線上人數與 server state | Confirmed |
+| 13 | HandleUpdatePlayerState | 將封包路由到玩家目前所在 server | Confirmed |
+| 14 | HandleMarryRoomInfoToPlayer | 將結婚房間資訊路由給玩家目前所在 server | Confirmed |
+| 15 | HandleShutdown | 記錄 shutdown 狀態訊息 | Confirmed |
+| 19 | HandleChatScene | scene chat；子類型 3 轉 consortia chat | Confirmed |
+| 37 | HandleChatPersonal | 廣播個人聊天 | Confirmed |
+| 72, 73 | HandleBigBugle | 大喇叭廣播 | Confirmed |
+| 81–86 | World Boss handlers | 排名、戰鬥結束、房間關閉、血量、私有資訊 | Confirmed |
+| 117 | HandleMailResponse | 依 player ID 路由 mail response | Confirmed |
+| 128 | HandleConsortiaResponse | 公會回應廣播 | Confirmed |
+| 130 | HandleConsortiaCreate | 公會建立廣播 | Confirmed |
+| 156 | HandleConsortiaOffer | 讀取三個整數；未見廣播 | Confirmed |
+| 157, 159, 179, 185 | 無處理（return） | 明確忽略 | Confirmed |
+| 158 | HandleConsortiaFight | 公會戰廣播 | Confirmed |
+| 160 | HandleFriend | 好友封包轉送 | Confirmed |
+| 178 | HandleMacroDrop | 更新 MacroDrop registry / 同步狀態 | Confirmed |
+| 180–184, 186 | Consortia Boss handlers | 新增、更新排名、延長次數、建立、reload、更新血量 | Confirmed |
+| 240 | HandleIPAndPort | 空方法 | Confirmed |
+
+### 2.2 Center → Game.Server（Game.Server.LoginServerConnector.OnRecvPacket）
+
+來源：Game.Server/LoginServerConnector.cs:35-190
+
+| Code | 舊 Game handler | 行為摘要 | 狀態 |
+|---:|---|---|---|
+| 0 | HandleRSAKey（RSA 模式） | 接收 Center RSA 公鑰 | Confirmed |
+| 244 | HandleCenterHandshakeAck | Node HMAC mode 的 JSON acknowledgement | Confirmed |
+| 2 | HandleKitoffPlayer | 將玩家踢下線 | Confirmed |
+| 3 | HandleAllowUserLogin | 回覆是否允許登入 | Confirmed |
+| 4 | HandleUserOffline | Center 通知玩家離線 | Confirmed |
+| 5 | HandleUserOnline | Center 通知玩家上線 | Confirmed |
+| 7 | HandleASSState | AAS 狀態更新 | Confirmed |
+| 8 | HandleConfigState | Center config state 更新 | Confirmed |
+| 9 | HandleChargeMoney | 玩家儲值通知 | Confirmed |
+| 10 | HandleSystemNotice | 系統公告 | Confirmed |
+| 13 | HandleUpdatePlayerMarriedState | 婚姻狀態更新 | Confirmed |
+| 14 | HandleMarryRoomInfoToPlayer | 結婚房間資訊 | Confirmed |
+| 15 | HandleShutdown | 關機通知 | Confirmed |
+| 19 | HandleChatConsortia | 公會聊天 | Confirmed |
+| 37 | HandleChatPersonal | 私聊 | Confirmed |
+| 38 | HandleSysMess | 系統訊息 | Confirmed |
+| 72, 73 | HandleBigBugle | 大喇叭 | Confirmed |
+| 117 | HandleMailResponse | 郵件回應 | Confirmed |
+| 128 | HandleConsortiaResponse | 公會回應 | Confirmed |
+| 130 | HandleConsortiaCreate | 公會建立 | Confirmed |
+| 158 | HandleConsortiaFight | 公會戰 | Confirmed |
+| 160 | HandleFriend | 好友事件 | Confirmed |
+| 177 | HandleRate | rate 更新 | Confirmed |
+| 178 | HandleMacroDrop | MacroDrop 更新 | Confirmed |
+| 179 | no-op | 明確忽略 | Confirmed |
+| 180 | HandleConsortiaBossInfo | 公會 Boss 狀態與排名 | Confirmed |
+| 904, 906, 907, 909, 911, 912 | Elite Game handlers | 狀態、排名、開始、回合、玩家同步、reload | Confirmed |
+| World Boss enum codes | World Boss handlers | 血量、開始、排名、結束、房間關閉等 | Confirmed；enum 數值仍需回查 |
+
+### 2.3 Game.Server → Center outbound packet constructors
+
+來源：Game.Server/LoginServerConnector.cs:1062, 1146-1417, 1457-1515
+
+已確認發送 code 包括：0（RSA key 流程中的 key packet，實際方向需按 connector context 解讀）、1（RSA login）、3、4、5、12（heartbeat）、13、14、15、117、128、130、156、158、240、241，以及 243（Node HMAC handshake）。另有 Elite Game 905、908、910 等。完整 payload schema 尚未逐項擷取；尤其 241、Elite Game 和 enum-based World Boss codes 需要回查 enum 與雙端 handler。
+
+### 2.4 舊 RSA 與 Node HMAC 相容性差異
+
+- Confirmed — 舊 Center ServerClient 在連線建立時透過 packet 0 傳 RSA public key；Game LoginServerConnector 在 RSA 模式接收 code 0，之後以 code 1 傳送加密 server ID/name。
+- Confirmed — 新 Node centerTcpServer.ts 只接受 code 243 JSON HMAC handshake，並回傳 code 244 JSON acknowledgement；註解明確寫出 legacy RSA packet 0 不被此 listener 接受。
+- Confirmed — Game LoginServerConnector 已有 HMAC option，送出 243 並處理 244；但預設仍須依實際設定決定是否啟用。
+- Unknown — 真實 C# Game ↔ Node Center 雙端 HMAC interoperability、重連、時鐘偏差、nonce replay、斷線清理完整性。僅有程式碼及單元測試不足以宣告 wire parity。
+
+## 3. Fighting ↔ Game.Server
+
+### 3.1 Game.Server → Fighting（Fighting.Server.ServerClient.OnRecvPacket）
+
+來源：Fighting.Server/ServerClient.cs:45-84
+
+| Code | Fighting handler | 行為摘要 | 狀態 |
+|---:|---|---|---|
+| 1 | HandleLogin | RSA 解密 peer identity | Confirmed |
+| 2 | HanleSendToGame | 封包包裝後送入指定 Game instance | Confirmed |
+| 3 | HandleSysNotice | 向遊戲玩家發送系統通知 | Confirmed |
+| 19 | HandlePlayerMessage | 玩家聊天，支援 team / all | Confirmed |
+| 36 | HandlePlayerUsingProp | 指定遊戲內玩家使用道具 | Confirmed |
+| 64 | HandleGameRoomCreate | 建立戰鬥 room / player proxy / game instance | Confirmed |
+| 65 | HandleGameRoomCancel | 取消 room | Confirmed |
+| 77 | HandleConsortiaAlly | 更新公會戰盟友／財富倍率 | Confirmed |
+| 83 | HandlePlayerExit | 玩家離開戰鬥，移除 game 與 proxy room 中的玩家 | Confirmed |
+
+### 3.2 Fighting → Game.Server（Game.Server.Battle.FightServerConnector.OnRecvPacket）
+
+來源：Game.Server/Battle/FightServerConnector.cs:34-155
+
+| Code | Game handler | 行為摘要 | 狀態 |
+|---:|---|---|---|
+| 0 | HandleRSAKey | 接收 Fighting RSA key | Confirmed |
+| 19 | HandlePlayerChatSend | 戰鬥聊天回傳至玩家 | Confirmed |
+| 32 | HandleSendToPlayer | 將封包送給指定玩家 | Confirmed |
+| 33 | HandleUpdatePlayerGameId | 更新玩家目前 Game ID | Confirmed |
+| 34 | HandleDisconnectPlayer | 斷開指定玩家 | Confirmed |
+| 35 | HandlePlayerOnGameOver | 戰鬥結束處理 | Confirmed |
+| 36 | HandlePlayerOnUsingItem | 玩家使用道具回報 | Confirmed |
+| 38–45 | Player economy / guild handlers | 增減 gold、GP、consortia fight、money | Confirmed |
+| 48–52 | Player inventory / offer / riches handlers | 模板物品、GP、offer、搶奪財富等 | Confirmed |
+| 65 | HandleRoomRemove | 移除 room | Confirmed |
+| 66 | HandleStartGame | 開始遊戲 | Confirmed |
+| 67 | HandleSendToRoom | 封包轉送到指定 room | Confirmed |
+| 68 | HandleStopGame | 停止遊戲 | Confirmed |
+| 73–77 | Player resource / guild handlers | healstone、money、gift token、medal、盟友查詢 | Confirmed |
+| 84–86 | League / prestige / rest count | 增加聯盟貨幣、聲望、更新剩餘次數 | Confirmed |
+| 88 | HandleFightNPC | NPC 戰鬥請求 | Confirmed |
+| 89 | HandlePlayerAddActiveMoney | 增加活動貨幣 | Confirmed |
+
+### 3.3 Fighting outbound packet constructors
+
+來源：Fighting.Server/ServerClient.cs:407-753
+
+已確認 Fighting 向 Game 發送 code：0（RSA key）、32（玩家封包轉送）、33（更新 game id）、34（玩家斷線）、35（遊戲結束）、36（使用道具）、38/39/40/41/42/43/44/45/48/49/50/51/52（玩家狀態、道具、貨幣、GP、offer、公會戰等）、65/66/67/68（room/game lifecycle）、73/74/75/77/86/88/89（其他遊戲操作）。另有 204/205/206、301 等，需要從 eFightPackageType 和對端 handler 確認其精確語意。
+
+### 3.4 尚未證實的 Fighting 業務邊界
+
+- Confirmed — Fighting Server 管理 ProxyRoom、BattleGame、PVPGame，並處理上述 peer packet。
+- Unknown — 戰鬥結果最終獎勵／SQL 寫入由哪一端擁有、是否有重試／重複結算保護，以及戰鬥中途斷線的完整恢復策略。
+- Unknown — 204/205/206、301 及 enum-based packet 的完整雙向 schema。
+- Inferred — Fighting 是戰鬥執行／房間代理服務；Game.Server 仍保有玩家主連線與玩家資產狀態。此責任分工需要從完整呼叫鏈和結算程式碼驗證。
+
+## 4. Game.Server 對 SWF 客戶端的封包分派
+
+來源：Game.Server/Packets/Packets/PacketProcessor.cs:20-145、Game.Server/Packets/Client/PacketHandlerAttribute.cs
+
+- Confirmed — packet code 小於 512 才會查找 handler array；沒有 handler 時直接 return；超出 array bounds 時記錄錯誤。
+- Confirmed — ScriptLoadedEvent 觸發時清空 handler array，掃描 GameServer assembly 中實作 IPacketHandler 且標註 PacketHandlerAttribute 的類別，透過 Activator 建立 handler。
+- Confirmed — attribute 同時攜帶 code 與 description；目前註冊程式只取每個類別第一個 attribute。
+- Unknown — 完整有效 handler 數、code 衝突、重複 attribute、未註冊 code、所有 handler payload schema；需掃描所有 handler source files 並輸出 machine-readable catalog。
+- 風險 — code < 0 的 packet 會進入 array bounds 分支（現有判斷只有 code < m_packetHandlers.Length，未明確判斷 code >= 0）；這是舊程式行為觀察，本輪不擅自修正。
+
+## 5. Node/TypeScript 對照現況
+
+| 範圍 | Node 現況 | 差距 |
+|---|---|---|
+| TCP frame / stream codec | server/protocol/gsPacket.ts | 需逐 byte 對照 C# GSPacketIn，尤其 encrypted stream 和 checksum |
+| TCP lifecycle | server/runtime/gameTcpServer.ts | 共用 socket lifecycle，沒有 service-specific packet contract |
+| Center peer | services/centerTcpServer.ts | 支援 HMAC 243/244、heartbeat 12、部分 presence/world boss/macro drop/forwarding；不接受舊 RSA 0 |
+| Center auth | services/centerPeerAuth.ts | HMAC、timestamp、nonce、constant-time signature compare；雙端整合仍待驗證 |
+| Fighting | services/fightingRoomActionQueue.ts | 只有 queue primitive；沒有完整 TCP peer listener / packet handlers / battle session parity |
+| Road | services/roadLoginSessionRegistry.ts | 只有 source-derived session map primitive；Road 仍未證實為獨立 runtime |
+| Game | domain/gameObjects.ts、gamePhysics.ts、gameTerrain.ts 等 | 部分 domain helpers；尚非完整 Player/Room/Living/turn/client packet runtime |
+
+## 6. 下一步具體工作
+
+### P0 — 產生完整 machine-readable contract catalog
+- [ ] 從 Center.Server.ServerClient switch 與 Game.Server.LoginServerConnector switch 擷取完整雙向表，包含方向、code、handler、source line。
+- [ ] 從 Fighting.Server.ServerClient 與 Game.Server.FightServerConnector 擷取完整雙向表。
+- [ ] 解析 eFightPackageType、eChatServerPacket、其他 packet enums 的數值。
+- [ ] 掃描所有 PacketHandlerAttribute，輸出 SWF client code / handler / description catalog，檢查重複 code。
+- [ ] 對每個 packet handler 追查 payload read/write 順序與對端構造端。
+
+### P1 — Golden packet fixtures
+- [ ] 先選 Center peer login / heartbeat / user online-offline。
+- [ ] 再選 Fighting room create / cancel / game start / stop / result。
+- [ ] 對每個 fixture 同時記錄 raw frame、header fields、payload schema、C# source、Node expected decode/encode。
+- [ ] 真實 C# ↔ Node socket test 通過後才可將該契約標記 Verified。
+
+## 7. 驗證狀態
+
+- Implemented：本輪新增封包契約盤點文件。
+- Tested：未新增或執行 runtime tests。
+- Verified：靜態 switch / handler mapping 已核對；尚未做 wire-level interoperability。
+- Parity accepted：無。
