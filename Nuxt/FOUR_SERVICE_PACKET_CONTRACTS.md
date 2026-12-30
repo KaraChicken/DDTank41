@@ -79,7 +79,14 @@
 | 179 | no-op | 明確忽略 | Confirmed |
 | 180 | HandleConsortiaBossInfo | 公會 Boss 狀態與排名 | Confirmed |
 | 904, 906, 907, 909, 911, 912 | Elite Game handlers | 狀態、排名、開始、回合、玩家同步、reload | Confirmed |
-| World Boss enum codes | World Boss handlers | 血量、開始、排名、結束、房間關閉等 | Confirmed；enum 數值仍需回查 |
+| 79 | WORLD_BOSS_UPDATE_BLOOD | 更新 World Boss 血量 | Confirmed（enum） |
+| 80 | WORLD_BOSS_START | World Boss 開始 | Confirmed（enum） |
+| 81 | WORLD_BOSS_RANK | World Boss 排名 | Confirmed（enum） |
+| 82 | WORLD_BOSS_FIGHTOVER | World Boss 戰鬥結束 | Confirmed（enum） |
+| 83 | WORLD_BOSS_ROOMCLOSE | World Boss 房間關閉 | Confirmed（enum） |
+| 84 | WORLD_BOSS_UPDATEBLOOD | 另一個血量更新 code；與 79 並存 | Confirmed（enum），語意需釐清 |
+| 85 | WORLDBOSS_PRIVATE_INFO | World Boss 私有資訊 | Confirmed（enum） |
+| 86 | WORLD_BOSS_VIEW_RANK | World Boss 檢視排名 | Confirmed（enum） |
 
 ### 2.3 Game.Server → Center outbound packet constructors
 
@@ -135,6 +142,24 @@
 | 84–86 | League / prestige / rest count | 增加聯盟貨幣、聲望、更新剩餘次數 | Confirmed |
 | 88 | HandleFightNPC | NPC 戰鬥請求 | Confirmed |
 | 89 | HandlePlayerAddActiveMoney | 增加活動貨幣 | Confirmed |
+
+### 3.2.1 Fighting packet enum 與接收 switch 差異
+
+來源：Game.Logic/Protocol/eFightPackageType.cs；Fighting.Server/ServerClient.cs:45-84
+
+enum 還定義了多個目前 ServerClient.OnRecvPacket switch 未處理的 code，例如：
+- 4 KIT_OFF_PLAYER
+- 5 LOG_FIGHT
+- 37 PLAYER_ADD_ITEM
+- 46 PLAYER_ADD_TEMPLATE
+- 53 PLAYER_CLEAR_BAG
+- 70 REMOVE_PLAYER
+- 71 SEND_TO_GAME_ALL_PLAYER
+- 72 CHANGE_GAME_TYPE
+- 87 FOOTBALL_TAKE_OUT
+
+**Confirmed** — 這些值存在 enum，但不在目前讀取到的 ServerClient switch case 中，會落入 default 記錄未知封包。  
+**Unknown** — 它們是否為舊版本殘留、由其他方向發送、或有其他 handler/部署分支處理；不可直接判斷為 dead code。
 
 ### 3.3 Fighting outbound packet constructors
 
