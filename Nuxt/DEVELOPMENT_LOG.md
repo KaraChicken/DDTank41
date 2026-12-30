@@ -419,3 +419,13 @@
 - Resolved World Boss peer packet enum values 79–86, including two distinct blood-update codes (79 and 84) whose behavioral distinction remains unknown.
 - Found Fighting enum values 4, 5, 37, 46, 53, 70, 71, 72, and 87 that are not dispatched by the current Fighting.Server.ServerClient receive switch. They are recorded as enum/switch gaps, not assumed to be dead code.
 - No runtime source changed; no tests run. The remaining work is to trace actual packet constructors and both endpoint handlers for each enum value before implementing or removing support.
+
+
+## 2026-12-30 — 建立舊 C# 封包自動盤點工具
+
+- 新增 `Nuxt/scripts/inventory-legacy-packets.mjs`：掃描 repository 內 C# 原始碼，擷取 peer dispatch switch 的數字 case、`new GSPacketIn(n)` 數字建構式、Game.Server `[PacketHandler(n, "...")]` 註冊，以及 `ePackageType` / `eFightPackageType` 明確指定的 enum 數值。
+- 新增 `Nuxt/scripts/test-legacy-packet-inventory.mjs`，覆蓋十進位／十六進位 opcode、peer switch、封包建構式、handler attribute、enum 及跨來源缺口診斷。
+- 新增 npm scripts：`inventory:legacy-packets`、`test:legacy-packet-inventory`。
+- 新增 `.github/workflows/four-service-validation.yml`，在以 `DDT-For-JS` 為 base 的 PR 及 migration 分支 push 時執行盤點測試與全 repository 掃描；不會觸發靜態網站部署工作流。
+- 工具輸出明確標記為 regex 靜態盤點，不是 C# parser/compiler。註解、inactive preprocessor、computed constants、enum implicit values、其他 packet 類型均可能造成漏報或誤報；「dispatch code 未找到 attribute」只是一個追查線索，不代表 handler 一定缺失。
+- 本次只新增盤點工具、測試與 CI；未改動任何服務 runtime 或協定行為。測試尚未在本地執行，需以新 CI run 結果確認；未授予 parity acceptance。
