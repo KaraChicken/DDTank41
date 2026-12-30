@@ -1,0 +1,56 @@
+name: Legacy C# service build
+
+on:
+  pull_request:
+    branches: [DDT-For-JS]
+    paths:
+      - "**/*.cs"
+      - "**/*.csproj"
+      - "**/*.sln"
+      - "**/*.props"
+      - ".github/workflows/legacy-csharp-build.yml"
+  push:
+    branches: [DDT-For-JS]
+    paths:
+      - "**/*.cs"
+      - "**/*.csproj"
+      - "**/*.sln"
+      - "**/*.props"
+      - ".github/workflows/legacy-csharp-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-csharp-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restore and build Center, Fighting, Game and Road services
+        shell: pwsh
+        run: |
+          $projects = @(
+            "Center.Service/Center.Service.csproj",
+            "Fighting.Service/Fighting.Service.csproj",
+            "Game.Server/Game.Server.csproj",
+            "Road.Service/Road.Service.csproj"
+          )
+
+          foreach ($project in $projects) {
+            Write-Host "::group::Build $project with C# 7.3"
+            & msbuild $project /restore /m /p:Configuration=Release /p:LangVersion=7.3 /verbosity:minimal
+            $exitCode = $LASTEXITCODE
+            Write-Host "::endgroup::"
+            if ($exitCode -ne 0) {
+              exit $exitCode
+            }
+          }
