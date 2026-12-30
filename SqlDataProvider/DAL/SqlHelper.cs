@@ -95,9 +95,11 @@ Internal,
 
         public static int ExecuteNonQuery(string connectionString, CommandType commandType, string commandText, params SqlParameter[] commandParameters)
         {
-			using SqlConnection cn = new SqlConnection(connectionString);
-			cn.Open();
-			return ExecuteNonQuery(cn, commandType, commandText, commandParameters);
+			using (SqlConnection cn = new SqlConnection(connectionString))
+			{
+				cn.Open();
+				return ExecuteNonQuery(cn, commandType, commandText, commandParameters);
+			}
         }
 
         public static int ExecuteNonQuery(string connectionString, string spName, params object[] parameterValues)
@@ -174,9 +176,11 @@ Internal,
 
         public static DataSet ExecuteDataset(string connectionString, CommandType commandType, string commandText, params SqlParameter[] commandParameters)
         {
-			using SqlConnection cn = new SqlConnection(connectionString);
-			cn.Open();
-			return ExecuteDataset(cn, commandType, commandText, commandParameters);
+			using (SqlConnection cn = new SqlConnection(connectionString))
+			{
+				cn.Open();
+				return ExecuteDataset(cn, commandType, commandText, commandParameters);
+			}
         }
 
         public static DataSet ExecuteDataset(string connectionString, string spName, params object[] parameterValues)
@@ -333,9 +337,11 @@ Internal,
 
         public static object ExecuteScalar(string connectionString, CommandType commandType, string commandText, params SqlParameter[] commandParameters)
         {
-			using SqlConnection cn = new SqlConnection(connectionString);
-			cn.Open();
-			return ExecuteScalar(cn, commandType, commandText, commandParameters);
+			using (SqlConnection cn = new SqlConnection(connectionString))
+			{
+				cn.Open();
+				return ExecuteScalar(cn, commandType, commandText, commandParameters);
+			}
         }
 
         public static object ExecuteScalar(string connectionString, string spName, params object[] parameterValues)
@@ -459,9 +465,11 @@ Internal,
 
         public static void BeginExecuteNonQuery(string connectionString, CommandType commandType, string commandText, params SqlParameter[] commandParameters)
         {
-			using SqlConnection cn = new SqlConnection(connectionString);
-			cn.Open();
-			ExecuteNonQuery(cn, commandType, commandText, commandParameters);
+			using (SqlConnection cn = new SqlConnection(connectionString))
+			{
+				cn.Open();
+				ExecuteNonQuery(cn, commandType, commandText, commandParameters);
+			}
         }
 
         public static void BeginExecuteNonQuery(string connectionString, string spName, params object[] parameterValues)
