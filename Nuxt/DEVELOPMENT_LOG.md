@@ -454,3 +454,11 @@
 - Final CI run #15 succeeded: fixture tests and full 2,429-file repository scan both passed.
 - Confirmed static inventory totals: 148 peer dispatch case occurrences / 87 unique codes; 450 numeric GSPacketIn constructor occurrences; 118 PacketHandlerAttribute occurrences / 115 unique codes; 369 explicit packet enum members; 3 duplicate client handler codes (119, 213, 218).
 - The three collision pairs and the PacketProcessor overwrite behavior are now documented in FOUR_SERVICE_PACKET_CONTRACTS.md. Exact runtime winner and client-side request routing remain Unknown; no handler was modified.
+
+## 2026-12-30 — SWF sender 與 handler opcode 二次交叉驗證
+
+- 讀取 Flash 原始碼 `ePackageType.as`、`GameSocketOut.as`，找到 code 119、213、218 的 sender constants / methods。
+- 119：`LINKREQUEST_GOODS=119`，`sendGetLinkGoodsInfo` 寫 int + UTF string；server 兩個重複 handler 的讀取形狀均不完全吻合，需追全部 sender call sites。
+- 213：`USE_LOG=213`，`sendUseLog` 寫一個 int，與 `UseLogHandler` 相符。關鍵修正：婚姻更新實際是 `MARRYINFO_UPDATE=237`，`sendModifyInfo` 寫 boolean + UTF string；因此不能將 `MarryInfoUpdateHandler(213)` 解釋為已找到的婚姻更新 sender 對應。213 還存在 `FEEDBACK_REPLY` 常數別名，發送來源待查。
+- 218：`USER_GET_GIFTS=218`，`sendPlayerGift` 寫一個 int；兩個 handler 都先讀一個 int，但一個只消耗欄位，另一個查詢禮物資料並回傳。runtime winner 仍未知。
+- 更新 `FOUR_SERVICE_PACKET_CONTRACTS.md`，修正此前對 213 的過度推論。未改動任何 handler 或服務 runtime。
