@@ -491,3 +491,12 @@
 - Windows MSBuild 首輪編譯（PR #3 初始提交）證實，專案的 `LangVersion=7.3` 設定與實際源碼不一致：`Game.Base/ResourceUtil.cs`、`SqlDataProvider/DAL/SqlHelperParameterCache.cs`、`SqlDataProvider/DAL/SqlHelper.cs` 使用 C# 8 using declarations；`SqlDataProvider/Data/ItemInfo.cs`、`SqlDataProvider/Data/QuestDataInfo.cs` 使用 C# 8 switch expressions。
 - 依官方 C# 7.3 語法要求，將上述 using declarations 改為傳統 using statements，將 switch expressions 改為 switch statements。資源釋放順序維持為內層物件先釋放、外層連線後釋放；條件分支與回傳值保持一致。
 - 目前已更新 PR #3，等待同一組 Windows MSBuild 工作流重新驗證。修正尚未宣告通過，後續以最新 CI 的完整建置結果為準。
+
+
+## 2026-12-30 — C# 7.3 編譯擴大至 Bussiness 與 Center.Server
+
+- 第二輪 MSBuild 在完成 `SqlDataProvider` 後，進一步發現 `Bussiness` 共用層仍有大量 C# 8 using declarations，並在 `Bussiness/Interface/BaseInterface.cs` 發現 switch expression。
+- 已依各 using declaration 所在的最內層程式區塊轉換成 using statement，維持原本宣告作用域及離開作用域時的 Dispose 時機；涉及 WorldEventMgr、ManageBussiness、SubActiveMgr、ShopMgr、BaseInterface、NewTitleMgr、ItemBoxMgr、EventLiveMgr、EventAwardMgr、DropMgr、AchievementMgr、AccumulActiveLoginMgr、PlayerBussiness。
+- 第三輪 MSBuild 隨後進入 Center.Server，找到 `Center.Server/Statics/LogMgr.cs` 與 `Center.Server/ServerMgr.cs` 的兩處 using declarations，已轉換為 C# 7.3 using statements。
+- `BaseInterface.CreateInterface` 的字串 switch expression 已改為傳統 switch，保留三種 provider 對應及預設 null 分支。
+- 最新 Windows MSBuild 正在重新建置；尚未通過前不宣稱四服務編譯完成。建置警告另包含 System.Data/System.Web 參考為 x86、專案目標為 MSIL 的架構不一致，需在編譯通過後追查來源與部署影響。
