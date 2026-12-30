@@ -945,12 +945,15 @@ namespace SqlDataProvider.Data
 
         public int eqType()
         {
-            return _template.CategoryID switch
+            switch (_template.CategoryID)
             {
-                51 => 1,
-                52 => 2,
-                _ => 0,
-            };
+                case 51:
+                    return 1;
+                case 52:
+                    return 2;
+                default:
+                    return 0;
+            }
         }
 
         public static void FindSpecialItemInfo(ItemInfo info, SpecialItemDataInfo specialInfo)
@@ -1116,15 +1119,21 @@ namespace SqlDataProvider.Data
 
         public bool isDrill(int holelv)
         {
-            return _template.TemplateID switch
+            switch (_template.TemplateID)
             {
-                11026 => holelv == 2,
-                11027 => holelv == 3,
-                11034 => holelv == 4,
-                11035 => holelv == 0,
-                11036 => holelv == 1,
-                _ => false,
-            };
+                case 11026:
+                    return holelv == 2;
+                case 11027:
+                    return holelv == 3;
+                case 11034:
+                    return holelv == 4;
+                case 11035:
+                    return holelv == 0;
+                case 11036:
+                    return holelv == 1;
+                default:
+                    return false;
+            }
         }
 
         public bool IsEquipPet()
