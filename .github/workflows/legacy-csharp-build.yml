@@ -27,6 +27,18 @@ concurrency:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: Center
+            project: Center.Service/Center.Service.csproj
+          - service: Fighting
+            project: Fighting.Service/Fighting.Service.csproj
+          - service: Game
+            project: Game.Server/Game.Server.csproj
+          - service: Road
+            project: Road.Service/Road.Service.csproj
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -35,22 +47,10 @@ jobs:
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
 
-      - name: Restore and build Center, Fighting, Game and Road services
+      - name: Restore and build ${{ matrix.service }} with C# 7.3
         shell: pwsh
         run: |
-          $projects = @(
-            "Center.Service/Center.Service.csproj",
-            "Fighting.Service/Fighting.Service.csproj",
-            "Game.Server/Game.Server.csproj",
-            "Road.Service/Road.Service.csproj"
-          )
-
-          foreach ($project in $projects) {
-            Write-Host "::group::Build $project with C# 7.3"
-            & msbuild $project /restore /m /p:Configuration=Release /p:LangVersion=7.3 /verbosity:minimal
-            $exitCode = $LASTEXITCODE
-            Write-Host "::endgroup::"
-            if ($exitCode -ne 0) {
-              exit $exitCode
-            }
+          & msbuild "${{ matrix.project }}" /restore /m /p:Configuration=Release /p:LangVersion=7.3 /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
           }
