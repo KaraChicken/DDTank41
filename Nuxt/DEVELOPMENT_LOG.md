@@ -484,3 +484,10 @@
 - 對四服務及共用核心抽查 12 個 C# 專案：均明確設定 `LangVersion 7.3`。目前 target framework 仍混用 `net472` 與 `net48`；語言版本已有明確基線，執行平台尚未統一。
 - 新增 Windows MSBuild CI 工作流 `.github/workflows/legacy-csharp-build.yml`，以 C# 7.3 restore/build Center.Service、Fighting.Service、Game.Server、Road.Service，讓後續 C# 修改有實際編譯器驗證，不再只靠靜態盤點。
 - 此工作流尚待 PR CI 執行；在結果出爐前，不宣稱舊 C# 服務已成功編譯。後續依實際 build errors 修復，再評估 net472/net48 統一方向。
+
+
+## 2026-12-30 — C# 7.3 首輪編譯錯誤與相容性修正
+
+- Windows MSBuild 首輪編譯（PR #3 初始提交）證實，專案的 `LangVersion=7.3` 設定與實際源碼不一致：`Game.Base/ResourceUtil.cs`、`SqlDataProvider/DAL/SqlHelperParameterCache.cs`、`SqlDataProvider/DAL/SqlHelper.cs` 使用 C# 8 using declarations；`SqlDataProvider/Data/ItemInfo.cs`、`SqlDataProvider/Data/QuestDataInfo.cs` 使用 C# 8 switch expressions。
+- 依官方 C# 7.3 語法要求，將上述 using declarations 改為傳統 using statements，將 switch expressions 改為 switch statements。資源釋放順序維持為內層物件先釋放、外層連線後釋放；條件分支與回傳值保持一致。
+- 目前已更新 PR #3，等待同一組 Windows MSBuild 工作流重新驗證。修正尚未宣告通過，後續以最新 CI 的完整建置結果為準。
