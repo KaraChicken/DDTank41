@@ -140,6 +140,7 @@ namespace Bussiness.Interface
 			{
 			int count = response.GetResponseStream().Read(numArray, 0, numArray.Length);
 			return Encoding.UTF8.GetString(numArray, 0, count);
+			}
         }
 
         public static BaseInterface CreateInterface()
@@ -177,6 +178,7 @@ namespace Bussiness.Interface
 						{
 						centerServiceClient2.ActivePlayer(isActive: true);
 						log.Error("centerServiceClient2.ActivePlayer");
+						}
 					}
 				}
 				else
@@ -189,8 +191,10 @@ namespace Bussiness.Interface
 					using (CenterServiceClient centerServiceClient = new CenterServiceClient())
 					{
 					centerServiceClient.CreatePlayer(player.ID, name, password, isFirst == 0);
+					}
 				}
 				return player;
+				}
 			}
 			catch (Exception ex)
 			{
@@ -213,6 +217,7 @@ namespace Bussiness.Interface
 						ID = userID,
 						UserName = name
 					};
+				}
 				}
 			}
 			catch (Exception ex)
@@ -370,9 +375,4 @@ namespace Bussiness.Interface
 			log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         }
     }
-				}
-					}
-						}
-				}
-			}
 }
