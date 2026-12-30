@@ -15,18 +15,20 @@ namespace DAL
 
         private static SqlParameter[] DiscoverSpParameterSet(string connectionString, string spName, bool includeReturnValueParameter)
         {
-			using SqlConnection cn = new SqlConnection(connectionString);
-			using SqlCommand cmd = new SqlCommand(spName, cn);
-			cn.Open();
-			cmd.CommandType = CommandType.StoredProcedure;
-			SqlCommandBuilder.DeriveParameters(cmd);
-			if (!includeReturnValueParameter)
+			using (SqlConnection cn = new SqlConnection(connectionString))
+			using (SqlCommand cmd = new SqlCommand(spName, cn))
 			{
-				cmd.Parameters.RemoveAt(0);
+				cn.Open();
+				cmd.CommandType = CommandType.StoredProcedure;
+				SqlCommandBuilder.DeriveParameters(cmd);
+				if (!includeReturnValueParameter)
+				{
+					cmd.Parameters.RemoveAt(0);
+				}
+				SqlParameter[] discoveredParameters = new SqlParameter[cmd.Parameters.Count];
+				cmd.Parameters.CopyTo(discoveredParameters, 0);
+				return discoveredParameters;
 			}
-			SqlParameter[] discoveredParameters = new SqlParameter[cmd.Parameters.Count];
-			cmd.Parameters.CopyTo(discoveredParameters, 0);
-			return discoveredParameters;
         }
 
         private static SqlParameter[] CloneParameters(SqlParameter[] originalParameters)
