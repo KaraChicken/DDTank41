@@ -274,3 +274,14 @@ GitHub Pages 的 `dist` 只負責靜態前端，不能承載 Nitro API、SQLite 
 - 以上均為靜態原始碼事實；尚未代表新舊雙端互通或 parity acceptance。
 
 在 Road/Game 責任邊界釐清前，不得平行建立兩套重複的 player session、client TCP listener 或 GameServer lifecycle。
+
+
+## 12. 第二輪封包契約盤點
+
+封包方向與已知 code / handler 對照已記錄於 [FOUR_SERVICE_PACKET_CONTRACTS.md](./FOUR_SERVICE_PACKET_CONTRACTS.md)。本輪已核對：
+- Center.Server 收到的 Game.Server peer packets，以及 Game.Server.LoginServerConnector 收到的 Center packets。
+- Fighting.Server 收到的 Game.Server peer packets，以及 Game.Server.FightServerConnector 收到的 Fighting packets。
+- Game.Server 對 SWF client 的 PacketHandlerAttribute 動態註冊機制。
+- Center / Fighting packet enums 的已知數值與 enum/switch gaps。
+
+下一個工程閘門是 payload schema 與 golden fixtures。不能只因 code/handler 對得上就標記相容；每個 fixture 必須包含 raw frame、header、payload 欄位讀寫順序、兩端來源碼與 Node decode/encode 結果。
