@@ -51,6 +51,7 @@ namespace Bussiness.Managers
             using (ProduceBussiness db = new ProduceBussiness())
             {
             return db.GetItemBoxInfos();
+            }
         }
 
         public static Dictionary<int, List<ItemBoxInfo>> LoadItemBoxs(ItemBoxInfo[] itemBoxs)
@@ -520,5 +521,4 @@ namespace Bussiness.Managers
             return list;
         }
     }
-            }
 }
