@@ -76,8 +76,10 @@ namespace Center.Server.Statics
 			int regCount = RegCount;
 			RegCount = 0;
 			int saveRecordSecond = SaveRecordSecond;
-			using ItemRecordBussiness bussiness = new ItemRecordBussiness();
+			using (ItemRecordBussiness bussiness = new ItemRecordBussiness())
+			{
 			bussiness.LogServerDb(m_LogServer);
+			}
         }
 
         public static bool Setup()
