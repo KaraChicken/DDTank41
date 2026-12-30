@@ -52,6 +52,7 @@ namespace Bussiness.Managers
 			using (ProduceBussiness bussiness = new ProduceBussiness())
 			{
 			return bussiness.GetAllDropCondictions()?.ToList();
+			}
 		}
 
 		public static Dictionary<int, List<DropItem>> LoadDropItemDb()
@@ -66,6 +67,7 @@ namespace Bussiness.Managers
 				dictionary.Add(info.DropId, source.ToList());
 			}
 			return dictionary;
+			}
 		}
 
 		public static bool ReLoad()
@@ -85,6 +87,4 @@ namespace Bussiness.Managers
 			return false;
 		}
 	}
-			}
-			}
 }
