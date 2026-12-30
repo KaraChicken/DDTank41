@@ -446,3 +446,11 @@
 - Confirmed：PacketProcessor 對每個 class 取第一個 attribute，並以 `m_packetHandlers[packetCode] = handler` 註冊；同 code 的後註冊者會覆蓋先註冊者。
 - Unknown：目標 runtime 實際 type enumeration 順序與最終勝出的 handler。此項列為高優先級風險，需再追 SWF client 發送端及實際 assembly 註冊 trace；未確認前不修改或刪除 handler。
 - 新增 fixture test 驗證 duplicate handler code 偵測；修正後 CI 下一輪需再次通過。
+
+
+## 2026-12-30 — Packet inventory collision tests verified
+
+- Duplicate handler fixture initially exposed an incorrect expected count in the test itself; corrected the assertion to expect one duplicate group and reran CI.
+- Final CI run #15 succeeded: fixture tests and full 2,429-file repository scan both passed.
+- Confirmed static inventory totals: 148 peer dispatch case occurrences / 87 unique codes; 450 numeric GSPacketIn constructor occurrences; 118 PacketHandlerAttribute occurrences / 115 unique codes; 369 explicit packet enum members; 3 duplicate client handler codes (119, 213, 218).
+- The three collision pairs and the PacketProcessor overwrite behavior are now documented in FOUR_SERVICE_PACKET_CONTRACTS.md. Exact runtime winner and client-side request routing remain Unknown; no handler was modified.
