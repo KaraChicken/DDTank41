@@ -23,9 +23,6 @@ jobs:
   regression:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      NUXT_DB_PATH: ${{ runner.temp }}/ddtank-feature-test.sqlite
-      FEATURE_TEST_BASE_URL: http://127.0.0.1:3000
     defaults:
       run:
         working-directory: Nuxt
@@ -38,6 +35,9 @@ jobs:
           cache-dependency-path: Nuxt/package-lock.json
       - run: npm ci
       - name: Start Nuxt test server
+        env:
+          NUXT_DB_PATH: ${{ runner.temp }}/ddtank-feature-test.sqlite
+          FEATURE_TEST_BASE_URL: http://127.0.0.1:3000
         run: |
           npm run dev -- --host 127.0.0.1 --port 3000 > "$RUNNER_TEMP/nuxt-test-server.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/nuxt-test-server.pid"
@@ -51,6 +51,9 @@ jobs:
           cat "$RUNNER_TEMP/nuxt-test-server.log"
           exit 1
       - name: Typecheck and run every migration regression suite
+        env:
+          NUXT_DB_PATH: ${{ runner.temp }}/ddtank-feature-test.sqlite
+          FEATURE_TEST_BASE_URL: http://127.0.0.1:3000
         run: npm run test:migration
       - name: Build Nuxt application
         run: npm run build
