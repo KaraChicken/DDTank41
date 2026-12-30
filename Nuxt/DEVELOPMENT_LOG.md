@@ -389,3 +389,89 @@
 
 - Added the source-shaped MacroDrop count registry, packet `178` consume/synchronize handler, all-connected-peer synchronization gate, and five-minute reset counter.
 - Added server-only JSON configuration through `NUXT_CENTER_MACRO_DROPS`. The authoritative legacy runtime INI is only present under a checked-in build-output folder, so deployments must supply their actual entries explicitly.
+
+
+## 2026-12-30 — Four-service migration inventory (Phase 0)
+
+- Added `FOUR_SERVICE_INVENTORY.md` with the first source-backed inventory for Center, Fighting, Road, Game.Server, and Game.Logic. Findings are explicitly separated into Confirmed / Inferred / Unknown.
+- Confirmed Center's legacy RSA server login, server registry and online-state persistence calls, in-memory player presence lifecycle, and multiple scheduled timers.
+- Confirmed Fighting's TCP server startup sequence, ProxyRoomMgr action queue and matching/cleanup cadence, and GameMgr's 40ms game update loop.
+- **Architecture correction:** `Road.Service` is a .NET Framework 4.8 host that directly creates and starts `Game.Server.GameServer`; it references Game.Server and Game.Logic. Do not create a second Road player TCP/session runtime until a separate legacy Road business protocol and call chain are evidenced. For now, inventory Road as a host/deployment compatibility layer and Game.Server + Game.Logic as the game runtime/domain.
+- Confirmed the existing Node TCP server is a generic packet-stream lifecycle and is not, by itself, proof of complete Center/Fighting/Road/Game runtime parity.
+- No runtime behavior was changed in this inventory pass. No new tests were added or run. Static source inspection is not dual-runtime interoperability verification; no feature is marked Parity accepted.
+- Next: finish connector/opcode maps for Center, Game and Fighting; trace service-to-service calls and SQL call sites; resolve Road/Game ownership before implementing duplicate session or listener logic.
+
+
+## 2026-12-30 — Center / Fighting / Game peer packet contract map
+
+- Added `FOUR_SERVICE_PACKET_CONTRACTS.md` with source-backed inbound packet dispatch maps for Center.Server.ServerClient, Game.Server.LoginServerConnector, Fighting.Server.ServerClient, and Game.Server.FightServerConnector.
+- Confirmed Center peer directionality: Game.Server sends RSA login packet 1; Center sends RSA public-key packet 0 and control/presence responses. Node Center uses the separate HMAC 243/244 extension and intentionally does not accept legacy RSA packet 0.
+- Confirmed Fighting peer directionality: Game.Server → Fighting handles 1, 2, 3, 19, 36, 64, 65, 77, 83; Fighting → Game.Server handles RSA key 0, player/game/room and battle/resource operations including codes 32–89 in the documented switch.
+- Confirmed Game.Server client packet dispatch is a separate dynamically registered PacketHandlerAttribute system, limited to a 512-entry handler array; the complete handler catalog and payload schema are still outstanding.
+- Reviewed and corrected RSA packet direction in the contract document before finalizing.
+- No runtime source was changed. No tests were added or run. Static packet switch mapping is not wire-level verification; no parity acceptance was granted.
+- Next: resolve enum-valued and undocumented packet codes, extract exact payload read/write sequences, build golden packet fixtures, and implement the first service-specific packet slice without widening the Center HMAC listener into unverified legacy handlers.
+
+
+## 2026-12-30 — Peer packet enum cross-check
+
+- Cross-checked Center.Server/ePackageType.cs, Game.Server/ChatServer/eChatServerPacket.cs, and Game.Logic/Protocol/eFightPackageType.cs.
+- Resolved World Boss peer packet enum values 79–86, including two distinct blood-update codes (79 and 84) whose behavioral distinction remains unknown.
+- Found Fighting enum values 4, 5, 37, 46, 53, 70, 71, 72, and 87 that are not dispatched by the current Fighting.Server.ServerClient receive switch. They are recorded as enum/switch gaps, not assumed to be dead code.
+- No runtime source changed; no tests run. The remaining work is to trace actual packet constructors and both endpoint handlers for each enum value before implementing or removing support.
+
+
+## 2026-12-30 — 建立舊 C# 封包自動盤點工具
+
+- 新增 `Nuxt/scripts/inventory-legacy-packets.mjs`：掃描 repository 內 C# 原始碼，擷取 peer dispatch switch 的數字 case、`new GSPacketIn(n)` 數字建構式、Game.Server `[PacketHandler(n, "...")]` 註冊，以及 `ePackageType` / `eFightPackageType` 明確指定的 enum 數值。
+- 新增 `Nuxt/scripts/test-legacy-packet-inventory.mjs`，覆蓋十進位／十六進位 opcode、peer switch、封包建構式、handler attribute、enum 與封包命名空間隔離。
+- 新增 npm scripts：`inventory:legacy-packets`、`test:legacy-packet-inventory`。
+- 新增 `.github/workflows/four-service-validation.yml`，在以 `DDT-For-JS` 為 base 的 PR 及 migration 分支 push 時執行盤點測試與全 repository 掃描；不會觸發靜態網站部署工作流。
+- 工具輸出明確標記為 regex 靜態盤點，不是 C# parser/compiler。註解、inactive preprocessor、computed constants、enum implicit values、其他 packet 類型均可能造成漏報或誤報；「dispatch code 未找到 attribute」只是一個追查線索，不代表 handler 一定缺失。
+- 本次只新增盤點工具、測試與 CI；未改動任何服務 runtime 或協定行為。測試尚未在本地執行，需以新 CI run 結果確認；未授予 parity acceptance。
+
+
+## 2026-12-30 — 封包 opcode 命名空間修正
+
+- 首次全庫掃描成功盤點 2,429 個 C# 檔案，得到 148 個 peer dispatch case、450 個數字 GSPacketIn 建構式、118 個 PacketHandlerAttribute、369 個明確 enum 成員，以及 3 組重複 handler code 候選。
+- 檢視首次掃描輸出後發現，peer service opcode 與 SWF client PacketHandlerAttribute opcode 屬於不同連線／協定命名空間，不能互相比對「未註冊 code」。已移除此錯誤的跨命名空間診斷，並新增測試防止再次比較；只保留各自數量及同一 handler namespace 內的重複 code 檢查。
+- CI 已成功執行首次測試與全庫掃描；修正後的測試與掃描會由後續 PR workflow run 再次驗證。3 組重複 handler code 目前僅是候選衝突，須查看類別、assembly 載入範圍及註冊覆蓋順序後才能定性。
+- 工具仍屬 regex 靜態盤點，不能取代 C# 編譯器、Roslyn 語法分析或實際協定測試。
+
+
+## 2026-12-30 — Game.Server client handler opcode collision 追查
+
+- 修正後 CI 再次成功：2,429 個 C# 檔案、148 個 peer dispatch case（87 個 unique code）、450 個數字 GSPacketIn 建構式、118 個 PacketHandlerAttribute（115 個 unique code）、369 個明確 enum 成員。
+- 確認 3 組 SWF client handler code collision：119（GetLinkGoodsHandler / ItemCompareHandler）、213（MarryInfoUpdateHandler / UseLogHandler）、218（PlayerGiftHandler / UserGetGiftHandler）。已回查六個 handler 原始碼，三組皆有不同 payload read / business behavior。
+- Confirmed：PacketProcessor 對每個 class 取第一個 attribute，並以 `m_packetHandlers[packetCode] = handler` 註冊；同 code 的後註冊者會覆蓋先註冊者。
+- Unknown：目標 runtime 實際 type enumeration 順序與最終勝出的 handler。此項列為高優先級風險，需再追 SWF client 發送端及實際 assembly 註冊 trace；未確認前不修改或刪除 handler。
+- 新增 fixture test 驗證 duplicate handler code 偵測；修正後 CI 下一輪需再次通過。
+
+
+## 2026-12-30 — Packet inventory collision tests verified
+
+- Duplicate handler fixture initially exposed an incorrect expected count in the test itself; corrected the assertion to expect one duplicate group and reran CI.
+- Final CI run #15 succeeded: fixture tests and full 2,429-file repository scan both passed.
+- Confirmed static inventory totals: 148 peer dispatch case occurrences / 87 unique codes; 450 numeric GSPacketIn constructor occurrences; 118 PacketHandlerAttribute occurrences / 115 unique codes; 369 explicit packet enum members; 3 duplicate client handler codes (119, 213, 218).
+- The three collision pairs and the PacketProcessor overwrite behavior are now documented in FOUR_SERVICE_PACKET_CONTRACTS.md. Exact runtime winner and client-side request routing remain Unknown; no handler was modified.
+
+## 2026-12-30 — SWF sender 與 handler opcode 二次交叉驗證
+
+- 讀取 Flash 原始碼 `ePackageType.as`、`GameSocketOut.as`，找到 code 119、213、218 的 sender constants / methods。
+- 119：`LINKREQUEST_GOODS=119`，`sendGetLinkGoodsInfo` 寫 int + UTF string；server 兩個重複 handler 的讀取形狀均不完全吻合，需追全部 sender call sites。
+- 213：`USE_LOG=213`，`sendUseLog` 寫一個 int，與 `UseLogHandler` 相符。關鍵修正：婚姻更新實際是 `MARRYINFO_UPDATE=237`，`sendModifyInfo` 寫 boolean + UTF string；因此不能將 `MarryInfoUpdateHandler(213)` 解釋為已找到的婚姻更新 sender 對應。213 還存在 `FEEDBACK_REPLY` 常數別名，發送來源待查。
+- 218：`USER_GET_GIFTS=218`，`sendPlayerGift` 寫一個 int；兩個 handler 都先讀一個 int，但一個只消耗欄位，另一個查詢禮物資料並回傳。runtime winner 仍未知。
+- 更新 `FOUR_SERVICE_PACKET_CONTRACTS.md`，修正此前對 213 的過度推論。未改動任何 handler 或服務 runtime。
+
+
+## 2026-12-30 — 封包方向驗證補充
+
+- 檢查 `SocketManager.__socketData`：code 119、213、218 均有 server → SWF response dispatch。213 的 `FEEDBACK_REPLY` 明確是接收伺服器回應，不是另一個 SWF → server request sender。
+- 因此 213 的方向對照為：SWF → server `USE_LOG` request（int）對應 `UseLogHandler`；server → SWF `FEEDBACK_REPLY` 是反向 response。不能將兩者誤判為同方向 opcode collision。
+- 同樣，119 / 218 在 client request 與 server response 方向重用 opcode 本身並非錯誤；需比較的是每個方向各自的 payload contract。
+
+
+## 2026-12-30 — 修復 npm clean-install 鎖定衝突
+- **已確認原因：** Node 22.12 / npm 10.9 執行 `npm ci` 時，原 `package-lock.json` 將 `cac@7.1.1`、`commander@11.1.0` 放在錯誤的 hoist 位置，無法滿足 `vite-node`、`fast-npm-meta` 與 `@bomb.sh/tab` 的依賴／peer dependency 範圍。
+- **修復方式：** 使用相同 Node/npm 版本在乾淨 GitHub Actions runner 執行 `npm install --package-lock-only` 重新產生鎖定檔；已提交更新後的 `Nuxt/package-lock.json`（30 additions / 18 deletions）。
+- **驗證狀態：** 鎖定檔重新產生成功；`npm ci`、型別檢查、服務回歸測試及 Nuxt build 尚待重新跑完，暫不宣稱通過。

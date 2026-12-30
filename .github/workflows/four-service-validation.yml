@@ -1,0 +1,35 @@
+name: Four-service legacy packet inventory
+on:
+  pull_request:
+    branches: [DDT-For-JS]
+    paths:
+      - "**/*.cs"
+      - "Nuxt/scripts/inventory-legacy-packets.mjs"
+      - "Nuxt/scripts/test-legacy-packet-inventory.mjs"
+      - "Nuxt/package.json"
+      - ".github/workflows/four-service-validation.yml"
+  push:
+    branches: ["migration/**"]
+    paths:
+      - "**/*.cs"
+      - "Nuxt/scripts/inventory-legacy-packets.mjs"
+      - "Nuxt/scripts/test-legacy-packet-inventory.mjs"
+      - "Nuxt/package.json"
+      - ".github/workflows/four-service-validation.yml"
+permissions:
+  contents: read
+jobs:
+  legacy-packet-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+      - name: Test inventory extraction
+        run: node Nuxt/scripts/test-legacy-packet-inventory.mjs
+      - name: Scan legacy C# packet sources
+        run: |
+          node Nuxt/scripts/inventory-legacy-packets.mjs > "$RUNNER_TEMP/legacy-packet-inventory.json"
+          node -e "const x=require(process.env.RUNNER_TEMP + '/legacy-packet-inventory.json'); console.log(JSON.stringify({ summary: x.summary, duplicateHandlerCodes: x.duplicateHandlerCodes }, null, 2))"
