@@ -50,7 +50,6 @@ export function buildInventory(files) {
     groupedHandlers.set(handler.code, entries)
   }
   const duplicateHandlerCodes = [...groupedHandlers.entries()].filter(([, entries]) => entries.length > 1).map(([code, entries]) => ({ code, handlers: entries }))
-  const unregisteredDispatchCodes = [...new Set(dispatch.map(item => item.code))].filter(code => !handlers.some(handler => handler.code === code)).sort((a, b) => a - b)
   return {
     schemaVersion: 1, generatedAt: null,
     methodology: {
@@ -59,6 +58,7 @@ export function buildInventory(files) {
       constructorScope: 'Only numeric-literal new GSPacketIn(...) constructors are collected.',
       handlerScope: 'Only [PacketHandler(n, "description")] followed by a class declaration is collected.',
       enumScope: 'Only explicitly assigned numeric members of ePackageType/eFightPackageType are collected.',
+      namespaceRule: 'Peer service opcodes and SWF client PacketHandlerAttribute opcodes are separate namespaces and are not cross-compared.',
       limitations: [
         'Comments and inactive preprocessor branches are not semantically removed.',
         'Computed constants, enum aliases without explicit values, target-typed construction and other packet classes are not included.',
@@ -68,7 +68,9 @@ export function buildInventory(files) {
     summary: {
       sourceFiles: sources.length, dispatchCaseOccurrences: dispatch.length, packetConstructorOccurrences: constructors.length,
       handlerAttributeOccurrences: handlers.length, enumMemberOccurrences: enums.length,
-      duplicateHandlerCodes: duplicateHandlerCodes.length, dispatchCodesWithoutScannedHandler: unregisteredDispatchCodes,
+      uniqueDispatchCodes: new Set(dispatch.map(item => item.code)).size,
+      uniqueHandlerCodes: new Set(handlers.map(item => item.code)).size,
+      duplicateHandlerCodes: duplicateHandlerCodes.length,
     },
     dispatchCases: dispatch, packetConstructors: constructors, handlerAttributes: handlers, enumMembers: enums, duplicateHandlerCodes,
   }
