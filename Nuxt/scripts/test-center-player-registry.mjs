@@ -35,10 +35,13 @@ assert.equal(registry.createPlayer({ ...input, id: 102 }), 9, 'A duplicate accou
 assert.equal(registry.getPlayer(101), null, 'A duplicate account name replaces the old player ID.')
 assert.equal(registry.getPlayer(102)?.currentServerId, null)
 
+assert.equal(registry.tryLoginPlayer(102, 3).allowed, true)
+registry.playerLogined(102, 3)
 const active = registry.getPlayer(102)
 const now = active.lastTime + 10_000
 assert.equal(registry.expireUnloggedPlayers(1_000, now), 0)
 assert.equal(registry.getPlayer(102)?.lastTime, now, 'Active players refresh their expiry timestamp.')
+registry.playerLoginOut(102, 3)
 assert.equal(registry.expireUnloggedPlayers(1_000, now + 1_001), 1)
 assert.equal(registry.getPlayer(102), null)
 
