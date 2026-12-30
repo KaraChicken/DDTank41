@@ -90,6 +90,7 @@ namespace Bussiness.Managers
 				}
 			}
 			return dictionary;
+			}
         }
 
         public static Dictionary<int, List<SubActiveInfo>> LoadSubActiveDb()
@@ -113,6 +114,7 @@ namespace Bussiness.Managers
 				}
 			}
 			return dictionary;
+			}
         }
 
         public static bool ReLoad()
@@ -135,6 +137,4 @@ namespace Bussiness.Managers
 			return false;
         }
     }
-			}
-			}
 }
