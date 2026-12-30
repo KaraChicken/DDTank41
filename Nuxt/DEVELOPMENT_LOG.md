@@ -500,3 +500,25 @@
 - 第三輪 MSBuild 隨後進入 Center.Server，找到 `Center.Server/Statics/LogMgr.cs` 與 `Center.Server/ServerMgr.cs` 的兩處 using declarations，已轉換為 C# 7.3 using statements。
 - `BaseInterface.CreateInterface` 的字串 switch expression 已改為傳統 switch，保留三種 provider 對應及預設 null 分支。
 - 最新 Windows MSBuild 正在重新建置；尚未通過前不宣稱四服務編譯完成。建置警告另包含 System.Data/System.Web 參考為 x86、專案目標為 MSIL 的架構不一致，需在編譯通過後追查來源與部署影響。
+
+
+## 2026-12-30 — C# 7.3 四服務平行建置結果與下一步
+
+### 最新實際建置結果
+- PR #3 head：`917b3143d75ebaced4686f4e533bf8f35ab08389`；Windows MSBuild workflow run：[`52743672362`](https://github.com/KaraChicken/DDTank41/actions/runs/52743672362)。四個服務以 matrix 平行建置。
+- Center.Service：**Build succeeded**。
+- Fighting.Service、Game.Server、Road.Service：**Build failed**。三者的失敗均指向共同參考的 `Game.Logic` 專案，不能解讀成三個服務各自已有獨立錯誤；目前已定位到的編譯錯誤是共享程式碼仍包含 C# 8 語法。
+- `Game.Logic` 目前確認的 C# 8 語法錯誤：using declarations 位於 `BallMgr.cs`、`CardBuffMgr.cs`（兩處）、`PveInfoMgr.cs`、`NPCInfoMgr.cs`、`MissionInfoMgr.cs`；recursive patterns 位於 `ExerciseMgr.cs`、`PVEGame.cs`、`BaseGame.cs`。MSBuild 回報 CS8370。
+- 因共享的 `Game.Logic` 尚未通過，現階段只有 Center.Service 可確認建置成功；四服務整體 C# 7.3 驗證仍未通過。先前已修正的 20 個檔案並不代表全庫相容性已完成。
+
+### 下一步執行順序
+1. **先修正 Game.Logic 的已知 C# 8 語法**：逐檔檢查上述 using declarations 的原始作用域與資源釋放時機，再轉成 C# 7.3 using statements；逐一檢查 recursive pattern 的 null／型別／屬性判斷語意，再改寫為等價的 C# 7.3 條件判斷。不得只為消除編譯錯誤而改變分支順序、短路行為、例外路徑或 Dispose 順序。
+2. **做全庫 C# 7.3 語法盤點**：以 Roslyn／編譯器結果為準，涵蓋四服務及其所有共享專案；再擴大到其餘 active 專案，避免每輪只修下一個編譯器首先遇到的錯誤。regex 掃描只作輔助，不作相容性結論。
+3. **重跑四服務 Windows MSBuild matrix**：確認 Game.Logic、Fighting.Service、Game.Server、Road.Service 全部成功；若出現新錯誤，依錯誤所在共享層一次處理同一責任區，並保留每輪 build log。
+4. **處理非阻斷警告**：追查 System.Data／System.Web 參考顯示 x86、專案目標為 MSIL 的 MSB3270 架構警告，確認參考組件來源、實際載入架構及部署目標後再決定是否調整；不得直接將整體平台改成 x86。
+5. **完成變更前後行為核對**：對每個修改檔比較 diff，檢查控制流程、例外處理、回傳值、資料庫呼叫、資源生命週期及既有功能；補上可自動化的針對性測試。四服務編譯通過後，再合併 PR #3，然後進入執行平台／Target Framework 統一評估，不提前 retarget。
+
+### 目前不在本輪處理的項目
+- 不調整 `TargetFramework`，也不把 C# 語言版本升回 8.0；本階段目標仍是驗證並修復 C# 7.3。
+- 不因 Center.Service 已成功就宣告四服務完成；也不將共享 Game.Logic 編譯失敗重複計算為三組不同根因。
+- 不在缺少實際架構證據時變更 x86／MSIL 平台設定。
