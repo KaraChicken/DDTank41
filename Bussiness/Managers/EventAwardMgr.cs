@@ -174,7 +174,8 @@ namespace Bussiness.Managers
 
         public static EventAwardInfo[] LoadEventAwardDb()
         {
-			using ProduceBussiness bussiness = new ProduceBussiness();
+			using (ProduceBussiness bussiness = new ProduceBussiness())
+			{
 			return bussiness.GetEventAwardInfos();
         }
 
@@ -215,4 +216,5 @@ namespace Bussiness.Managers
 			return true;
         }
     }
+			}
 }
