@@ -389,3 +389,14 @@
 
 - Added the source-shaped MacroDrop count registry, packet `178` consume/synchronize handler, all-connected-peer synchronization gate, and five-minute reset counter.
 - Added server-only JSON configuration through `NUXT_CENTER_MACRO_DROPS`. The authoritative legacy runtime INI is only present under a checked-in build-output folder, so deployments must supply their actual entries explicitly.
+
+
+## 2026-12-30 — Four-service migration inventory (Phase 0)
+
+- Added `FOUR_SERVICE_INVENTORY.md` with the first source-backed inventory for Center, Fighting, Road, Game.Server, and Game.Logic. Findings are explicitly separated into Confirmed / Inferred / Unknown.
+- Confirmed Center's legacy RSA server login, server registry and online-state persistence calls, in-memory player presence lifecycle, and multiple scheduled timers.
+- Confirmed Fighting's TCP server startup sequence, ProxyRoomMgr action queue and matching/cleanup cadence, and GameMgr's 40ms game update loop.
+- **Architecture correction:** `Road.Service` is a .NET Framework 4.8 host that directly creates and starts `Game.Server.GameServer`; it references Game.Server and Game.Logic. Do not create a second Road player TCP/session runtime until a separate legacy Road business protocol and call chain are evidenced. For now, inventory Road as a host/deployment compatibility layer and Game.Server + Game.Logic as the game runtime/domain.
+- Confirmed the existing Node TCP server is a generic packet-stream lifecycle and is not, by itself, proof of complete Center/Fighting/Road/Game runtime parity.
+- No runtime behavior was changed in this inventory pass. No new tests were added or run. Static source inspection is not dual-runtime interoperability verification; no feature is marked Parity accepted.
+- Next: finish connector/opcode maps for Center, Game and Fighting; trace service-to-service calls and SQL call sites; resolve Road/Game ownership before implementing duplicate session or listener logic.
