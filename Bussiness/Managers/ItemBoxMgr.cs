@@ -48,7 +48,8 @@ namespace Bussiness.Managers
 
         public static ItemBoxInfo[] LoadItemBoxDb()
         {
-            using ProduceBussiness db = new ProduceBussiness();
+            using (ProduceBussiness db = new ProduceBussiness())
+            {
             return db.GetItemBoxInfos();
         }
 
@@ -519,4 +520,5 @@ namespace Bussiness.Managers
             return list;
         }
     }
+            }
 }
