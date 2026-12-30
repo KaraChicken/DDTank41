@@ -47,7 +47,8 @@ namespace Bussiness.Managers
 
         public static NewTitleInfo[] LoadNewTitleDb()
         {
-			using ProduceBussiness pb = new ProduceBussiness();
+			using (ProduceBussiness pb = new ProduceBussiness())
+			{
 			return pb.GetAllNewTitle();
         }
 
@@ -101,4 +102,5 @@ namespace Bussiness.Managers
 			return null;
         }
     }
+			}
 }
