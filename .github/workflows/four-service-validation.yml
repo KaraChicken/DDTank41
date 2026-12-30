@@ -32,4 +32,4 @@ jobs:
       - name: Scan legacy C# packet sources
         run: |
           node Nuxt/scripts/inventory-legacy-packets.mjs > "$RUNNER_TEMP/legacy-packet-inventory.json"
-          node -e "const x=require(process.env.RUNNER_TEMP + '/legacy-packet-inventory.json'); console.log(JSON.stringify(x.summary, null, 2))"
+          node -e "const x=require(process.env.RUNNER_TEMP + '/legacy-packet-inventory.json'); console.log(JSON.stringify({ summary: x.summary, duplicateHandlerCodes: x.duplicateHandlerCodes }, null, 2))"
