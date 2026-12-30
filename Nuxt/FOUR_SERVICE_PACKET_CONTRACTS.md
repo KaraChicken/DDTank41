@@ -184,6 +184,22 @@ enum 還定義了多個目前 ServerClient.OnRecvPacket switch 未處理的 code
 - Unknown — 完整有效 handler 數、code 衝突、重複 attribute、未註冊 code、所有 handler payload schema；需掃描所有 handler source files 並輸出 machine-readable catalog。
 - 風險 — code < 0 的 packet 會進入 array bounds 分支（現有判斷只有 code < m_packetHandlers.Length，未明確判斷 code >= 0）；這是舊程式行為觀察，本輪不擅自修正。
 
+### 4.1 PacketHandlerAttribute 重複 code（Confirmed 靜態來源）
+
+自動盤點找到三組 SWF client handler 使用相同 code：
+
+| Code | Handler A | Handler B | 來源觀察 |
+|---:|---|---|---|
+| 119 | `GetLinkGoodsHandler` | `ItemCompareHandler` | 兩者描述皆為「物品比較」，但讀取 payload 的方式不同；前者先讀 mode、string、itemID，後者要求第一個 int 等於 2 再讀 itemID。 |
+| 213 | `MarryInfoUpdateHandler` | `UseLogHandler` | 前者讀 boolean + string 並更新婚姻資料；後者只讀一個 int。描述文字也不同。 |
+| 218 | `PlayerGiftHandler` | `UserGetGiftHandler` | 前者只讀一個 int；後者依 user ID 查詢禮物資料並回傳。兩者目前 attribute 描述文字相同，但行為不同。 |
+
+**Confirmed** — `PacketProcessor.SearchPacketHandlers` 取得 assembly types 後，對每個符合條件的 class 取第一個 `PacketHandlerAttribute`，並呼叫 `RegisterPacketHandler(code, handler)`；後者直接執行 `m_packetHandlers[packetCode] = handler`。因此同一 code 被多個 class 註冊時，後註冊者會覆蓋先註冊者。
+
+**Unknown** — 實際 runtime 中每組 collision 最後由哪個 class 勝出，仍須以目標 runtime 的 assembly type enumeration / 實際註冊 trace 確認。不能只憑靜態掃描宣稱特定 handler 一定不可達。
+
+**風險判定：高優先級待確認，不在本輪修改。** 這些 handler payload 契約差異明顯，可能造成相同 client opcode 的請求被錯誤 handler 解讀。下一步應查 SWF 發送端 code 119 / 213 / 218 的呼叫點、封包 mode、不同遊戲版本條件，以及目標 GameServer assembly 的註冊順序；確認前不得刪除或合併任一 handler。
+
 ## 5. Node/TypeScript 對照現況
 
 | 範圍 | Node 現況 | 差距 |
