@@ -469,3 +469,9 @@
 - 檢查 `SocketManager.__socketData`：code 119、213、218 均有 server → SWF response dispatch。213 的 `FEEDBACK_REPLY` 明確是接收伺服器回應，不是另一個 SWF → server request sender。
 - 因此 213 的方向對照為：SWF → server `USE_LOG` request（int）對應 `UseLogHandler`；server → SWF `FEEDBACK_REPLY` 是反向 response。不能將兩者誤判為同方向 opcode collision。
 - 同樣，119 / 218 在 client request 與 server response 方向重用 opcode 本身並非錯誤；需比較的是每個方向各自的 payload contract。
+
+
+## 2026-12-30 — 修復 npm clean-install 鎖定衝突
+- **已確認原因：** Node 22.12 / npm 10.9 執行 `npm ci` 時，原 `package-lock.json` 將 `cac@7.1.1`、`commander@11.1.0` 放在錯誤的 hoist 位置，無法滿足 `vite-node`、`fast-npm-meta` 與 `@bomb.sh/tab` 的依賴／peer dependency 範圍。
+- **修復方式：** 使用相同 Node/npm 版本在乾淨 GitHub Actions runner 執行 `npm install --package-lock-only` 重新產生鎖定檔；已提交更新後的 `Nuxt/package-lock.json`（30 additions / 18 deletions）。
+- **驗證狀態：** 鎖定檔重新產生成功；`npm ci`、型別檢查、服務回歸測試及 Nuxt build 尚待重新跑完，暫不宣稱通過。
