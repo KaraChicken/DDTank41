@@ -145,13 +145,17 @@ namespace Bussiness.Interface
 
         public static BaseInterface CreateInterface()
         {
-			return GetInterName switch
+			switch (GetInterName)
 			{
-				"qunying" => new QYInterface(), 
-				"sevenroad" => new SRInterface(), 
-				"duowan" => new DWInterface(), 
-				_ => null, 
-			};
+				case "qunying":
+					return new QYInterface();
+				case "sevenroad":
+					return new SRInterface();
+				case "duowan":
+					return new DWInterface();
+				default:
+					return null;
+			}
         }
 
         public virtual PlayerInfo CreateLogin(string name, string password, int zoneId, ref string message, ref int isFirst, string IP, ref bool isError, bool firstValidate, ref bool isActive, string site, string nickname)
