@@ -424,8 +424,16 @@
 ## 2026-12-30 — 建立舊 C# 封包自動盤點工具
 
 - 新增 `Nuxt/scripts/inventory-legacy-packets.mjs`：掃描 repository 內 C# 原始碼，擷取 peer dispatch switch 的數字 case、`new GSPacketIn(n)` 數字建構式、Game.Server `[PacketHandler(n, "...")]` 註冊，以及 `ePackageType` / `eFightPackageType` 明確指定的 enum 數值。
-- 新增 `Nuxt/scripts/test-legacy-packet-inventory.mjs`，覆蓋十進位／十六進位 opcode、peer switch、封包建構式、handler attribute、enum 及跨來源缺口診斷。
+- 新增 `Nuxt/scripts/test-legacy-packet-inventory.mjs`，覆蓋十進位／十六進位 opcode、peer switch、封包建構式、handler attribute、enum 與封包命名空間隔離。
 - 新增 npm scripts：`inventory:legacy-packets`、`test:legacy-packet-inventory`。
 - 新增 `.github/workflows/four-service-validation.yml`，在以 `DDT-For-JS` 為 base 的 PR 及 migration 分支 push 時執行盤點測試與全 repository 掃描；不會觸發靜態網站部署工作流。
 - 工具輸出明確標記為 regex 靜態盤點，不是 C# parser/compiler。註解、inactive preprocessor、computed constants、enum implicit values、其他 packet 類型均可能造成漏報或誤報；「dispatch code 未找到 attribute」只是一個追查線索，不代表 handler 一定缺失。
 - 本次只新增盤點工具、測試與 CI；未改動任何服務 runtime 或協定行為。測試尚未在本地執行，需以新 CI run 結果確認；未授予 parity acceptance。
+
+
+## 2026-12-30 — 封包 opcode 命名空間修正
+
+- 首次全庫掃描成功盤點 2,429 個 C# 檔案，得到 148 個 peer dispatch case、450 個數字 GSPacketIn 建構式、118 個 PacketHandlerAttribute、369 個明確 enum 成員，以及 3 組重複 handler code 候選。
+- 檢視首次掃描輸出後發現，peer service opcode 與 SWF client PacketHandlerAttribute opcode 屬於不同連線／協定命名空間，不能互相比對「未註冊 code」。已移除此錯誤的跨命名空間診斷，並新增測試防止再次比較；只保留各自數量及同一 handler namespace 內的重複 code 檢查。
+- CI 已成功執行首次測試與全庫掃描；修正後的測試與掃描會由後續 PR workflow run 再次驗證。3 組重複 handler code 目前僅是候選衝突，須查看類別、assembly 載入範圍及註冊覆蓋順序後才能定性。
+- 工具仍屬 regex 靜態盤點，不能取代 C# 編譯器、Roslyn 語法分析或實際協定測試。
