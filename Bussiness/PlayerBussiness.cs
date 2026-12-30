@@ -4676,9 +4676,11 @@ namespace Bussiness
                 sqlParameters[28] = new SqlParameter("@GiftToken", mail.GiftToken);
                 flag = db.RunProcedure("SP_Mail_Send", sqlParameters);
                 mail.ID = (int)sqlParameters[0].Value;
-                using CenterServiceClient client = new CenterServiceClient();
+                using (CenterServiceClient client = new CenterServiceClient())
+                {
                 client.MailNotice(mail.ReceiverID);
                 return flag;
+                }
             }
             catch (Exception exception)
             {
@@ -4758,9 +4760,11 @@ namespace Bussiness
                 {
                     return flag;
                 }
-                using CenterServiceClient client = new CenterServiceClient();
+                using (CenterServiceClient client = new CenterServiceClient())
+                {
                 client.MailNotice(mail.ReceiverID);
                 return flag;
+                }
             }
             catch (Exception exception)
             {
@@ -4796,9 +4800,11 @@ namespace Bussiness
                 {
                     return num;
                 }
-                using CenterServiceClient client = new CenterServiceClient();
+                using (CenterServiceClient client = new CenterServiceClient())
+                {
                 client.MailNotice(userID);
                 return num;
+                }
             }
             catch (Exception exception)
             {
