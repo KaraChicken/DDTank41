@@ -38,6 +38,7 @@ jobs:
         env:
           NUXT_DB_PATH: ${{ runner.temp }}/ddtank-feature-test.sqlite
           FEATURE_TEST_BASE_URL: http://127.0.0.1:3000
+          NUXT_APP_BASE_URL: /
         run: |
           npm run dev -- --host 127.0.0.1 --port 3000 > "$RUNNER_TEMP/nuxt-test-server.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/nuxt-test-server.pid"
@@ -54,6 +55,7 @@ jobs:
         env:
           NUXT_DB_PATH: ${{ runner.temp }}/ddtank-feature-test.sqlite
           FEATURE_TEST_BASE_URL: http://127.0.0.1:3000
+          NUXT_APP_BASE_URL: /
         run: npm run test:migration
       - name: Build Nuxt application
         run: npm run build
