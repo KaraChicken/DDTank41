@@ -129,6 +129,7 @@ namespace Bussiness.Managers
 				flag = bussiness.SendMail(mail);
 			}
 			return flag;
+			}
         }
 
         public static bool SendItemToMail(ItemInfo info, int PlayerId, string Nickname, int zoneId, AreaConfigInfo areaConfig, string title)
@@ -274,5 +275,4 @@ namespace Bussiness.Managers
 			return false;
 		}
 	}
-			}
 }
