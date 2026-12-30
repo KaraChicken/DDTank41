@@ -50,6 +50,7 @@ namespace Bussiness.Managers
 			using (ProduceBussiness pb = new ProduceBussiness())
 			{
 			return pb.GetAllNewTitle();
+			}
         }
 
         public static Dictionary<int, NewTitleInfo> LoadNewTitles(NewTitleInfo[] NewTitle)
@@ -102,5 +103,4 @@ namespace Bussiness.Managers
 			return null;
         }
     }
-			}
 }
