@@ -90,7 +90,8 @@ namespace Bussiness
         {
 			try
 			{
-				using CenterServiceClient client = new CenterServiceClient();
+				using (CenterServiceClient client = new CenterServiceClient())
+				{
 				return client.GetConfigState(type);
 			}
 			catch (Exception exception)
@@ -107,7 +108,8 @@ namespace Bussiness
         {
 			try
 			{
-				using CenterServiceClient client = new CenterServiceClient();
+				using (CenterServiceClient client = new CenterServiceClient())
+				{
 				if (client.KitoffUser(id, msg))
 				{
 					return 0;
@@ -126,7 +128,8 @@ namespace Bussiness
 
         public int KitoffUserByNickName(string name, string msg)
         {
-			using PlayerBussiness bussiness = new PlayerBussiness();
+			using (PlayerBussiness bussiness = new PlayerBussiness())
+			{
 			PlayerInfo userSingleByNickName = bussiness.GetUserSingleByNickName(name);
 			if (userSingleByNickName == null)
 			{
@@ -137,7 +140,8 @@ namespace Bussiness
 
         public int KitoffUserByUserName(string name, string msg)
         {
-			using PlayerBussiness bussiness = new PlayerBussiness();
+			using (PlayerBussiness bussiness = new PlayerBussiness())
+			{
 			PlayerInfo userSingleByUserName = bussiness.GetUserSingleByUserName(name);
 			if (userSingleByUserName == null)
 			{
@@ -150,7 +154,8 @@ namespace Bussiness
         {
 			try
 			{
-				using CenterServiceClient client = new CenterServiceClient();
+				using (CenterServiceClient client = new CenterServiceClient())
+				{
 				return client.Reload(type);
 			}
 			catch (Exception exception)
@@ -168,7 +173,8 @@ namespace Bussiness
 			bool flag = false;
 			try
 			{
-				using CenterServiceClient client = new CenterServiceClient();
+				using (CenterServiceClient client = new CenterServiceClient())
+				{
 				if (client.ReLoadServerList())
 				{
 					flag = true;
@@ -196,7 +202,8 @@ namespace Bussiness
 				{
 					return flag;
 				}
-				using CenterServiceClient client = new CenterServiceClient();
+				using (CenterServiceClient client = new CenterServiceClient())
+				{
 				if (client.SystemNotice(msg))
 				{
 					flag = true;
@@ -219,7 +226,8 @@ namespace Bussiness
         {
 			try
 			{
-				using CenterServiceClient client = new CenterServiceClient();
+				using (CenterServiceClient client = new CenterServiceClient())
+				{
 				return client.UpdateConfigState(type, state);
 			}
 			catch (Exception exception)
@@ -232,4 +240,12 @@ namespace Bussiness
 			return false;
         }
     }
+				}
+				}
+				}
+				}
+			}
+			}
+				}
+				}
 }
