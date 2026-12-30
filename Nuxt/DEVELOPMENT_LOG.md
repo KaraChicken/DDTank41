@@ -475,3 +475,12 @@
 - **已確認原因：** Node 22.12 / npm 10.9 執行 `npm ci` 時，原 `package-lock.json` 將 `cac@7.1.1`、`commander@11.1.0` 放在錯誤的 hoist 位置，無法滿足 `vite-node`、`fast-npm-meta` 與 `@bomb.sh/tab` 的依賴／peer dependency 範圍。
 - **修復方式：** 使用相同 Node/npm 版本在乾淨 GitHub Actions runner 執行 `npm install --package-lock-only` 重新產生鎖定檔；已提交更新後的 `Nuxt/package-lock.json`（30 additions / 18 deletions）。
 - **驗證狀態：** 鎖定檔重新產生成功；`npm ci`、型別檢查、服務回歸測試及 Nuxt build 尚待重新跑完，暫不宣稱通過。
+
+
+## 2026-12-30 — 合併遷移基線與登入日誌安全修正
+
+- PR #1 已合併至 `DDT-For-JS`（squash commit `6dbd98d`）：包含 npm clean-install 修復、Nuxt migration regression CI、Center 玩家登錄器與 Fighting 房間登錄器測試，以及四服務封包盤點工具。此合併只建立可驗證的遷移基線，不代表四服務功能 parity 完成。
+- PR #2 已合併至 `DDT-For-JS`（squash commit `8c5e7ac`）：修正 `Game.Server/Packets/Client/UserLoginHandler.cs`，移除登入逾時日誌中的明文密碼，保留帳號與 timeout 訊息；未更動登入判斷、封包處理、回應或斷線流程。
+- 對四服務及共用核心抽查 12 個 C# 專案：均明確設定 `LangVersion 7.3`。目前 target framework 仍混用 `net472` 與 `net48`；語言版本已有明確基線，執行平台尚未統一。
+- 新增 Windows MSBuild CI 工作流 `.github/workflows/legacy-csharp-build.yml`，以 C# 7.3 restore/build Center.Service、Fighting.Service、Game.Server、Road.Service，讓後續 C# 修改有實際編譯器驗證，不再只靠靜態盤點。
+- 此工作流尚待 PR CI 執行；在結果出爐前，不宣稱舊 C# 服務已成功編譯。後續依實際 build errors 修復，再評估 net472/net48 統一方向。
