@@ -66,7 +66,7 @@ namespace Game.Server.Packets.Client
                                         LoginMgr.Add(cha.ID, client);
                                         client.Server.LoginServer.SendAllowUserLogin(cha.ID);
                                         client.Version = version;
-                                        Console.WriteLine("Tai Khoan {0} login Game ....", user); // Khai b·o server
+                                        Console.WriteLine("Tai Khoan {0} login Game ....", user); // Khai b√°o server
                                     }
                                     else
                                     {
@@ -83,7 +83,7 @@ namespace Game.Server.Packets.Client
                                 }
                                 else
                                 {
-                                    Console.WriteLine("{0} Login with {1} OverTime....", user, pass);
+                                    Console.WriteLine("Login timeout for account {0}.", user);
                                     client.Out.SendKitoff(LanguageMgr.GetTranslation("UserLoginHandler.OverTime"));
                                     client.Disconnect();
                                 }
