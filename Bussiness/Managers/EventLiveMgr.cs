@@ -44,7 +44,8 @@ namespace Bussiness.Managers
         public static Dictionary<int, EventLiveInfo> LoadEventLiveInfoDb()
         {
 			Dictionary<int, EventLiveInfo> list = new Dictionary<int, EventLiveInfo>();
-			using ProduceBussiness db = new ProduceBussiness();
+			using (ProduceBussiness db = new ProduceBussiness())
+			{
 			EventLiveInfo[] array = db.GetAllEventLive();
 			EventLiveInfo[] array2 = array;
 			foreach (EventLiveInfo info in array2)
@@ -60,7 +61,8 @@ namespace Bussiness.Managers
         public static Dictionary<int, List<EventLiveGoods>> LoadEventGoods(Dictionary<int, EventLiveInfo> events)
         {
 			Dictionary<int, List<EventLiveGoods>> list = new Dictionary<int, List<EventLiveGoods>>();
-			using ProduceBussiness db = new ProduceBussiness();
+			using (ProduceBussiness db = new ProduceBussiness())
+			{
 			EventLiveGoods[] infos = db.GetAllEventLiveGoods();
 			foreach (EventLiveInfo eventLive in events.Values)
 			{
@@ -93,4 +95,6 @@ namespace Bussiness.Managers
 			return m_EventLiveInfo.Values.ToList();
         }
     }
+			}
+			}
 }
