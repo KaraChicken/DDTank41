@@ -134,6 +134,7 @@ namespace Bussiness.Managers
                 default:
                     return flag;
             }
+            }
         }
 
         public static bool CheckInShopGoodsCanBuy(int iTemplateID)
@@ -348,6 +349,7 @@ namespace Bussiness.Managers
                 }
             }
             return dictionary;
+            }
         }
 
         private static Dictionary<int, ShopGoodsShowListInfo> LoadShopGoodsCanBuyFromDatabase()
@@ -365,6 +367,7 @@ namespace Bussiness.Managers
                 }
             }
             return dictionary;
+            }
         }
 
         private static Dictionary<int, ShopGoodsShowListInfo> LoadShowListFromDatabase()
@@ -382,6 +385,7 @@ namespace Bussiness.Managers
                 }
             }
             return dictionary;
+            }
         }
 
         public static bool ReLoad()
@@ -493,8 +497,4 @@ namespace Bussiness.Managers
             return null;
         }
     }
-            }
-            }
-            }
-            }
 }
