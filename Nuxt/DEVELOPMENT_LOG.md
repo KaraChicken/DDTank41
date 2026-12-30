@@ -400,3 +400,14 @@
 - Confirmed the existing Node TCP server is a generic packet-stream lifecycle and is not, by itself, proof of complete Center/Fighting/Road/Game runtime parity.
 - No runtime behavior was changed in this inventory pass. No new tests were added or run. Static source inspection is not dual-runtime interoperability verification; no feature is marked Parity accepted.
 - Next: finish connector/opcode maps for Center, Game and Fighting; trace service-to-service calls and SQL call sites; resolve Road/Game ownership before implementing duplicate session or listener logic.
+
+
+## 2026-12-30 — Center / Fighting / Game peer packet contract map
+
+- Added `FOUR_SERVICE_PACKET_CONTRACTS.md` with source-backed inbound packet dispatch maps for Center.Server.ServerClient, Game.Server.LoginServerConnector, Fighting.Server.ServerClient, and Game.Server.FightServerConnector.
+- Confirmed Center peer directionality: Game.Server sends RSA login packet 1; Center sends RSA public-key packet 0 and control/presence responses. Node Center uses the separate HMAC 243/244 extension and intentionally does not accept legacy RSA packet 0.
+- Confirmed Fighting peer directionality: Game.Server → Fighting handles 1, 2, 3, 19, 36, 64, 65, 77, 83; Fighting → Game.Server handles RSA key 0, player/game/room and battle/resource operations including codes 32–89 in the documented switch.
+- Confirmed Game.Server client packet dispatch is a separate dynamically registered PacketHandlerAttribute system, limited to a 512-entry handler array; the complete handler catalog and payload schema are still outstanding.
+- Reviewed and corrected RSA packet direction in the contract document before finalizing.
+- No runtime source was changed. No tests were added or run. Static packet switch mapping is not wire-level verification; no parity acceptance was granted.
+- Next: resolve enum-valued and undocumented packet codes, extract exact payload read/write sequences, build golden packet fixtures, and implement the first service-specific packet slice without widening the Center HMAC listener into unverified legacy handlers.
