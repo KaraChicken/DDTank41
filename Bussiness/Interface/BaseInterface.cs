@@ -136,7 +136,8 @@ namespace Bussiness.Interface
 			{
 				requestStream.Write(bytes, 0, bytes.Length);
 			}
-			using WebResponse response = httpWebRequest.GetResponse();
+			using (WebResponse response = httpWebRequest.GetResponse())
+			{
 			int count = response.GetResponseStream().Read(numArray, 0, numArray.Length);
 			return Encoding.UTF8.GetString(numArray, 0, count);
         }
@@ -156,7 +157,8 @@ namespace Bussiness.Interface
         {
 			try
 			{
-				using PlayerBussiness playerBussiness = new PlayerBussiness();
+				using (PlayerBussiness playerBussiness = new PlayerBussiness())
+				{
 				bool isExist = true;
 				DateTime now = DateTime.Now;
 				PlayerInfo player = playerBussiness.LoginGame(name, ref isFirst, ref isExist, ref isError, firstValidate, ref now, nickname);
@@ -171,7 +173,8 @@ namespace Bussiness.Interface
 					else
 					{
 						isActive = true;
-						using CenterServiceClient centerServiceClient2 = new CenterServiceClient();
+						using (CenterServiceClient centerServiceClient2 = new CenterServiceClient())
+						{
 						centerServiceClient2.ActivePlayer(isActive: true);
 						log.Error("centerServiceClient2.ActivePlayer");
 					}
@@ -183,7 +186,8 @@ namespace Bussiness.Interface
 						message = LanguageMgr.GetTranslation("ManageBussiness.Forbid1", now.Year, now.Month, now.Day, now.Hour, now.Minute);
 						return null;
 					}
-					using CenterServiceClient centerServiceClient = new CenterServiceClient();
+					using (CenterServiceClient centerServiceClient = new CenterServiceClient())
+					{
 					centerServiceClient.CreatePlayer(player.ID, name, password, isFirst == 0);
 				}
 				return player;
@@ -199,7 +203,8 @@ namespace Bussiness.Interface
         {
 			try
 			{
-				using CenterServiceClient centerServiceClient = new CenterServiceClient();
+				using (CenterServiceClient centerServiceClient = new CenterServiceClient())
+				{
 				int userID = 0;
 				if (centerServiceClient.ValidateLoginAndGetID(name, pass, zoneId, ref userID, ref isFirst))
 				{
@@ -365,4 +370,9 @@ namespace Bussiness.Interface
 			log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
         }
     }
+				}
+					}
+						}
+				}
+			}
 }
