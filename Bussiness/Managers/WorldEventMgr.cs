@@ -21,7 +21,8 @@ namespace Bussiness.Managers
 		public static bool SendItemsToMail(List<ItemInfo> infos, int PlayerId, string Nickname, string title, string content = null)
         {
 			bool flag = false;
-			using PlayerBussiness bussiness = new PlayerBussiness();
+			using (PlayerBussiness bussiness = new PlayerBussiness())
+			{
 			List<ItemInfo> list = new List<ItemInfo>();
 			foreach (ItemInfo info in infos)
 			{
@@ -273,4 +274,5 @@ namespace Bussiness.Managers
 			return false;
 		}
 	}
+			}
 }
