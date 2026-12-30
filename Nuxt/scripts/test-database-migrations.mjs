@@ -29,6 +29,7 @@ try {
     '0002_accounts',
     '0003_lobby_guild_inventory',
     '0004_legacy_account_links',
+    '0005_center_runtime_config',
   ])
 
   runMigrations(db)
@@ -47,6 +48,7 @@ try {
     'game_guild_applications',
     'game_inventory_items',
     'legacy_account_links',
+    'center_runtime_config',
   ]) {
     assert.ok(tables.has(table), `Expected migrated table: ${table}`)
   }
@@ -160,16 +162,17 @@ try {
     '0002_accounts',
     '0003_lobby_guild_inventory',
     '0004_legacy_account_links',
+    '0005_center_runtime_config',
   ])
   assert.equal(
     upgradeDb.prepare('SELECT username FROM account_users WHERE id = ?').get(existingAccount.lastInsertRowid).username,
     'upgrade_user',
-    'Upgrading v3 to v4 must preserve existing account rows',
+    'Upgrading v3 to the current schema must preserve existing account rows',
   )
   assert.equal(
     upgradeDb.prepare('SELECT nickname FROM game_characters WHERE account_id = ?').get(existingAccount.lastInsertRowid).nickname,
     'upgrade_character',
-    'Upgrading v3 to v4 must preserve existing character rows',
+    'Upgrading v3 to the current schema must preserve existing character rows',
   )
   assert.deepEqual(upgradeDb.pragma('foreign_key_check'), [])
 } finally {
@@ -235,6 +238,7 @@ try {
     '0002_accounts',
     '0003_lobby_guild_inventory',
     '0004_legacy_account_links',
+    '0005_center_runtime_config',
   ])
   assert.deepEqual(rollbackDb.pragma('foreign_key_check'), [])
 } finally {
@@ -243,7 +247,7 @@ try {
 
 console.log('PASS: fresh SQLite migration sequence')
 console.log('PASS: migration rerun idempotency')
-console.log('PASS: v3-to-v4 upgrade preserves existing accounts and characters')
+console.log('PASS: v3-to-current upgrade preserves existing accounts and characters')
 console.log('PASS: foreign-key and CHECK constraints')
 console.log('PASS: verified legacy account identity uniqueness and ownership constraints')
 console.log('PASS: failed migration DDL and version rollback')

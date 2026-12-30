@@ -13,6 +13,13 @@ export function getDatabase(): Database.Database {
     throw new Error('NUXT_DB_PATH must be configured for the SQLite database')
   }
 
+  connection = openDatabase(configuredPath)
+  return connection
+}
+
+export function openDatabase(configuredPath: string): Database.Database {
+  if (!configuredPath) throw new Error('A SQLite database path is required.')
+
   if (process.env.NODE_ENV === 'production' && !isAbsolute(configuredPath)) {
     throw new Error('NUXT_DB_PATH must be an absolute path in production')
   }
@@ -39,6 +46,5 @@ export function getDatabase(): Database.Database {
     throw error
   }
 
-  connection = db
   return db
 }

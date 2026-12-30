@@ -6,6 +6,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     databasePath: '.data/ddtank.sqlite',
     centerWcfUrl: '',
+    centerTcpCatalogUrl: '',
     gameLaunchEnabled: false,
     gameLoginUrl: '',
     gameLoginKey: '',

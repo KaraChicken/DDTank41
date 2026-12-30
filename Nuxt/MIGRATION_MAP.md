@@ -65,7 +65,7 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 |---|---|---|---|
 | `Tank.Flash` | ASP.NET Flash host，提供 Loading.swf 與登入頁 | Nuxt 頁面 + Ruffle 靜態資產 | 遊戲入口已由 `/game` 與 Ruffle 承接；SWF 保持原樣。 |
 | `Tank.Request` | 大量 ASP.NET `.ashx`/`.aspx`；遊戲客戶端依賴舊 HTTP/XML/Session 契約 | Nitro API 分域遷移；過渡期讓未遷移路由繼續由舊服務處理 | 已遷 ServerList／註冊／捷徑及大廳、公會、背包基本路由；大廳、公會、背包有新的 authenticated API 與 Nuxt 頁面。舊 SQL Server 其餘交易端點及完整 SWF protocol 仍待逐項移植。 |
-| `Center.Service` + `Center.Server` | TCP 監聽（預設設定註記 9202）、伺服器註冊／狀態、玩家與世界管理，另有 WCF `CenterService` | Nitro 管理/查詢 API；Node TCP/WCF 相容服務或保留 C# adapter，直到封包與操作契約完整重製 | 尚未遷移。Nuxt server list 目前是 SQLite 新系統 catalog，不能冒充即時 Center 狀態。 |
+| `Center.Service` + `Center.Server` | TCP 監聽（預設設定註記 9202）、伺服器註冊／狀態、玩家與世界管理，另有 WCF `CenterService` | Nitro 管理/查詢 API；Node TCP/WCF 相容服務或保留 C# adapter，直到封包與操作契約完整重製 | Node 已有 HMAC peer handshake/heartbeat、server registry、loopback live catalog、玩家 presence `3`–`6`、AAS/config `7`–`8`、聊天／玩家路由／公會部分封包、MacroDrop `178`、World Boss `79`, `81`–`86`、CenterService JSON/SOAP 1.1 adapter、SQLite config persistence 與 login-lapse/system-notice/MacroDrop timers；`/ServerList.ashx` 可選擇讀取 Node catalog 並保留舊 XML 格式。C# connector 預設仍走 RSA，另有未驗證的 HMAC opt-in；SOAP interoperability、SQL-backed server reload、auction/mail/consortia/record timers、guild-boss and other business packets 尚待完成。 |
 | `Fighting.Service` + `Fighting.Server` | TCP 監聽（預設設定註記 9208）、對戰房間、遊戲循環及伺服器間封包 | Node TCP runtime + shared protocol/domain modules；管理查詢走 Nitro API | 尚未遷移。依賴 `Game.Logic` 與 C# 封包/房間狀態，不能由一般 HTTP handler 取代。 |
 | `Road.Service` + `Game.Server` | 主遊戲 TCP runtime、玩家/房間/地圖/遊戲邏輯；含 Windows Service/Win32 console 控制 | Node TCP runtime + domain modules；Nitro 提供帳號、管理及低頻 HTTP API | 尚未遷移。這是最大範圍；需先取得完整 protocol、狀態生命週期、計時/併發與資料交易契約，分模組替換並做雙端比對。 |
 | `GameAdmin` | ASP.NET Web Forms 管理介面，直接使用既有業務與資料層 | Nuxt 管理 UI + Nitro admin API + SQLite repositories | 尚未遷移。需先盤點頁面、角色權限、危險操作及真實資料來源；不得先開放未授權管理 API。 |
@@ -108,7 +108,7 @@ Nuxt/Nitro 負責 HTTP、網站與控制面；長連線遊戲協定由同一 Nod
 ### P1
 - Generic TCP runtime now has an integration test for fragmented/coalesced packets, ordered async dispatch, and malformed-frame rejection.
 - Packet compatibility tests now exercise arbitrary TCP split boundaries and encrypted stream fragmentation.
-- A new HMAC Center-peer authenticator is implemented with timestamp, server identity, constant-time signature and replay checks. It is a new protocol, not yet wired to the listener or legacy C# connector.
+- A new HMAC Center-peer authenticator and listener protocol are implemented with timestamp, server identity, constant-time request and nonce-bound acknowledgement signatures, and replay checks. The C# Game connector has an opt-in HMAC path; byte-level interoperability and the remaining business packets still need verification before any peer cutover.
 - Center, Fighting and Road are not fully migrated. Full packet dispatch, room/match state, player lifecycle, persistence, timers, and production cutover remain open. See `GAME_SERVICES_MIGRATION.md`.
 
 The above implementation and test coverage must not be represented as a completed legacy-service migration. Only GitHub Actions results on the latest commit can establish CI status.
@@ -129,7 +129,7 @@ The above implementation and test coverage must not be represented as a complete
 
 ### Center TCP listener slice — 2026-12-30
 - Added a Node Center TCP listener that composes the HMAC peer authenticator, Center server registry, and shared game TCP framing runtime.
-- New protocol extension: packet 243 HMAC handshake, packet 244 acknowledgement, and authenticated packet 12 online-count heartbeat. Legacy RSA packet 0 is intentionally rejected; the existing C# connector is not yet upgraded.
+- New protocol extension: packet 243 HMAC handshake, signed packet 244 acknowledgement, and authenticated packet 12 online-count heartbeat. Legacy RSA packet 0 is intentionally rejected by Node; the C# connector now has optional HMAC mode but has not been compiled or proven interoperable here.
 - Added loopback TCP integration coverage for fragmented handshake frames, authenticated heartbeat/state transitions, duplicate peer rejection, tampered signature rejection, unauthenticated heartbeat rejection, and disconnect cleanup.
 - CI run 52586117229 failed because the .mjs test used a TypeScript-only type import. The import was removed, but the next run found additional TypeScript annotations in the `.mjs` file. Those have now been removed; run 52586554254 completed successfully, including typecheck, all test suites, static generation, and dist publication. Do not mark the listener slice passed until the rerun completes.
 - Center business packet dispatch, WCF replacement, player presence, timers, persistence and production secret provisioning remain outstanding. Fighting/Road listeners and full lifecycle migration also remain outstanding.

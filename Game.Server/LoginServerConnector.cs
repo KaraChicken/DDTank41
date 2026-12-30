@@ -8,9 +8,12 @@ using Game.Server.Managers;
 using Game.Server.Packets;
 using Game.Server.Rooms;
 using log4net;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using SqlDataProvider.Data;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -26,6 +29,12 @@ namespace Game.Server
         private string m_loginKey;
 
         private int m_serverId;
+
+        private volatile bool m_useHmacCenter;
+
+        private volatile bool m_centerAuthenticated;
+
+        private string m_hmacNonce;
 
         public LoginServerConnector(string ip, int port, int serverid, string name, byte[] readBuffer, byte[] sendBuffer)
             : base(ip, port, autoReconnect: true, readBuffer, sendBuffer)
@@ -46,7 +55,13 @@ namespace Game.Server
                     switch (code)
                     {
                         case 0:
-                            HandleRSAKey(pkg);
+                            if (!m_useHmacCenter)
+                            {
+                                HandleRSAKey(pkg);
+                            }
+                            break;
+                        case 244:
+                            HandleCenterHandshakeAck(pkg);
                             break;
                         case 2:
                             HandleKitoffPlayer(pkg);
@@ -997,7 +1012,128 @@ namespace Game.Server
 
         protected override void OnDisconnect()
         {
+            m_centerAuthenticated = false;
+            m_hmacNonce = null;
             base.OnDisconnect();
+        }
+
+        protected override void OnConnect()
+        {
+            base.OnConnect();
+            m_centerAuthenticated = false;
+            m_hmacNonce = null;
+            string secret = GameServer.Instance.Configuration.CenterPeerSecret;
+            m_useHmacCenter = !string.IsNullOrEmpty(secret);
+            if (!m_useHmacCenter)
+            {
+                return;
+            }
+            if (Encoding.UTF8.GetByteCount(secret) < 32)
+            {
+                GameServer.log.Error("CenterPeerSecret must contain at least 32 UTF-8 bytes.");
+                Disconnect();
+                return;
+            }
+
+            long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            byte[] nonceBytes = new byte[16];
+            using (RNGCryptoServiceProvider random = new RNGCryptoServiceProvider())
+            {
+                random.GetBytes(nonceBytes);
+            }
+            string nonce = Convert.ToBase64String(nonceBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            m_hmacNonce = nonce;
+            string canonical = string.Join("\n", m_serverId.ToString(CultureInfo.InvariantCulture),
+                GameServer.Instance.Configuration.ServerName, timestamp.ToString(CultureInfo.InvariantCulture), nonce);
+            string signature;
+            using (HMACSHA256 hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret)))
+            {
+                byte[] signed = hmac.ComputeHash(Encoding.UTF8.GetBytes(canonical));
+                signature = Convert.ToBase64String(signed).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            }
+            string payload = JsonConvert.SerializeObject(new
+            {
+                serverId = m_serverId,
+                serverName = GameServer.Instance.Configuration.ServerName,
+                timestamp,
+                nonce,
+                signature
+            });
+            GSPacketIn handshake = new GSPacketIn(243);
+            handshake.Write(Encoding.UTF8.GetBytes(payload));
+            base.SendTCP(handshake);
+        }
+
+        private void HandleCenterHandshakeAck(GSPacketIn packet)
+        {
+            if (!m_useHmacCenter)
+            {
+                return;
+            }
+            try
+            {
+                JObject acknowledgement = JObject.Parse(Encoding.UTF8.GetString(packet.ReadBytes()));
+                int serverId = (int)acknowledgement["id"];
+                string serverName = (string)acknowledgement["name"];
+                string nonce = (string)acknowledgement["handshakeNonce"];
+                long timestamp = (long)acknowledgement["handshakeTimestamp"];
+                string signature = (string)acknowledgement["signature"];
+                string secret = GameServer.Instance.Configuration.CenterPeerSecret;
+                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                if (serverId != m_serverId
+                    || serverName != GameServer.Instance.Configuration.ServerName
+                    || nonce != m_hmacNonce
+                    || Math.Abs(now - timestamp) > 30000
+                    || !VerifyCenterAcknowledgement(secret, serverId, serverName, timestamp, nonce, signature))
+                {
+                    throw new CryptographicException("Center acknowledgement signature or identity is invalid.");
+                }
+            }
+            catch (Exception exception)
+            {
+                GameServer.log.Error("Center HMAC acknowledgement validation failed.", exception);
+                Disconnect();
+                return;
+            }
+            m_centerAuthenticated = true;
+            base.Strict = false;
+            SendListenIPPort(IPAddress.Parse(GameServer.Instance.Configuration.Ip), GameServer.Instance.Configuration.Port);
+        }
+
+        private static bool VerifyCenterAcknowledgement(string secret, int serverId, string serverName, long timestamp, string nonce, string signature)
+        {
+            if (string.IsNullOrEmpty(signature)) return false;
+            string canonical = string.Join("\n", "center-ack", serverId.ToString(CultureInfo.InvariantCulture), serverName,
+                timestamp.ToString(CultureInfo.InvariantCulture), nonce);
+            byte[] expected;
+            using (HMACSHA256 hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret)))
+            {
+                expected = hmac.ComputeHash(Encoding.UTF8.GetBytes(canonical));
+            }
+            byte[] supplied;
+            try
+            {
+                string base64 = signature.Replace('-', '+').Replace('_', '/');
+                base64 = base64.PadRight((base64.Length + 3) / 4 * 4, '=');
+                supplied = Convert.FromBase64String(base64);
+            }
+            catch
+            {
+                return false;
+            }
+            if (supplied.Length != expected.Length) return false;
+            int difference = 0;
+            for (int i = 0; i < expected.Length; i++) difference |= expected[i] ^ supplied[i];
+            return difference == 0;
+        }
+
+        public override void SendTCP(GSPacketIn packet)
+        {
+            if (m_useHmacCenter && !m_centerAuthenticated && packet.Code != 243)
+            {
+                return;
+            }
+            base.SendTCP(packet);
         }
 
         public override void OnRecvPacket(GSPacketIn pkg)

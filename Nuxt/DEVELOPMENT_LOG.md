@@ -309,3 +309,83 @@
 - Listener run 52586117229 failed at the new test's TypeScript-only type import in an .mjs file; all preceding workflow tests and typecheck passed. Removed the type import and started rerun 52586336918, which then exposed remaining TypeScript annotations in the `.mjs` file. Converted the test to plain JavaScript and started run 52586554254 on commit fe1f064c740b971bc865aa06050578cb56535f0b. The run completed successfully: typecheck, all API/protocol/domain/database suites including `test:center-tcp`, static generation, and dist publication passed. The `dist` branch advanced to `1599b2e16d63616bd308489926d597bd3f2cdfd1`.
 - This is a new Node↔Node protocol extension, not compatibility with the existing C# RSA connector. Packet 0 remains unsupported by the new listener; the C# connector must be migrated and tested against independent byte fixtures before peer cutover.
 - Only peer handshake, heartbeat/load state, duplicate rejection, and disconnect cleanup are implemented. Center's player presence, business packet routing, WCF replacement, timers, persistence, and production secret provisioning remain open. Fighting and Road are not yet connected to live listeners.
+
+## 2026-12-30 — Center TCP runtime entrypoint
+
+- Added a standalone `npm run center:tcp` process entrypoint for the Node Center peer listener.
+- Added server-side environment configuration for bind address, port, the server catalog, and each peer's HMAC secret. Startup fails on missing or malformed configuration; secrets are never logged.
+- Added SIGINT/SIGTERM handling to stop accepting connections, allow existing peers up to 10 seconds to disconnect, then close remaining sockets.
+- The process still implements only the Node HMAC handshake and heartbeat extension. C# RSA interoperability, WCF replacement, durable server state, and production secret management remain open.
+
+## 2026-12-30 — Center live server list
+
+- Added a loopback HTTP catalog endpoint to the standalone Center process, exposing the live Node registry's server metadata, availability state, and online count.
+- Added a Nitro adapter for that JSON catalog. `/ServerList.ashx` uses it when `NUXT_CENTER_TCP_CATALOG_URL` is configured and retains the Center WCF adapter as the transition path when it is not configured.
+- Preserved Tank.Request's XML filtering, visible online total, and advertised port offset through the existing compatibility mapper.
+- The migrated source reflects only the Node listener's configured peers and current registry state; it does not import legacy SQL-backed server metadata or enable legacy C# peers.
+
+## 2026-12-30 — Center player presence
+
+- Added `CenterPlayerRegistry`, porting Center `LoginMgr` player creation/replacement, name/password validation, login reservation, online/offline state transitions, per-server player lookup/counts, and peer-disconnect cleanup.
+- Enabled authenticated peer packets `3`–`6` for user login authorization, offline/online batch updates and presence queries. Disconnect removes the peer's players and broadcasts offline batches to remaining peers.
+- Added loopback player provision/validation operations for the next WCF caller migration slice. They preserve the legacy in-memory credential lifetime; they are not a public authentication API.
+- Center chat, guild, mail, world-event packets, the rest of WCF, timers and persistence remain open. The legacy C# RSA connector still cannot use this Node listener.
+
+## 2026-12-30 — Center config-state controls
+
+- Ported Center AAS and daily-award state reads and updates, including the source packet `7` AAS broadcast and packet `8` full config-state broadcast on changes and peer registration.
+- Added loopback state-read/update operations and startup values through server-only environment variables.
+- Updates are process-memory only; legacy config-file persistence, other WCF methods and service reload behavior remain open.
+
+## 2026-12-30 — CenterService operation adapter
+
+- Added loopback JSON mappings for the checked-in `ICenterService` operations: player create/validation, active-player registration count, server list, player charge/mail/kick, server rate/notice updates, config state, system notice and reload notifications.
+- `ReLoadServerList` and `Reload("server")` explicitly return failure because the legacy operation reads authoritative SQL Server service metadata, which this workspace cannot supply. Other enum reloads are broadcast to connected Node peers using legacy packet 11.
+- This maps operation behavior inside the Node process but does not yet provide BasicHttp SOAP compatibility for current .NET `CenterServiceClient` callers. Process-local state, timers, SQL persistence, RSA connector compatibility, business packet handlers and world/guild systems remain open.
+
+## 2026-12-30 — Center World Boss runtime slice
+
+- Added `CenterWorldEventRegistry` for source-derived World Boss rank accumulation, top-ten ordering, blood reduction, fight-over, and room-close state.
+- Enabled Center peer packets `81`–`86` and legacy output packets `79`, `81`, `82`, `83`, and `85` for world-boss state and rank broadcasts.
+- State is process-local. Scheduled world-event setup, restart recovery, guild boss data, the rest of Center's event timers, and database persistence remain open.
+
+## 2026-12-30 — Center peer routing slice
+
+- Added source-shaped routing for mail response, player-state/marriage-room forwarding, personal and guild-channel chat, big bugle, and guild create/response/fight packets.
+- Preserved the source's sender exclusion behavior for each broadcast path; guild offer remains an accepted no-op as in `ServerClient.HandleConsortiaOffer`.
+- Macro-drop synchronization, consortia boss state, additional service broadcasts, durable state and scheduled scans remain open.
+
+## 2026-12-30 — Game peer HMAC opt-in
+
+- Added an opt-in Node HMAC handshake to `Game.Server.LoginServerConnector`, keyed by the server-only `CenterPeerSecret` setting. A blank setting preserves legacy RSA behavior; configured secrets must be at least 32 UTF-8 bytes.
+- The connector sends packet `243`, waits for Node acknowledgement `244`, then sends its server IP/port registration packet. Other outbound peer packets are held until authentication completes.
+- This is not a cutover: shared production secret provisioning, .NET compilation, byte-level interoperability, and the unported C# business packet set remain outstanding.
+
+## 2026-12-30 — Mutual Center handshake proof
+
+- Added a Node Center HMAC acknowledgement bound to the accepted server ID/name and the peer's handshake timestamp/nonce.
+- Updated the optional C# HMAC connector to validate the signed acknowledgement and exact server identity before releasing peer traffic.
+- Node typecheck passed. The workspace has no `dotnet` executable, so the C# project could not be compiled; cross-runtime byte fixtures and a live peer run remain required.
+
+## 2026-12-30 — CenterService SOAP adapter
+
+- Added a SOAP 1.1 endpoint at `/CenterService/` on the Center loopback HTTP port and mapped the checked-in CenterService operations through the Node runtime.
+- The existing JSON operation endpoint remains available for local tooling. Server-list reload returns failure until an authoritative replacement for the legacy SQL Server source exists.
+- Node typecheck passed. Generated .NET BasicHttp client compatibility has not been verified, and the C# peer connector remains uncompiled in this workspace.
+
+## 2026-12-30 — Center runtime config persistence and login lapse
+
+- Added migration `0005_center_runtime_config` and a repository for durable AAS and daily-award flags in the shared SQLite database.
+- Refactored database opening so the standalone Center process and Nitro use the same path and migration runner. Migration application now takes an immediate transaction and rechecks the version under the write lock for concurrent startup safety.
+- Ported Center's login-lapse scan for idle, not-logged-in player records with the source-configured scan interval and expiration threshold conversion.
+- Existing database migration expectations were updated; the suite was not run. Other Center timers that depend on unavailable SQL Server auction, mail, consortia, or record repositories remain open.
+
+## 2026-12-30 — Center scheduled system notices
+
+- Added the Center system-notice interval timer and packet `10` broadcast. It randomly selects from a server-only JSON string list configured by `NUXT_CENTER_SYSTEM_NOTICES`; the empty default sends nothing.
+- Added environment and runtime documentation for the timer. Other Center timers that require the unavailable SQL Server auction, mail, consortia, or record repositories remain open.
+
+## 2026-12-30 — Center MacroDrop synchronization
+
+- Added the source-shaped MacroDrop count registry, packet `178` consume/synchronize handler, all-connected-peer synchronization gate, and five-minute reset counter.
+- Added server-only JSON configuration through `NUXT_CENTER_MACRO_DROPS`. The authoritative legacy runtime INI is only present under a checked-in build-output folder, so deployments must supply their actual entries explicitly.

@@ -10,6 +10,7 @@
     "typecheck": "nuxt typecheck",
     "dev:codespaces": "nuxt dev --host 0.0.0.0",
     "game:socket-proxy": "node --experimental-strip-types scripts/game-socket-proxy.ts",
+    "center:tcp": "node --experimental-strip-types scripts/center-tcp-server.ts",
     "test:compatibility": "node --experimental-strip-types scripts/test-migration-compat.ts",
     "test:game-features": "node scripts/test-game-features.mjs",
     "test:database": "node --experimental-strip-types scripts/test-database-migrations.mjs",

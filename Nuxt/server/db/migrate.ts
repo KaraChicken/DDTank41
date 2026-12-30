@@ -3,8 +3,9 @@ import { migration as initialMigration } from './migrations/0001_initial.ts'
 import { migration as accountsMigration } from './migrations/0002_accounts.ts'
 import { migration as gameplayMigration } from './migrations/0003_lobby_guild_inventory.ts'
 import { migration as legacyAccountLinksMigration } from './migrations/0004_legacy_account_links.ts'
+import { migration as centerRuntimeConfigMigration } from './migrations/0005_center_runtime_config.ts'
 
-const migrations = [initialMigration, accountsMigration, gameplayMigration, legacyAccountLinksMigration]
+const migrations = [initialMigration, accountsMigration, gameplayMigration, legacyAccountLinksMigration, centerRuntimeConfigMigration]
 
 export function runMigrations(db: Database.Database): void {
   db.exec(`
@@ -23,13 +24,12 @@ export function runMigrations(db: Database.Database): void {
   )
 
   for (const item of migrations) {
-    if (hasMigration.get(item.version)) continue
-
     const apply = db.transaction(() => {
+      if (hasMigration.get(item.version)) return
       item.up(db)
       recordMigration.run(item.version, Date.now())
     })
 
-    apply()
+    apply.immediate()
   }
 }

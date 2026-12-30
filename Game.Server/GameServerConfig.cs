@@ -48,6 +48,9 @@ namespace Game.Server
 		[ConfigProperty("LoginServerPort", "中心服务器的端口", 9202)]
 		public int LoginServerPort;
 
+        [ConfigProperty("CenterPeerSecret", "Node Center HMAC shared secret; leave empty for legacy RSA", "")]
+		public string CenterPeerSecret;
+
         [ConfigProperty("MaxClientCount", "最大连接数", 8000)]
 		public int MaxClientCount = 2000;
 

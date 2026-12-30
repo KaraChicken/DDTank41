@@ -108,6 +108,38 @@ export async function getLiveCenterServerList(endpoint: string): Promise<LegacyC
   return parseCenterServerList(body)
 }
 
+export async function getNodeCenterServerList(endpoint: string): Promise<LegacyCenterServer[]> {
+  const url = new URL(endpoint)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error('Node Center catalog endpoint must use HTTP or HTTPS.')
+  }
+
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
+  if (!response.ok) throw new Error(`Node Center catalog HTTP ${response.status}.`)
+  const payload: unknown = await response.json()
+  if (!Array.isArray(payload)) throw new Error('Node Center catalog must return a JSON array.')
+
+  return payload.map((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error(`Node Center catalog entry ${index} must be an object.`)
+    }
+    const value = entry as Record<string, unknown>
+    if (
+      !Number.isSafeInteger(value.id)
+      || typeof value.ip !== 'string'
+      || !Number.isSafeInteger(value.lowestLevel)
+      || !Number.isSafeInteger(value.mustLevel)
+      || typeof value.name !== 'string'
+      || !Number.isSafeInteger(value.online)
+      || !Number.isSafeInteger(value.port)
+      || !Number.isSafeInteger(value.state)
+    ) {
+      throw new Error(`Node Center catalog entry ${index} has invalid fields.`)
+    }
+    return value as unknown as LegacyCenterServer
+  })
+}
+
 function escapeXmlAttribute(value: string): string {
   return value.replace(/[&<>"']/g, character => ({
     '&': '&amp;',

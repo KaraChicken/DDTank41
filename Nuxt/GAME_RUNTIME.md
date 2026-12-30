@@ -28,6 +28,21 @@ Nuxt 負責會員登入與遊戲入口；原版遊戲仍由 `Source Flash/FlashS
 | `NUXT_GAME_SOCKET_PORT` | Proxy 監聽埠，預設 `3001` |
 | `NUXT_GAME_SOCKET_HOST` | Proxy 監聽介面，預設 `0.0.0.0` |
 | `NUXT_CENTER_WCF_URL` | Center.Service 的 BasicHttp `CenterService` endpoint；Nitro 以它讀取 live ServerList，例如 `http://127.0.0.1:2008/CenterService/` |
+| `NUXT_CENTER_TCP_HOST` | 新版 Node Center peer listener 的 bind host；預設 `127.0.0.1` |
+| `NUXT_CENTER_TCP_PORT` | 新版 Node Center peer listener 的 TCP port；預設 `9202` |
+| `NUXT_CENTER_TCP_CATALOG_PORT` | Node Center loopback server catalog HTTP port；預設 `9203` |
+| `NUXT_CENTER_TCP_CATALOG_URL` | Nitro 讀取 Node Center live server registry 的內部 URL；例如 `http://127.0.0.1:9203/internal/servers`。Node peer 尚未切換前保持空白，設定後 `/ServerList.ashx` 優先使用它 |
+| `NUXT_CENTER_AAS_ENABLED` | Node Center 啟動時的 AAS 開關初始值；預設 `false` |
+| `NUXT_CENTER_DAILY_AWARD_ENABLED` | Node Center 啟動時的每日獎勵開關初始值；預設 `true` |
+| `NUXT_CENTER_LOGIN_LAPSE_INTERVAL_MINUTES` | Center 未登入玩家記錄的掃描週期（分鐘）；預設 `1`，並沿用來源程式的過期門檻換算 |
+| `NUXT_CENTER_SYSTEM_NOTICE_INTERVAL_MINUTES` | Center 隨機系統公告廣播週期（分鐘）；預設 `2` |
+| `NUXT_CENTER_SYSTEM_NOTICES` | 系統公告文字的 JSON array；預設空陣列，未設定公告時不廣播 |
+| `NUXT_CENTER_MACRO_DROPS` | MacroDrop JSON array，每項含整數 `id`, `time`, `count`；預設空陣列 |
+| `NUXT_CENTER_TCP_SERVERS` | JSON array of server definitions plus server-side HMAC secret；每個 entry 需要 `id`, `name`, `ip`, `port`, `lowestLevel`, `mustLevel`, `total`, `secret`。每個 secret 至少 32 UTF-8 bytes，且不可提交真實值 |
+
+新版 Center listener 可在 Nuxt 目錄以 `npm run center:tcp` 獨立啟動。它只接受 `CENTER_TCP_LISTENER.md` 定義的 Node HMAC extension；仍使用 legacy RSA packet `0` 的 C# peer 不可連到此 listener。部署前需提供伺服器端 `NUXT_CENTER_TCP_SERVERS`；不要把真實 peer secret 寫入 `.env.example` 或前端設定。loopback catalog endpoint 回傳 Node registry 的 server metadata/state/online，並提供本機 player、config-state、JSON operation 和 SOAP 1.1 CenterService endpoint。AAS／每日獎勵開關會保存至共享 `NUXT_DB_PATH` SQLite；未登入 player lapse timer 也已移植。系統公告 timer 會依 `NUXT_CENTER_SYSTEM_NOTICE_INTERVAL_MINUTES` 從 `NUXT_CENTER_SYSTEM_NOTICES` 隨機選一則廣播，清單空白時不發送。MacroDrop packet `178` 會扣減 `NUXT_CENTER_MACRO_DROPS` 設定的剩餘數量，並在所有已連線 peer 都回報後同步快照；每 5 分鐘累加一次計數，依來源規則每 12 次掃描恢復符合週期的項目。只有 Node peer 已切換並連入後，才設定 `NUXT_CENTER_TCP_CATALOG_URL` 讓 `/ServerList.ashx` 改讀此來源，未設定時仍走既有 WCF adapter。SOAP endpoint 尚未對生成的 .NET BasicHttp clients 做互通驗證。SQL-backed server list reload 仍回報失敗。SIGINT/SIGTERM 會停止接受新連線，等待既有 peer 最多 10 秒，之後關閉仍未中斷的 socket。
+
+Game.Server 的 opt-in HMAC connector 讀取 `Road.Service/App.config` 的 `CenterPeerSecret`。只有非空且至少 32 UTF-8 bytes 才會啟用 Node 協定；空白時維持 legacy RSA。此值必須與 Node `NUXT_CENTER_TCP_SERVERS` 對應項目的 `secret` 完全一致，兩端都只放在伺服器端設定，且不得提交真實值。Node 回覆的 packet 244 會以該 secret 對 server ID/name 與當次 nonce 做 HMAC 回簽。現有 .NET BasicHttp callers 可把 CenterService endpoint 指向 `http://127.0.0.1:9203/CenterService/`；完成 .NET 契約互通檢查前保留舊 WCF endpoint 作回退。
 
 `NUXT_GAME_SOCKET_TARGETS` 範例：
 
