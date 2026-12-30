@@ -55,7 +55,8 @@ namespace Bussiness.Managers
 
         public static void LoadItemRecordTypeInfoDB()
         {
-			using ProduceBussiness db = new ProduceBussiness();
+			using (ProduceBussiness db = new ProduceBussiness())
+			{
 			AchievementConditionInfo[] array = db.GetALlAchievementCondition();
 			AchievementConditionInfo[] array2 = array;
 			foreach (AchievementConditionInfo info in array2)
@@ -65,12 +66,14 @@ namespace Bussiness.Managers
 					m_ItemRecordTypeInfo.Add(info.CondictionType, info.CondictionType);
 				}
 			}
+			}
         }
 
         public static Dictionary<int, AchievementInfo> LoadAchievementInfoDB()
         {
 			Dictionary<int, AchievementInfo> list = new Dictionary<int, AchievementInfo>();
-			using ProduceBussiness db = new ProduceBussiness();
+			using (ProduceBussiness db = new ProduceBussiness())
+			{
 			AchievementInfo[] array = db.GetALlAchievement();
 			AchievementInfo[] array2 = array;
 			foreach (AchievementInfo info in array2)
@@ -81,12 +84,14 @@ namespace Bussiness.Managers
 				}
 			}
 			return list;
+			}
         }
 
         public static Dictionary<int, List<AchievementConditionInfo>> LoadAchievementConditionInfoDB(Dictionary<int, AchievementInfo> achievementInfos)
         {
 			Dictionary<int, List<AchievementConditionInfo>> list = new Dictionary<int, List<AchievementConditionInfo>>();
-			using ProduceBussiness db = new ProduceBussiness();
+			using (ProduceBussiness db = new ProduceBussiness())
+			{
 			AchievementConditionInfo[] infos = db.GetALlAchievementCondition();
 			foreach (AchievementInfo achievementInfo in achievementInfos.Values)
 			{
@@ -105,12 +110,14 @@ namespace Bussiness.Managers
 				}
 			}
 			return list;
+			}
         }
 
         public static Dictionary<int, List<AchievementRewardInfo>> LoadAchievementRewardInfoDB(Dictionary<int, AchievementInfo> achievementInfos)
         {
 			Dictionary<int, List<AchievementRewardInfo>> list = new Dictionary<int, List<AchievementRewardInfo>>();
-			using ProduceBussiness db = new ProduceBussiness();
+			using (ProduceBussiness db = new ProduceBussiness())
+			{
 			AchievementRewardInfo[] infos = db.GetALlAchievementReward();
 			foreach (AchievementInfo achievementInfo in achievementInfos.Values)
 			{
@@ -118,6 +125,7 @@ namespace Bussiness.Managers
 				list.Add(achievementInfo.ID, temp.ToList());
 			}
 			return list;
+			}
         }
 
         public static AchievementInfo GetSingleAchievement(int id)
