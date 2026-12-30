@@ -411,3 +411,11 @@
 - Reviewed and corrected RSA packet direction in the contract document before finalizing.
 - No runtime source was changed. No tests were added or run. Static packet switch mapping is not wire-level verification; no parity acceptance was granted.
 - Next: resolve enum-valued and undocumented packet codes, extract exact payload read/write sequences, build golden packet fixtures, and implement the first service-specific packet slice without widening the Center HMAC listener into unverified legacy handlers.
+
+
+## 2026-12-30 — Peer packet enum cross-check
+
+- Cross-checked Center.Server/ePackageType.cs, Game.Server/ChatServer/eChatServerPacket.cs, and Game.Logic/Protocol/eFightPackageType.cs.
+- Resolved World Boss peer packet enum values 79–86, including two distinct blood-update codes (79 and 84) whose behavioral distinction remains unknown.
+- Found Fighting enum values 4, 5, 37, 46, 53, 70, 71, 72, and 87 that are not dispatched by the current Fighting.Server.ServerClient receive switch. They are recorded as enum/switch gaps, not assumed to be dead code.
+- No runtime source changed; no tests run. The remaining work is to trace actual packet constructors and both endpoint handlers for each enum value before implementing or removing support.
