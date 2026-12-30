@@ -183,14 +183,19 @@ namespace SqlDataProvider.Data
 
         public int GetConditionValue(int index)
         {
-			return index switch
+			switch (index)
 			{
-				0 => Condition1, 
-				1 => Condition2, 
-				2 => Condition3, 
-				3 => Condition4, 
-				_ => throw new Exception("Quest condition index out of range."), 
-			};
+				case 0:
+					return Condition1;
+				case 1:
+					return Condition2;
+				case 2:
+					return Condition3;
+				case 3:
+					return Condition4;
+				default:
+					throw new Exception("Quest condition index out of range.");
+			}
         }
 
         public void SaveConditionValue(int index, int value)
