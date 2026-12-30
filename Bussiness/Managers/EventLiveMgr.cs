@@ -56,6 +56,7 @@ namespace Bussiness.Managers
 				}
 			}
 			return list;
+			}
         }
 
         public static Dictionary<int, List<EventLiveGoods>> LoadEventGoods(Dictionary<int, EventLiveInfo> events)
@@ -70,6 +71,7 @@ namespace Bussiness.Managers
 				list.Add(eventLive.EventID, temp.ToList());
 			}
 			return list;
+			}
         }
 
         public static EventLiveInfo GetSingleEvent(int id)
@@ -95,6 +97,4 @@ namespace Bussiness.Managers
 			return m_EventLiveInfo.Values.ToList();
         }
     }
-			}
-			}
 }
