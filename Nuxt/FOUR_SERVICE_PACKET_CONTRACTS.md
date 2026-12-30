@@ -233,3 +233,21 @@ enum 還定義了多個目前 ServerClient.OnRecvPacket switch 未處理的 code
 - Tested：未新增或執行 runtime tests。
 - Verified：靜態 switch / handler mapping 已核對；尚未做 wire-level interoperability。
 - Parity accepted：無。
+
+### 4.2 SWF 發送端交叉追查（第二輪，Confirmed）
+
+已在 `Source Flash/src/ddt/data/socket/ePackageType.as` 與 `Source Flash/src/ddt/manager/GameSocketOut.as` 找到對應常數及封包建構方法。這使 213 的初步判讀需要修正：
+
+| Code | SWF 發送端證據 | Server handler 對照 | 判讀 |
+|---:|---|---|---|
+| 119 | `LINKREQUEST_GOODS = 119`；`GameSocketOut.sendGetLinkGoodsInfo(int, String)` 寫入 `int + UTF string`。 | `GetLinkGoodsHandler` 讀 `int + string + int`；`ItemCompareHandler` 讀第一個 int，若非 2 即返回，否則再讀 int。 | **Confirmed**：兩個 handler 都與已找到的 SWF sender payload 不完全吻合；目前仍未找到該 sender 的全部呼叫點或其他 code 119 發送來源。不可自行補猜欄位。 |
+| 213 | `USE_LOG = 213`；`GameSocketOut.sendUseLog(int)` 寫入一個 int。另有 `FEEDBACK_REPLY = 213` 常數別名。 | `UseLogHandler` 讀一個 int；`MarryInfoUpdateHandler` 卻讀 boolean + string。 | **Confirmed**：已找到的 SWF `USE_LOG` sender 與 `UseLogHandler` payload 對應。此前將 `MarryInfoUpdateHandler` 當作 213 的婚姻更新 sender 對應是不正確的。婚姻更新實際使用 `MARRYINFO_UPDATE = 237`，`sendModifyInfo(bool, String)` 寫 boolean + UTF string。故 213 的重複註冊不能解讀成「兩個有效 client sender 都使用 213」；更可能是 server handler opcode 標註／版本殘留問題，但根因仍待確認。 |
+| 218 | `USER_GET_GIFTS = 218`；`GameSocketOut.sendPlayerGift(int)` 寫入一個 int。 | `UserGetGiftHandler` 讀 user ID、查詢收取禮物並回傳；`PlayerGiftHandler` 只讀一個 int。 | **Confirmed**：已找到的 SWF sender payload 與兩個 handler 的初始讀取都相容；兩者業務語意不同，需由實際註冊 winner 決定請求是否執行禮物查詢。 |
+
+**重要修正：** `MarryInfoUpdateHandler` attribute code 213 與 SWF `MARRYINFO_UPDATE` code 237 不一致。不能因 handler 名稱和 payload 形狀相似，就把它歸類成 213 的有效婚姻更新入口。此 handler 可能是舊版殘留、opcode 標錯或其他版本兼容碼；目前列為 **Unknown**，不修改。
+
+**仍待確認：**
+- code 119 的 SWF sender 全部呼叫點及其實際參數語意；目前已找到的方法只提供 int + UTF string，而兩個 server handler 都要求不同的額外讀取形狀。
+- code 218 的兩個 handler 在目標 runtime 的實際註冊順序與最終 winner。
+- code 213 的 `FEEDBACK_REPLY` 是否由另一條 SWF 發送流程使用，以及 `MarryInfoUpdateHandler` 的來源版本／註冊意圖。
+- 需比對同一版本的 SWF、Game.Server assembly 與部署設定；跨版本原始碼不能直接推定為同一線上協定。
