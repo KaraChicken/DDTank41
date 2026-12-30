@@ -93,6 +93,7 @@ namespace Bussiness
 				using (CenterServiceClient client = new CenterServiceClient())
 				{
 				return client.GetConfigState(type);
+				}
 			}
 			catch (Exception exception)
 			{
@@ -115,6 +116,7 @@ namespace Bussiness
 					return 0;
 				}
 				return 3;
+				}
 			}
 			catch (Exception exception)
 			{
@@ -136,6 +138,7 @@ namespace Bussiness
 				return 2;
 			}
 			return KitoffUser(userSingleByNickName.ID, msg);
+			}
         }
 
         public int KitoffUserByUserName(string name, string msg)
@@ -148,6 +151,7 @@ namespace Bussiness
 				return 2;
 			}
 			return KitoffUser(userSingleByUserName.ID, msg);
+			}
         }
 
         public bool Reload(string type)
@@ -157,6 +161,7 @@ namespace Bussiness
 				using (CenterServiceClient client = new CenterServiceClient())
 				{
 				return client.Reload(type);
+				}
 			}
 			catch (Exception exception)
 			{
@@ -181,6 +186,7 @@ namespace Bussiness
 					return flag;
 				}
 				return flag;
+				}
 			}
 			catch (Exception exception)
 			{
@@ -210,6 +216,7 @@ namespace Bussiness
 					return flag;
 				}
 				return flag;
+				}
 			}
 			catch (Exception exception)
 			{
@@ -229,6 +236,7 @@ namespace Bussiness
 				using (CenterServiceClient client = new CenterServiceClient())
 				{
 				return client.UpdateConfigState(type, state);
+				}
 			}
 			catch (Exception exception)
 			{
@@ -240,12 +248,4 @@ namespace Bussiness
 			return false;
         }
     }
-				}
-				}
-				}
-				}
-			}
-			}
-				}
-				}
 }
