@@ -1,0 +1,40 @@
+name: Migration regression suite
+
+on:
+  pull_request:
+    branches: [DDT-For-JS]
+    paths:
+      - "Nuxt/**"
+      - ".github/workflows/migration-regression.yml"
+  push:
+    branches: ["migration/**"]
+    paths:
+      - "Nuxt/**"
+      - ".github/workflows/migration-regression.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Nuxt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: npm
+          cache-dependency-path: Nuxt/package-lock.json
+      - run: npm ci
+      - name: Typecheck and run every migration regression suite
+        run: npm run test:migration
+      - name: Build Nuxt application
+        run: npm run build
