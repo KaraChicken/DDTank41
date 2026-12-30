@@ -85,7 +85,7 @@
 
 來源：Game.Server/LoginServerConnector.cs:1062, 1146-1417, 1457-1515
 
-已確認發送 code 包括：0（RSA key 流程中的 key packet，實際方向需按 connector context 解讀）、1（RSA login）、3、4、5、12（heartbeat）、13、14、15、117、128、130、156、158、240、241，以及 243（Node HMAC handshake）。另有 Elite Game 905、908、910 等。完整 payload schema 尚未逐項擷取；尤其 241、Elite Game 和 enum-based World Boss codes 需要回查 enum 與雙端 handler。
+已確認發送 code 包括：1（RSA login）、3、4、5、12（heartbeat）、13、14、15、117、128、130、156、158、240、241，以及 243（Node HMAC handshake）。另有 Elite Game 905、908、910 等。完整 payload schema 尚未逐項擷取；尤其 241、Elite Game 和 enum-based World Boss codes 需要回查 enum 與雙端 handler。
 
 ### 2.4 舊 RSA 與 Node HMAC 相容性差異
 
