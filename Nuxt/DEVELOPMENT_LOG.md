@@ -462,3 +462,10 @@
 - 213：`USE_LOG=213`，`sendUseLog` 寫一個 int，與 `UseLogHandler` 相符。關鍵修正：婚姻更新實際是 `MARRYINFO_UPDATE=237`，`sendModifyInfo` 寫 boolean + UTF string；因此不能將 `MarryInfoUpdateHandler(213)` 解釋為已找到的婚姻更新 sender 對應。213 還存在 `FEEDBACK_REPLY` 常數別名，發送來源待查。
 - 218：`USER_GET_GIFTS=218`，`sendPlayerGift` 寫一個 int；兩個 handler 都先讀一個 int，但一個只消耗欄位，另一個查詢禮物資料並回傳。runtime winner 仍未知。
 - 更新 `FOUR_SERVICE_PACKET_CONTRACTS.md`，修正此前對 213 的過度推論。未改動任何 handler 或服務 runtime。
+
+
+## 2026-12-30 — 封包方向驗證補充
+
+- 檢查 `SocketManager.__socketData`：code 119、213、218 均有 server → SWF response dispatch。213 的 `FEEDBACK_REPLY` 明確是接收伺服器回應，不是另一個 SWF → server request sender。
+- 因此 213 的方向對照為：SWF → server `USE_LOG` request（int）對應 `UseLogHandler`；server → SWF `FEEDBACK_REPLY` 是反向 response。不能將兩者誤判為同方向 opcode collision。
+- 同樣，119 / 218 在 client request 與 server response 方向重用 opcode 本身並非錯誤；需比較的是每個方向各自的 payload contract。
