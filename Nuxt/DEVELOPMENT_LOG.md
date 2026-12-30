@@ -437,3 +437,12 @@
 - 檢視首次掃描輸出後發現，peer service opcode 與 SWF client PacketHandlerAttribute opcode 屬於不同連線／協定命名空間，不能互相比對「未註冊 code」。已移除此錯誤的跨命名空間診斷，並新增測試防止再次比較；只保留各自數量及同一 handler namespace 內的重複 code 檢查。
 - CI 已成功執行首次測試與全庫掃描；修正後的測試與掃描會由後續 PR workflow run 再次驗證。3 組重複 handler code 目前僅是候選衝突，須查看類別、assembly 載入範圍及註冊覆蓋順序後才能定性。
 - 工具仍屬 regex 靜態盤點，不能取代 C# 編譯器、Roslyn 語法分析或實際協定測試。
+
+
+## 2026-12-30 — Game.Server client handler opcode collision 追查
+
+- 修正後 CI 再次成功：2,429 個 C# 檔案、148 個 peer dispatch case（87 個 unique code）、450 個數字 GSPacketIn 建構式、118 個 PacketHandlerAttribute（115 個 unique code）、369 個明確 enum 成員。
+- 確認 3 組 SWF client handler code collision：119（GetLinkGoodsHandler / ItemCompareHandler）、213（MarryInfoUpdateHandler / UseLogHandler）、218（PlayerGiftHandler / UserGetGiftHandler）。已回查六個 handler 原始碼，三組皆有不同 payload read / business behavior。
+- Confirmed：PacketProcessor 對每個 class 取第一個 attribute，並以 `m_packetHandlers[packetCode] = handler` 註冊；同 code 的後註冊者會覆蓋先註冊者。
+- Unknown：目標 runtime 實際 type enumeration 順序與最終勝出的 handler。此項列為高優先級風險，需再追 SWF client 發送端及實際 assembly 註冊 trace；未確認前不修改或刪除 handler。
+- 新增 fixture test 驗證 duplicate handler code 偵測；修正後 CI 下一輪需再次通過。
