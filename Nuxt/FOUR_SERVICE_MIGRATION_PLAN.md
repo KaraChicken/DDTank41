@@ -261,3 +261,16 @@ GitHub Pages 的 `dist` 只負責靜態前端，不能承載 Nitro API、SQLite 
 ---
 
 本文件是執行計畫，不代表上述未完成項目已經實作。每次進度更新必須附上 commit、測試結果或可定位的程式碼證據。
+
+
+## 11. 第一輪盤點結果與服務邊界修正
+
+第一輪原始碼盤點已記錄於 [FOUR_SERVICE_INVENTORY.md](./FOUR_SERVICE_INVENTORY.md)。在開始四個 runtime 的實作前，必須先處理其中的關鍵發現：
+
+- `Road.Service` 的 Windows Service host 直接建立並啟動 `Game.Server.GameServer`，且專案直接引用 `Game.Server` 與 `Game.Logic`。
+- 因此目前不能假設 Road 與 Game 是兩個完全獨立的舊 runtime。暫時將 Road 拆為 host/deployment compatibility layer 盤點，將 Game.Server + Game.Logic 視為遊戲 runtime/domain；只有找到獨立 Road 業務協定及呼叫鏈後，才建立獨立 Road runtime。
+- Center 已確認使用 RSA server login、server registry、online state、player presence 與多組 timers。
+- Fighting 已確認有獨立 TCP server、ProxyRoomMgr action queue / room matching loop，以及 GameMgr battle update loop。
+- 以上均為靜態原始碼事實；尚未代表新舊雙端互通或 parity acceptance。
+
+在 Road/Game 責任邊界釐清前，不得平行建立兩套重複的 player session、client TCP listener 或 GameServer lifecycle。
