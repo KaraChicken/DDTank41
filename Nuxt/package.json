@@ -19,7 +19,9 @@
     "test:center-registry": "node --experimental-strip-types scripts/test-center-server-registry.mjs",
     "test:center-tcp": "node --experimental-strip-types scripts/test-center-tcp-server.mjs",
     "test:fighting-queue": "node --experimental-strip-types scripts/test-fighting-room-queue.mjs",
-    "test:road-sessions": "node --experimental-strip-types scripts/test-road-login-session-registry.mjs"
+    "test:road-sessions": "node --experimental-strip-types scripts/test-road-login-session-registry.mjs",
+    "inventory:legacy-packets": "node scripts/inventory-legacy-packets.mjs",
+    "test:legacy-packet-inventory": "node scripts/test-legacy-packet-inventory.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
