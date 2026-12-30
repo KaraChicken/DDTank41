@@ -40,6 +40,13 @@ SWF 遊戲客戶端不重寫，保留原始 SWF 並透過 Ruffle 執行。四條
 
 不得將 Implemented、Tested 或 CI 通過直接等同於 Verified 或 Parity accepted。
 
+## 2.1 自動化來源盤點
+
+已加入 `Nuxt/scripts/inventory-legacy-packets.mjs`，用於建立可重複的 C# 封包靜態來源目錄，擷取 peer dispatch case、`GSPacketIn` 數字建構式、Game.Server `PacketHandlerAttribute` 註冊及明確指定的封包 enum 值。測試由 `Nuxt/scripts/test-legacy-packet-inventory.mjs` 驗證，CI workflow 為 `.github/workflows/four-service-validation.yml`。
+
+此工具是 regex-based inventory，不是完整 C# parser；輸出只供定位及交叉比對，不能單獨作為 handler 缺失、payload schema、wire compatibility 或 parity accepted 的證據。所有結果仍須回到 C# 呼叫端、收包端及實際測試確認。
+
+
 ## 3. 並行工作模型
 
 四條工作線同時進行，但不得各自實作不同版本的共用底層。
