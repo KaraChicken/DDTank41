@@ -49,11 +49,8 @@ class PayloadReader {
   }
 
   readBoolean(name: string): boolean {
-    const value = this.readByte(name)
-    if (value !== 0 && value !== 1) {
-      throw new ClientRequestProtocolError(`${name} must be encoded as 0 or 1.`)
-    }
-    return value === 1
+    // Match Flash ByteArray.readBoolean: every non-zero byte is true.
+    return this.readByte(name) !== 0
   }
 
   readInt(name: string): number {
@@ -107,9 +104,7 @@ export function decodeMoveGoodsRequest(payload: Buffer): MoveGoodsRequest {
     allMove: reader.readBoolean('all-move flag'),
   }
   reader.finish()
-  if (request.count < 0) {
-    throw new ClientRequestProtocolError('Item count cannot be negative.')
-  }
+  // Preserve the signed count for the legacy handler's own disconnect policy.
   return request
 }
 
