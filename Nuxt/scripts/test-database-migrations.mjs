@@ -30,6 +30,7 @@ try {
     '0003_lobby_guild_inventory',
     '0004_legacy_account_links',
     '0005_center_runtime_config',
+    '0006_item_templates',
   ])
 
   runMigrations(db)
@@ -49,6 +50,7 @@ try {
     'game_inventory_items',
     'legacy_account_links',
     'center_runtime_config',
+    'game_item_templates',
   ]) {
     assert.ok(tables.has(table), `Expected migrated table: ${table}`)
   }
@@ -163,6 +165,7 @@ try {
     '0003_lobby_guild_inventory',
     '0004_legacy_account_links',
     '0005_center_runtime_config',
+    '0006_item_templates',
   ])
   assert.equal(
     upgradeDb.prepare('SELECT username FROM account_users WHERE id = ?').get(existingAccount.lastInsertRowid).username,
@@ -239,6 +242,7 @@ try {
     '0003_lobby_guild_inventory',
     '0004_legacy_account_links',
     '0005_center_runtime_config',
+    '0006_item_templates',
   ])
   assert.deepEqual(rollbackDb.pragma('foreign_key_check'), [])
 } finally {
