@@ -1541,8 +1541,10 @@ public class GamePlayer : IGamePlayer
 
     public void AddLog(string type, string content)
     {
-        using PlayerBussiness playerBussiness = new PlayerBussiness();
-        playerBussiness.AddUserLogEvent(PlayerCharacter.ID, PlayerCharacter.UserName, PlayerCharacter.NickName, type, content);
+        using (PlayerBussiness playerBussiness = new PlayerBussiness())
+        {
+            playerBussiness.AddUserLogEvent(PlayerCharacter.ID, PlayerCharacter.UserName, PlayerCharacter.NickName, type, content);
+        }
     }
 
     public int AddMoney(int value)
@@ -2291,7 +2293,8 @@ public class GamePlayer : IGamePlayer
 
     public void ChargeToUser()
     {
-        using PlayerBussiness playerBussiness = new PlayerBussiness();
+        using (PlayerBussiness playerBussiness = new PlayerBussiness())
+        {
         int money = 0;
         string translation = LanguageMgr.GetTranslation("ChargeToUser.Title");
         if (!playerBussiness.ChargeToUser(m_character.UserName, ref money, m_character.NickName))
@@ -2343,6 +2346,7 @@ public class GamePlayer : IGamePlayer
             Out.SendLeftRouleteOpen(Extra.Info);
         }
         this.SaveIntoDatabase();
+        }
     }
 
     public void ChecVipkExpireDay()
@@ -2380,12 +2384,7 @@ public class GamePlayer : IGamePlayer
             return false;
         }
         int num = m_equipBag.FindItemEpuipSlot(item.Template);
-        if ((uint)(num - 9) <= 1u && place switch
-        {
-            10 => 0,
-            9 => 0,
-            _ => 1,
-        } == 0)
+        if ((uint)(num - 9) <= 1u && (place == 10 || place == 9))
         {
             num = place;
         }
@@ -2770,15 +2769,15 @@ public class GamePlayer : IGamePlayer
 
     public string GetInventoryName(eBageType bageType)
     {
-        return bageType switch
+        switch (bageType)
         {
-            eBageType.EquipBag => LanguageMgr.GetTranslation("Game.Server.GameObjects.Equip"),
-            eBageType.PropBag => LanguageMgr.GetTranslation("Game.Server.GameObjects.Prop"),
-            eBageType.FightBag => LanguageMgr.GetTranslation("Game.Server.GameObjects.FightBag"),
-            eBageType.BeadBag => LanguageMgr.GetTranslation("Game.Server.GameObjects.BeadBag"),
-            eBageType.FarmBag => LanguageMgr.GetTranslation("Game.Server.GameObjects.FarmBag"),
-            _ => bageType.ToString(),
-        };
+            case eBageType.EquipBag: return LanguageMgr.GetTranslation("Game.Server.GameObjects.Equip");
+            case eBageType.PropBag: return LanguageMgr.GetTranslation("Game.Server.GameObjects.Prop");
+            case eBageType.FightBag: return LanguageMgr.GetTranslation("Game.Server.GameObjects.FightBag");
+            case eBageType.BeadBag: return LanguageMgr.GetTranslation("Game.Server.GameObjects.BeadBag");
+            case eBageType.FarmBag: return LanguageMgr.GetTranslation("Game.Server.GameObjects.FarmBag");
+            default: return bageType.ToString();
+        }
     }
 
     public ItemInfo GetItemAt(eBageType bagType, int place)
@@ -2937,7 +2936,8 @@ public class GamePlayer : IGamePlayer
     public virtual bool LoadFromDatabase()
     {
         bool result = false;
-        using PlayerBussiness playerBussiness = new PlayerBussiness();
+        using (PlayerBussiness playerBussiness = new PlayerBussiness())
+        {
         PlayerInfo userSingleByUserID = playerBussiness.GetUserSingleByUserID(m_character.ID);
         if (userSingleByUserID == null)
         {
@@ -3026,6 +3026,7 @@ public class GamePlayer : IGamePlayer
             result = true;
         }
         return result;
+        }
     }
 
     public void ResetDailyQuest() //baolt delete dailyquest
@@ -3229,12 +3230,12 @@ public class GamePlayer : IGamePlayer
         {
             return eHardLevel.Simple;
         }
-        return m_fightlabpermissions[copyId - 5] switch
+        switch (m_fightlabpermissions[copyId - 5])
         {
-            '3' => eHardLevel.Hard,
-            '2' => eHardLevel.Normal,
-            _ => eHardLevel.Simple,
-        };
+            case '3': return eHardLevel.Hard;
+            case '2': return eHardLevel.Normal;
+            default: return eHardLevel.Simple;
+        }
     }
 
     public void LoadMedals()
@@ -3251,7 +3252,8 @@ public class GamePlayer : IGamePlayer
 
     public void LoadMarryMessage()
     {
-        using PlayerBussiness playerBussiness = new PlayerBussiness();
+        using (PlayerBussiness playerBussiness = new PlayerBussiness())
+        {
         MarryApplyInfo[] playerMarryApply = playerBussiness.GetPlayerMarryApply(PlayerCharacter.ID);
         if (playerMarryApply == null)
         {
@@ -3279,11 +3281,13 @@ public class GamePlayer : IGamePlayer
                     break;
             }
         }
+        }
     }
 
     public void LoadMarryProp()
     {
-        using PlayerBussiness playerBussiness = new PlayerBussiness();
+        using (PlayerBussiness playerBussiness = new PlayerBussiness())
+        {
         MarryProp marryProp = playerBussiness.GetMarryProp(PlayerCharacter.ID);
         PlayerCharacter.IsMarried = marryProp.IsMarried;
         PlayerCharacter.SpouseID = marryProp.SpouseID;
@@ -3292,6 +3296,7 @@ public class GamePlayer : IGamePlayer
         PlayerCharacter.SelfMarryRoomID = marryProp.SelfMarryRoomID;
         PlayerCharacter.IsGotRing = marryProp.IsGotRing;
         Out.SendMarryProp(this, marryProp);
+        }
     }
 
     public void LoadPvePermission()
@@ -4242,8 +4247,9 @@ public class GamePlayer : IGamePlayer
     {
         if (userLabyrinthInfo == null)
         {
-            using PlayerBussiness playerBussiness = new PlayerBussiness();
-            userLabyrinthInfo = playerBussiness.GetSingleLabyrinth(PlayerCharacter.ID);
+            using (PlayerBussiness playerBussiness = new PlayerBussiness())
+            {
+                userLabyrinthInfo = playerBussiness.GetSingleLabyrinth(PlayerCharacter.ID);
             if (userLabyrinthInfo == null)
             {
                 userLabyrinthInfo = new UserLabyrinthInfo();
@@ -4271,6 +4277,7 @@ public class GamePlayer : IGamePlayer
             {
                 ProcessLabyrinthAward = userLabyrinthInfo.ProcessAward;
                 userLabyrinthInfo.sType = sType;
+            }
             }
         }
         return Labyrinth;
@@ -4686,7 +4693,8 @@ public class GamePlayer : IGamePlayer
 
     public bool SendItemsToMail(List<ItemInfo> items, string content, string title, eMailType type)
     {
-        using PlayerBussiness pb = new PlayerBussiness();
+        using (PlayerBussiness pb = new PlayerBussiness())
+        {
         List<ItemInfo> list = new List<ItemInfo>();
         foreach (ItemInfo item in items)
         {
@@ -4705,6 +4713,7 @@ public class GamePlayer : IGamePlayer
             }
         }
         return SendItemsToMail(list, content, title, type, pb);
+        }
     }
 
     public bool SendItemsToMail(List<ItemInfo> items, string content, string title, eMailType type, PlayerBussiness pb)
@@ -4881,8 +4890,10 @@ public class GamePlayer : IGamePlayer
 
     public bool SendItemToMail(ItemInfo item, string content, string title, eMailType type)
     {
-        using PlayerBussiness pb = new PlayerBussiness();
+        using (PlayerBussiness pb = new PlayerBussiness())
+        {
         return SendItemToMail(item, pb, content, title, type);
+        }
     }
 
     public bool SendItemToMail(ItemInfo item, PlayerBussiness pb, string content, string title, eMailType type)
@@ -4962,8 +4973,10 @@ public class GamePlayer : IGamePlayer
 
     public bool SendMoneyMailToUser(string title, string content, int money, eMailType type)
     {
-        using PlayerBussiness pb = new PlayerBussiness();
+        using (PlayerBussiness pb = new PlayerBussiness())
+        {
         return SendMoneyMailToUser(pb, content, title, money, type);
+        }
     }
 
     public bool SendMoneyMailToUser(PlayerBussiness pb, string content, string title, int money, eMailType type)
@@ -5107,13 +5120,15 @@ public class GamePlayer : IGamePlayer
 
     public void TestQuest()
     {
-        using ProduceBussiness produceBussiness = new ProduceBussiness();
+        using (ProduceBussiness produceBussiness = new ProduceBussiness())
+        {
         QuestInfo[] aLlQuest = produceBussiness.GetALlQuest();
         QuestInfo[] array = aLlQuest;
         QuestInfo[] array2 = array;
         foreach (QuestInfo info in array2)
         {
             QuestInventory.AddQuest(info, out var _);
+        }
         }
     }
 
