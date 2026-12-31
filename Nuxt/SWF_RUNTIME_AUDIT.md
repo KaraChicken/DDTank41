@@ -18,7 +18,7 @@
 | SWF 二進位格式 | 已確認 | `Loading.swf` 為 CWS、SWF version 12；`DDT_Loading.swf` 為 FWS、version 10；`Launcher.swf` 為 ZWS、version 15。三者不是同一份檔案的不同命名。 |
 | Nuxt 預設入口 | 已確認（設定預設值） | `launch.post.ts` 在未設定 `gameSwfUrl` 時，回傳 baseURL 下的 `/flash/Loading.swf`；若部署設定覆寫 `gameSwfUrl`，實際入口會不同。 |
 | Nuxt SWF 資產發佈 | 已補上建置步驟（尚待執行驗證） | 原先 Git tree 沒有 `Nuxt/public/flash/`，但 API 預設指向該路徑。新增 `scripts/copy-flash-assets.mjs`，並掛入 `predev`、`predev:codespaces`、`prebuild`、`pregenerate`，將原始 Flash 資產複製到 Nuxt public。腳本排除含 localhost 的根 `config.xml` 及 `.bak`。尚未在完整 checkout 執行 build 驗證。 |
-| DDT_Loading 內部啟動符號 | 已確認（字串／ABC 常數池層） | `DDT_Loading.swf` 內含 `DDT_Loading`、`NormalLuncher`、`Loading` 等類別名稱；`NormalLuncher` 的常數含 `DDT_CLASS_PATH=ddt.DDT`、`StartupLoaderClass=ddt.loader.StartupResourceLoader`，並出現 `getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch` 等符號。尚未完成 ABC 指令級反組譯。 |
+| DDT_Loading 內部啟動符號 | 已確認（可讀字串層） | `DDT_Loading.swf` 內含 `DDT_Loading`、`NormalLuncher`、`Loading` 等類別名稱；`NormalLuncher` 的常數含 `DDT_CLASS_PATH=ddt.DDT`、`StartupLoaderClass=ddt.loader.StartupResourceLoader`，並出現 `getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch` 等符號。尚未完成 ABC 指令級反組譯。 |
 | Loading 階段依賴 | 已確認（字串／ABC 常數池層） | `DDT_Loading.swf` 中 `Loading` 類別常數包含 `config.xml`、`md5.xml`、`LoginSelectList.ashx`、`CreateLogin.aspx`、`DDT_Loading.swf`。這確認載入器程式包含這些依賴名稱，但具體分支及呼叫順序仍需反組譯。 |
 | Loader 原始碼 | 缺失 | SWF 內嵌來源路徑指出 `Loading.as`、`DDT_Loading.as`、`NormalLuncher.as`；目前 repo 找不到這三個檔案，只有部分編譯後 SWF 與 `Source Flash/src` 類別。 |
 | 三個入口 SWF 的關係 | 部分確認／仍有未知 | `Loading.swf` 是 Nuxt 預設入口；`DDT_Loading.swf` 的內嵌符號包含核心 DDT 啟動器線索。`Launcher.swf` 與這條鏈的關係仍未知。 |
@@ -53,13 +53,13 @@
 
 ## 編譯後 Loader 的反向追查
 
-對 `DDT_Loading.swf`（FWS v10）直接檢查二進位中的可讀字串及 ActionScript ABC 常數池，得到以下可重現線索：
+對 `DDT_Loading.swf`（FWS v10）直接掃描二進位中的可讀字串，得到以下可重現線索：
 
 - 內含類別名稱 `DDT_Loading`、`NormalLuncher` 與 `Loading`，並保留對應原始檔路徑字串 `DDT_Loading.as`、`NormalLuncher.as`、`Loading.as`。
 - `NormalLuncher` 的常數包含 `DDT_CLASS_PATH`、`ddt.DDT`、`StartupLoaderClass`、`ddt.loader.StartupResourceLoader`、`getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch`、`loadCore`、`__onloadCoreComplete`、`__onStartupComplete`。
 - `Loading` 類別的常數包含 `config.xml`、`md5.xml`、`LoginSelectList.ashx`、`CreateLogin.aspx`、`DDT_Loading.swf`、`RegisterLuncher` 及 `login` 相關符號。
 
-這些證據顯示 `DDT_Loading.swf` 包含舊版啟動／登入載入程式，並透過反射建立 `ddt.DDT` 的路徑。現階段只完成二進位字串與常數池線索盤點，還沒有解碼 ABC method body，所以不把它描述成完整、已驗證的呼叫順序。
+這些證據顯示 `DDT_Loading.swf` 包含舊版啟動／登入載入程式，並留下透過反射取得 `ddt.DDT` 的線索；但尚未解析 ABC tag 與 method body，不能把字串存在直接等同於已證實的執行路徑。現階段只完成二進位字串與常數池線索盤點，還沒有解碼 ABC method body，所以不把它描述成完整、已驗證的呼叫順序。
 
 ## 編譯入口缺口
 
