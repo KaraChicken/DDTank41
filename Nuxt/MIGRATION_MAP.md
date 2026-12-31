@@ -20,7 +20,7 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 
 - 原有 SWF 遊戲本體不重構、不改寫成 Vue／Nuxt 遊戲邏輯。
 - 使用 Ruffle 載入及執行既有 SWF。
-- Nuxt 負責網站外殼、頁面、帳號／管理介面及平台整合；後端負責業務邏輯與資料存取。
+- Nuxt 負責網站外殼、登入／註冊、遊戲啟動與平台管理功能；不重做 SWF 內的遊戲畫面或操作介面。遊戲內操作仍由原 SWF 發出既有 HTTP/XML 與 socket 封包。後端負責業務邏輯與資料存取。
 - Nuxt、後端與 Ruffle／SWF 之間只實作必要的載入設定、API 或遊戲通訊橋接；不得假設舊 Flash client protocol 可直接替換成一般 JSON API。
 
 ## 現有基線與待辦
@@ -68,7 +68,7 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 | 舊服務／專案 | 已確認的責任與協定 | Nuxt 生態中的目標 | 目前狀態／門檻 |
 |---|---|---|---|
 | `Tank.Flash` | ASP.NET Flash host，提供 Loading.swf 與登入頁 | Nuxt 頁面 + Ruffle 靜態資產 | 遊戲入口已由 `/game` 與 Ruffle 承接；SWF 保持原樣。 |
-| `Tank.Request` | 大量 ASP.NET `.ashx`/`.aspx`；遊戲客戶端依賴舊 HTTP/XML/Session 契約 | Nitro API 分域遷移；過渡期讓未遷移路由繼續由舊服務處理 | 已遷 ServerList／註冊／捷徑及大廳、公會、背包基本路由；大廳、公會、背包有新的 authenticated API 與 Nuxt 頁面。舊 SQL Server 其餘交易端點及完整 SWF protocol 仍待逐項移植。 |
+| `Tank.Request` | 大量 ASP.NET `.ashx`/`.aspx`；遊戲客戶端依賴舊 HTTP/XML/Session 契約 | Nitro API 分域遷移；過渡期讓未遷移路由繼續由舊服務處理 | 已建立 ServerList／註冊及部分大廳、公會、背包 SQLite/REST 原型；這些 REST API 尚未證明與 SWF 原有 HTTP/XML／socket 契約相容，也不代表遊戲功能已移植。公會／背包 Nuxt 遊戲操作頁已撤除；後續須先追出 SWF caller、原始 payload 與伺服器封包行為，再實作相容端點。 |
 | `Center.Service` + `Center.Server` | TCP 監聽（預設設定註記 9202）、伺服器註冊／狀態、玩家與世界管理，另有 WCF `CenterService` | Nitro 管理/查詢 API；Node TCP/WCF 相容服務或保留 C# adapter，直到封包與操作契約完整重製 | Node 已有 HMAC peer handshake/heartbeat、server registry、loopback live catalog、玩家 presence `3`–`6`、AAS/config `7`–`8`、聊天／玩家路由／公會部分封包、MacroDrop `178`、World Boss `79`, `81`–`86`、CenterService JSON/SOAP 1.1 adapter、SQLite config persistence 與 login-lapse/system-notice/MacroDrop timers；`/ServerList.ashx` 可選擇讀取 Node catalog 並保留舊 XML 格式。C# connector 預設仍走 RSA，另有未驗證的 HMAC opt-in；SOAP interoperability、SQL-backed server reload、auction/mail/consortia/record timers、guild-boss and other business packets 尚待完成。 |
 | `Fighting.Service` + `Fighting.Server` | TCP 監聽（預設設定註記 9208）、對戰房間、遊戲循環及伺服器間封包 | Node TCP runtime + shared protocol/domain modules；管理查詢走 Nitro API | 尚未遷移。依賴 `Game.Logic` 與 C# 封包/房間狀態，不能由一般 HTTP handler 取代。 |
 | `Road.Service` + `Game.Server` | 主遊戲 TCP runtime、玩家/房間/地圖/遊戲邏輯；含 Windows Service/Win32 console 控制 | Node TCP runtime + domain modules；Nitro 提供帳號、管理及低頻 HTTP API | 尚未遷移。這是最大範圍；需先取得完整 protocol、狀態生命週期、計時/併發與資料交易契約，分模組替換並做雙端比對。 |
@@ -87,12 +87,12 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 
 Nuxt/Nitro 負責 HTTP、網站與控制面；長連線遊戲協定由同一 Node.js 生態中的獨立 TCP runtime/adapter 承載。兩者可共用 TypeScript packages，但不能把高頻遊戲 socket、HTTP 管理 API、SQLite transaction 混成單一 Nuxt request handler。舊 C# 遊戲 host 在對應模組完成等價驗證前仍是相容性依據。
 
-### 大廳、公會與背包切片
+### 公會與背包後端原型（尚非 SWF 移植完成）
 
-- `/lobby` 以 authenticated game character、SQLite server catalog 與既有遊戲入口組成大廳；登入／註冊後建立或遷入一個角色。
-- `/guild` 與 `/api/v1/guilds` 支援建立、搜尋、成員檢視、開放加入、封閉申請、會長審核及成員離會；公會與角色採 SQLite 關聯及交易維護。
-- `/inventory` 與 `/api/v1/inventory` 已改為依 `game_item_templates` 驗證 `CanEquip`、`NeedLevel`、CategoryID 與有效期限，並將裝備移至舊版 EquipBag 對應位置（`Place 0–30`）、交換被取代裝備及卸下至 `31–126` 空位；`is_used` 與 `is_equipped` 已分開保存，舊 XML `IsUsed` 對應實際使用／有效期限狀態。這只覆蓋已核對的類別映射，尚未達到完整 parity：`game_item_templates` 目前沒有自動匯入舊 `Db_Produce` 模板資料，部分特殊類別（例如 31、64、70）與戒指手動槽位仍待確認，裝備屬性重算及所有背包類型的移動也尚未完成。`LoadUserItems.ashx`、`LoadUserEquip.ashx`、`ConsortiaList.ashx`、`ConsortiaUsersList.ashx` 目前提供部分相容 XML 輸出。
-- 道具／角色資料表與路由已建立，但此工作區沒有舊 SQL Server 連線或資料匯出，因此舊帳號道具、公會及角色資料尚未匯入；目前角色由舊帳號名稱建立，背包需待資料匯入或遊戲獎勵服務接通後才會有實際物品。
+- `/api/v1/guilds` 與 `/api/v1/inventory` 是目前建立的 authenticated REST／SQLite 後端原型；它們不是 SWF 原有遊戲操作介面，也尚未證明是 SWF 實際呼叫的協定。原 Nuxt 公會與背包操作頁已撤除，避免形成第二套遊戲客戶端。
+- 背包原型依 `game_item_templates` 驗證 `CanEquip`、`NeedLevel`、CategoryID 與有效期限，並嘗試將裝備移至舊版 EquipBag 對應位置（`Place 0–30`）、交換被取代裝備及卸下至 `31–126` 空位；`is_used` 與 `is_equipped` 分開保存。這只覆蓋已核對的類別映射，尚未達到完整 parity：`game_item_templates` 目前沒有自動匯入舊 `Db_Produce` 模板資料，部分特殊類別（例如 31、64、70）與戒指手動槽位仍待確認，裝備屬性重算及所有背包類型的移動也尚未完成。
+- `LoadUserItems.ashx`、`LoadUserEquip.ashx`、`ConsortiaList.ashx`、`ConsortiaUsersList.ashx` 的舊 XML 行為仍須逐一追蹤 SWF caller、欄位與 Session 條件；目前不能因為存在相似 REST API 就標示相容。
+- 道具／角色資料表與路由已建立，但此工作區沒有舊 SQL Server 連線或資料匯出，因此舊帳號道具、公會及角色資料尚未匯入；目前資料模型只屬新系統原型。
 
 ## 研究與安全限制
 
