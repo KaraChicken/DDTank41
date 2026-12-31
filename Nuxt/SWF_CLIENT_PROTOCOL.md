@@ -46,3 +46,21 @@ The outer command processor reads the guild subcommand as a 32-bit integer (`Rea
 ## Status
 
 The facts above are source-inspected, not wire-interoperability verified. No SWF packet migration is accepted by this document. Existing Nuxt REST guild/inventory routes remain prototypes only.
+
+
+## Additional SWF sender serialization confirmed (source line audit)
+
+The following sender implementations are confirmed in `Source Flash/src/ddt/manager/GameSocketOut.as`:
+
+| Sender | Outer opcode constant | Serialized request body, in order | Source line |
+|---|---|---|---:|
+| `sendMoveGoods(fromBagType, fromPlace, toBagType, toPlace, count=1, allMove=false)` | `ePackageType.CHANGE_PLACE_GOODS` | `writeByte(fromBagType)`, `writeInt(fromPlace)`, `writeByte(toBagType)`, `writeInt(toPlace)`, `writeInt(count)`, `writeBoolean(allMove)` | 929–939 |
+| `sendItemEquip(playerId, byNickname=false)` | `ePackageType.ITEM_EQUIP` | If `byNickname=false`: boolean true, then int playerId. If true: boolean false, then UTF nickname. | 619–631 |
+| `sendConsortiaTryIn(guildId)` | `ePackageType.CONSORTIA_CMD` | int `ConsortiaPackageType.CONSORTIA_TRYIN`, then int guildId | 711–717 |
+| `sendConsortiaCancelTryIn()` | `ePackageType.CONSORTIA_CMD` | int `CONSORTIA_TRYIN`, then int 0 | 719–725 |
+| `sendConsortiaTryinPass(applicantPlayerId)` | `ePackageType.CONSORTIA_CMD` | int `CONSORTIA_TRYIN_PASS`, then int applicantPlayerId | 837–843 |
+| `sendConsortiaTryinDelete(applicantPlayerId)` | `ePackageType.CONSORTIA_CMD` | int `CONSORTIA_TRYIN_DEL`, then int applicantPlayerId | 845–851 |
+
+**Compatibility implication:** opcode 49's two bag identifiers are bytes, not 32-bit integers; the two slot indices and count are 32-bit integers; the final flag is a serialized Boolean. The sender's default count is 1 and default all-move flag is false. The equip-view query's Boolean polarity is easy to invert accidentally: true selects player ID; false selects nickname. The guild command's subcommand and argument are both 32-bit integers on the request side.
+
+These are sender-level source facts. UI call sites that determine the actual bag constants/slot values, the initial post-login inventory load request sequence, and the pending-application list query/response remain untraced. Do not treat sender signatures alone as complete feature parity.
