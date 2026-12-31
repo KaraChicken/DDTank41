@@ -1,5 +1,20 @@
 import assert from 'node:assert/strict'
-import { decodeLegacyLoginPlaintext, LegacyLoginPayloadError } from '../server/protocol/legacyLogin.ts'
+import { decodeLegacyLoginPlaintext, decodeLegacyLoginRequest, LegacyLoginPayloadError } from '../server/protocol/legacyLogin.ts'
+
+const requestPayload = Buffer.alloc(12)
+requestPayload.writeInt32BE(4100, 0)
+requestPayload.writeInt32BE(0, 4)
+requestPayload.writeUInt32BE(0x12345678, 8)
+const request = decodeLegacyLoginRequest(1, requestPayload)
+assert.equal(request.kind, 'login')
+if (request.kind === 'login') {
+  assert.equal(request.request.version, 4100)
+  assert.equal(request.request.clientType, 0)
+  assert.deepEqual(request.request.encryptedPayload, requestPayload.subarray(8))
+}
+assert.deepEqual(decodeLegacyLoginRequest(1, Buffer.from([0,0,0,1,0,0,0,69,1])).kind, 'ignored-client-type')
+assert.throws(() => decodeLegacyLoginRequest(2, requestPayload), LegacyLoginPayloadError)
+assert.throws(() => decodeLegacyLoginRequest(1, Buffer.alloc(8)), LegacyLoginPayloadError)
 
 const prefix = Buffer.from([0x07, 0xea, 12, 31, 23, 59, 58])
 const key = Buffer.from([1, 2, 3, 4, 5, 6, 7, 8])
@@ -18,7 +33,7 @@ for (const invalid of [
   Buffer.concat([prefix, key, Buffer.from(',password')]),
   Buffer.concat([prefix, key, Buffer.from('account,')]),
   Buffer.concat([prefix, key, Buffer.from('account,password,extra')]),
-  Buffer.concat([Buffer.from([0x07, 0xea, 13, 1, 0, 0, 0]), key, credentials]),
+  Buffer.concat([Buffer.from([0x07, 0xea, 2, 31, 0, 0, 0]), key, credentials]),
   Buffer.concat([prefix, key, Buffer.from([0xff, 0xfe])]),
 ]) {
   assert.throws(() => decodeLegacyLoginPlaintext(invalid), LegacyLoginPayloadError)
@@ -26,3 +41,5 @@ for (const invalid of [
 
 console.log('PASS: legacy SWF login plaintext layout and credentials')
 console.log('PASS: malformed dates, separators, truncation and UTF-8 rejection')
+
+console.log('PASS: legacy LOGIN envelope, version/client type and ciphertext extraction')

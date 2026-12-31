@@ -571,3 +571,12 @@
 - Cross-checked `AbstractPacketLib.SendUpdateInventorySlot` and `SendUserEquip` against `ItemInfo`. The existing SQLite inventory schema lacked multiple fields that the original SWF packet serializers emit: judge flag, strengthen experience/time, hole 5/6 level and experience, gold-equipment reference and validity window, latent-energy values, plus template picture/refinery level.
 - Added migration `0007_inventory_wire_fields` to persist those fields without dropping or rewriting existing inventory rows. Added upgrade assertions for defaults and preservation; the new migration's CI run is pending.
 - Remaining hard blocker before claiming game-protocol parity: the new decoders are not yet connected to a production game TCP dispatcher, and the character/gemstone/texp data required by the opcode 74 equipment response still needs schema and serializer coverage. The next implementation should wire authenticated TCP sessions and actual packet handlers, not expand website UI.
+
+
+## 2026-12-31 — SWF LOGIN 封包外層解析補齊
+
+- 依據原始 `GameSocketOut.sendLogin`、`PackageOut` 與 `UserLoginHandler`，確認 LOGIN opcode 為 1，封包內容依序為 Build Int32、clientType Int32、RSA 密文。
+- 新增 `decodeLegacyLoginRequest`，負責拆出版本、clientType 與密文；保留舊端 `clientType === 69` 的特殊忽略行為，不將它誤判成一般登入。
+- 登入明文日期改為日曆日期驗證，拒絕例如 2 月 31 日的無效日期。
+- 擴充登入協定測試，涵蓋 opcode、封包截斷、特殊 clientType、密文切分與日期邊界。
+- 此次完成的是可驗證的 LOGIN 外層解析；RSA 私鑰解密、SQLite 帳號驗證、玩家角色載入及登入後封包序列仍未完成，不能宣稱 SWF 已可登入。

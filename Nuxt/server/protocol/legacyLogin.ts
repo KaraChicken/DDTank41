@@ -17,10 +17,35 @@ export interface LegacyLoginCredentials {
   password: string
 }
 
+export interface LegacyLoginRequest {
+  version: number
+  clientType: number
+  encryptedPayload: Buffer
+}
+
+export type LegacyLoginRequestResult =
+  | { kind: 'login'; request: LegacyLoginRequest }
+  | { kind: 'ignored-client-type'; version: number; clientType: 69 }
+
 export class LegacyLoginPayloadError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'LegacyLoginPayloadError'
+  }
+}
+
+/** Decode the LOGIN (opcode 1) body: Int32 version, Int32 client type, RSA ciphertext. */
+export function decodeLegacyLoginRequest(code: number, payload: Buffer): LegacyLoginRequestResult {
+  if (code !== 1) throw new LegacyLoginPayloadError('Expected legacy LOGIN opcode 1.')
+  if (payload.length <= 8) throw new LegacyLoginPayloadError('Legacy login request is truncated.')
+
+  const version = payload.readInt32BE(0)
+  const clientType = payload.readInt32BE(4)
+  if (clientType === 69) return { kind: 'ignored-client-type', version, clientType: 69 }
+
+  return {
+    kind: 'login',
+    request: { version, clientType, encryptedPayload: Buffer.from(payload.subarray(8)) },
   }
 }
 
@@ -38,9 +63,11 @@ export function decodeLegacyLoginPlaintext(plaintext: Buffer): LegacyLoginCreden
     second: plaintext.readUInt8(6),
   }
 
+  const daysInMonth = clientDate.month >= 1 && clientDate.month <= 12
+    ? new Date(Date.UTC(clientDate.year, clientDate.month, 0)).getUTCDate()
+    : 0
   if (
-    clientDate.month < 1 || clientDate.month > 12 ||
-    clientDate.day < 1 || clientDate.day > 31 ||
+    clientDate.day < 1 || clientDate.day > daysInMonth ||
     clientDate.hour > 23 || clientDate.minute > 59 || clientDate.second > 59
   ) {
     throw new LegacyLoginPayloadError('Legacy login client date is invalid.')
