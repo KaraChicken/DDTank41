@@ -17,8 +17,9 @@
 | Ruffle 完整相容性 | 未知 | 尚未以實際 SWF 執行並完成啟動、登入、進入大廳及遊戲場景驗證。 |
 | SWF 二進位格式 | 已確認 | `Loading.swf` 為 CWS、SWF version 12；`DDT_Loading.swf` 為 FWS、version 10；`Launcher.swf` 為 ZWS、version 15。三者不是同一份檔案的不同命名。 |
 | Nuxt 預設入口 | 已確認（設定預設值） | `launch.post.ts` 在未設定 `gameSwfUrl` 時，回傳 baseURL 下的 `/flash/Loading.swf`；若部署設定覆寫 `gameSwfUrl`，實際入口會不同。 |
-| Nuxt SWF 資產發佈 | 已補上建置步驟（尚待執行驗證） | 原先 Git tree 沒有 `Nuxt/public/flash/`，但 API 預設指向該路徑。新增 `scripts/copy-flash-assets.mjs`，並掛入 `predev`、`predev:codespaces`、`prebuild`、`pregenerate`，將原始 Flash 資產複製到 Nuxt public。腳本排除含 localhost 的根 `config.xml` 及 `.bak`。尚未在完整 checkout 執行 build 驗證。 |
-| DDT_Loading 內部啟動符號 | 已確認（可讀字串層） | `DDT_Loading.swf` 內含 `DDT_Loading`、`NormalLuncher`、`Loading` 等類別名稱；`NormalLuncher` 的常數含 `DDT_CLASS_PATH=ddt.DDT`、`StartupLoaderClass=ddt.loader.StartupResourceLoader`，並出現 `getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch` 等符號。尚未完成 ABC 指令級反組譯。 |
+| Nuxt SWF 資產發佈 | 已驗證 | 新增 `scripts/copy-flash-assets.mjs` 並掛入 `predev`、`predev:codespaces`、`prebuild`、`pregenerate`。GitHub Actions run `53001059912` 成功；log 確認複製 248 個原始 Flash assets 到 `Nuxt/public/flash`，排除根 `config.xml`；typecheck、遷移 regression suites 及 Nuxt build 均成功。 |
+| DDT_Loading 文件類別 | 已確認（二進位 tag） | 解析 `DDT_Loading.swf` 的 SymbolClass tag，ID 0（document class）明確對應 `DDT_Loading`；該檔含 87 個 DoABC tag，其中可見 `DDT_Loading`、`NormalLuncher`、`Loading` 及遊戲相關類別。 |
+| DDT_Loading 內部啟動符號 | 已確認（可讀字串層） | `NormalLuncher` 的可讀字串含 `DDT_CLASS_PATH`、`ddt.DDT`、`StartupLoaderClass`、`ddt.loader.StartupResourceLoader`，並出現 `getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch` 等符號。尚未完成 ABC 指令級反組譯。 |
 | Loading 階段依賴 | 已確認（字串／ABC 常數池層） | `DDT_Loading.swf` 中 `Loading` 類別常數包含 `config.xml`、`md5.xml`、`LoginSelectList.ashx`、`CreateLogin.aspx`、`DDT_Loading.swf`。這確認載入器程式包含這些依賴名稱，但具體分支及呼叫順序仍需反組譯。 |
 | Loader 原始碼 | 缺失 | SWF 內嵌來源路徑指出 `Loading.as`、`DDT_Loading.as`、`NormalLuncher.as`；目前 repo 找不到這三個檔案，只有部分編譯後 SWF 與 `Source Flash/src` 類別。 |
 | 三個入口 SWF 的關係 | 部分確認／仍有未知 | `Loading.swf` 是 Nuxt 預設入口；`DDT_Loading.swf` 的內嵌符號包含核心 DDT 啟動器線索。`Launcher.swf` 與這條鏈的關係仍未知。 |
@@ -49,7 +50,7 @@
 - 原始檢查時，Git tree 沒有 `Nuxt/public/flash/`，但 `launch.post.ts` 的預設 URL 是 baseURL 下的 `flash/Loading.swf`，所以預設路徑當時沒有對應靜態檔案。
 - 已新增 `Nuxt/scripts/copy-flash-assets.mjs`，並將其掛入 `predev`、`predev:codespaces`、`prebuild`、`pregenerate`，在開發、build、generate 前將 `Source Flash/FlashSV1/` 複製到 `Nuxt/public/flash/`。
 - 腳本排除根目錄 `config.xml`、`config.xml.bak` 及 `.bak` 檔案，避免把帶有 localhost 的舊設定當成正式遊戲設定。正式設定仍須由 `NUXT_GAME_CONFIG_URL` 提供。
-- 變更已提交，但尚未在完整工作目錄執行 `npm run build`／`npm run generate`；因此目前狀態是「程式碼已補，執行驗證待做」，不是已證明部署成功。
+- GitHub Actions 已執行 Nuxt regression workflow：資產複製輸出 `Copied 248 original Flash assets to Nuxt/public/flash`，typecheck、所有 migration regression tests 及 `npm run build` 成功。這驗證了建置時資產 staging，但尚未證明瀏覽器實際載入與 Ruffle 遊戲流程成功。
 
 ## 編譯後 Loader 的反向追查
 
@@ -59,7 +60,7 @@
 - `NormalLuncher` 的常數包含 `DDT_CLASS_PATH`、`ddt.DDT`、`StartupLoaderClass`、`ddt.loader.StartupResourceLoader`、`getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch`、`loadCore`、`__onloadCoreComplete`、`__onStartupComplete`。
 - `Loading` 類別的常數包含 `config.xml`、`md5.xml`、`LoginSelectList.ashx`、`CreateLogin.aspx`、`DDT_Loading.swf`、`RegisterLuncher` 及 `login` 相關符號。
 
-這些證據顯示 `DDT_Loading.swf` 包含舊版啟動／登入載入程式，並留下透過反射取得 `ddt.DDT` 的線索；但尚未解析 ABC tag 與 method body，不能把字串存在直接等同於已證實的執行路徑。現階段只完成二進位字串與常數池線索盤點，還沒有解碼 ABC method body，所以不把它描述成完整、已驗證的呼叫順序。
+SWF tag 結構已確認 `DDT_Loading` 是 `DDT_Loading.swf` 的文件類別；該檔的 DoABC tag 包含 `NormalLuncher` 和 `Loading`。這些可讀字串提供舊版啟動／登入載入程式及透過反射取得 `ddt.DDT` 的線索；但尚未解析 ABC method body，不能把字串存在直接等同於已證實的執行路徑。現階段只完成二進位字串與常數池線索盤點，還沒有解碼 ABC method body，所以不把它描述成完整、已驗證的呼叫順序。
 
 ## 編譯入口缺口
 
@@ -73,7 +74,7 @@
 ## 下一步核查
 
 1. 解壓 `ui/vietnam/xml/xml.png`，抽取 101 個 XML 項目，先比對 ZIP 內 `loading.xml` 與獨立檔案，再全面核對每個 `source` 路徑及對應 SWF 是否存在。
-2. 對 `DDT_Loading.swf` 的 ABC method body 做指令級反組譯，還原 `Loading`、`NormalLuncher` 到 `ddt.DDT` 的確切呼叫順序；再解析 `Loading.swf` 與 `Launcher.swf`，確認 `Launcher.swf` 是否屬於同一條啟動鏈。
+2. 對 `DDT_Loading.swf` 的 ABC method body 做指令級反組譯，還原 `Loading`、`NormalLuncher` 到 `ddt.DDT` 的確切呼叫順序；再解析壓縮的 `Loading.swf` 與 `Launcher.swf`，確認外層入口與第二階段 SWF 的關係。
 3. 追出 `DDT.lunch()` 的呼叫端及其參數來源，確認 Ruffle parameters 是否與原版載入器預期一致。
 4. 檢查 Ruffle 對實際 SWF 使用的 AVM1／AVM2、ExternalInterface、Socket、Loader、Security policy 等 API 的支援狀態，再以原版流程驗證。
 5. 不修改 SWF 遊戲內 UI 或操作；任何資源修正前，先確認原始版本意圖及可重現的失敗證據。
