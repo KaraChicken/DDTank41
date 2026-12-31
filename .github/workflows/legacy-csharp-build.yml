@@ -21,6 +21,8 @@ on:
 permissions:
   contents: read
 
+# This workflow validates the existing legacy projects against the C# 7.3 language baseline.
+
 concurrency:
   group: legacy-csharp-build-${{ github.ref }}
   cancel-in-progress: true
