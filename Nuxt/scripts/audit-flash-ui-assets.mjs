@@ -36,7 +36,7 @@ function readZipEntries(buffer) {
 
   for (let index = 0; index < entryCount; index++) {
     if (buffer.readUInt32LE(offset) !== 0x02014b50) {
-      throw new Error(`Invalid ZIP central-directory entry at offset ${offset}.`)
+      throw new Error('Invalid ZIP central-directory entry at offset ' + offset + '.')
     }
 
     const method = buffer.readUInt16LE(offset + 10)
@@ -53,7 +53,7 @@ function readZipEntries(buffer) {
     if (name.endsWith('/')) continue
 
     if (buffer.readUInt32LE(localHeaderOffset) !== 0x04034b50) {
-      throw new Error(`Invalid ZIP local header for ${name}.`)
+      throw new Error('Invalid ZIP local header for ' + name + '.')
     }
 
     const localNameLength = buffer.readUInt16LE(localHeaderOffset + 26)
@@ -64,10 +64,10 @@ function readZipEntries(buffer) {
 
     if (method === 0) data = compressed
     else if (method === 8) data = inflateRawSync(compressed)
-    else throw new Error(`Unsupported ZIP compression method ${method} in ${name}.`)
+    else throw new Error('Unsupported ZIP compression method ' + method + ' in ' + name + '.')
 
     if (data.length !== uncompressedSize || crc32(data) !== expectedCrc) {
-      throw new Error(`ZIP integrity check failed for ${name}.`)
+      throw new Error('ZIP integrity check failed for ' + name + '.')
     }
 
     entries.push({ name, data })
@@ -77,7 +77,7 @@ function readZipEntries(buffer) {
 }
 
 function resolveAssetPath(source) {
-  const normalized = source.replaceAll('\\\\', '/').replace(/^\\/+/, '')
+  const normalized = source.replaceAll('\\', '/').replace(/^\/+/, '')
   const candidate = resolve(flashRoot, ...normalized.split('/'))
   if (candidate !== flashRoot && !candidate.startsWith(flashRoot + sep)) {
     return { exists: false, unsafe: true }
@@ -92,15 +92,15 @@ const references = []
 
 for (const entry of activeXmlEntries) {
   const xml = entry.data.toString('utf8')
-  for (const match of xml.matchAll(/\\bsource\\s*=\\s*["']([^"']+)["']/gi)) {
+  for (const match of xml.matchAll(/\bsource\s*=\s*["']([^"']+)["']/gi)) {
     const source = match[1]
     const exact = resolveAssetPath(source)
     let suggestedPath = null
 
     if (!exact.exists && !exact.unsafe) {
-      const languageAsset = source.match(/^ui\\/(?:spain|zh_cn)\\/swf\\/(.+)$/i)
+      const languageAsset = source.match(/^ui\/(?:spain|zh_cn)\/swf\/(.+)$/i)
       if (languageAsset) {
-        const alternative = resolveAssetPath(`ui/vietnam/swf/${languageAsset[1]}`)
+        const alternative = resolveAssetPath('ui/vietnam/swf/' + languageAsset[1])
         if (alternative.exists) suggestedPath = relative(flashRoot, alternative.path).split(sep).join('/')
       }
 
