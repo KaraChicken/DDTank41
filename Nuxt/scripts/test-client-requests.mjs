@@ -46,4 +46,5 @@ assert.throws(() => decodeGuildCommandRequest(Buffer.concat([int(1), int(0)])), 
 assert.throws(() => decodeUnchainEquipmentRequest(Buffer.concat([int(1), byte(0)])), ClientRequestProtocolError)
 
 console.log('PASS: SWF inventory, equipment-view and guild-application request payload decoding')
-console.log('PASS: truncation, unsupported subcommands and trailing-byte rejection')\nconsole.log('PASS: Flash boolean and legacy negative-count semantics preserved')
+console.log('PASS: truncation, unsupported subcommands and trailing-byte rejection')
+console.log('PASS: Flash boolean and legacy negative-count semantics preserved')
