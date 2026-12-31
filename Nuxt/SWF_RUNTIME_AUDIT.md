@@ -18,7 +18,7 @@
 | SWF 二進位格式 | 已確認 | `Loading.swf` 為 CWS、SWF version 12；`DDT_Loading.swf` 為 FWS、version 10；`Launcher.swf` 為 ZWS、version 15。三者不是同一份檔案的不同命名。 |
 | Nuxt 預設入口 | 已確認（設定預設值） | `launch.post.ts` 在未設定 `gameSwfUrl` 時，回傳 baseURL 下的 `/flash/Loading.swf`；若部署設定覆寫 `gameSwfUrl`，實際入口會不同。 |
 | Nuxt SWF 資產發佈 | 已驗證 | 新增 `scripts/copy-flash-assets.mjs` 並掛入 `predev`、`predev:codespaces`、`prebuild`、`pregenerate`。GitHub Actions run `53001059912` 成功；log 確認複製 248 個原始 Flash assets 到 `Nuxt/public/flash`，排除根 `config.xml`；typecheck、遷移 regression suites 及 Nuxt build 均成功。 |
-| DDT_Loading 文件類別 | 已確認（二進位 tag） | 解析 `DDT_Loading.swf` 的 SymbolClass tag，ID 0（document class）明確對應 `DDT_Loading`；該檔含 87 個 DoABC tag，其中可見 `DDT_Loading`、`NormalLuncher`、`Loading` 及遊戲相關類別。 |
+| DDT_Loading 文件類別 | 已確認（二進位 tag） | 解析 `DDT_Loading.swf` 的 SymbolClass tag，ID 0（document class）明確對應 `DDT_Loading`；FileAttributes 的 ActionScript 3 位元為 true，該檔含 87 個 DoABC tag。 |
 | DDT_Loading 內部啟動符號 | 已確認（可讀字串層） | `NormalLuncher` 的可讀字串含 `DDT_CLASS_PATH`、`ddt.DDT`、`StartupLoaderClass`、`ddt.loader.StartupResourceLoader`，並出現 `getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch` 等符號。尚未完成 ABC 指令級反組譯。 |
 | Loading 階段依賴 | 已確認（字串／ABC 常數池層） | `DDT_Loading.swf` 中 `Loading` 類別常數包含 `config.xml`、`md5.xml`、`LoginSelectList.ashx`、`CreateLogin.aspx`、`DDT_Loading.swf`。這確認載入器程式包含這些依賴名稱，但具體分支及呼叫順序仍需反組譯。 |
 | Loader 原始碼 | 缺失 | SWF 內嵌來源路徑指出 `Loading.as`、`DDT_Loading.as`、`NormalLuncher.as`；目前 repo 找不到這三個檔案，只有部分編譯後 SWF 與 `Source Flash/src` 類別。 |
@@ -61,6 +61,32 @@
 - `Loading` 類別的常數包含 `config.xml`、`md5.xml`、`LoginSelectList.ashx`、`CreateLogin.aspx`、`DDT_Loading.swf`、`RegisterLuncher` 及 `login` 相關符號。
 
 SWF tag 結構已確認 `DDT_Loading` 是 `DDT_Loading.swf` 的文件類別；該檔的 DoABC tag 包含 `NormalLuncher` 和 `Loading`。這些可讀字串提供舊版啟動／登入載入程式及透過反射取得 `ddt.DDT` 的線索；但尚未解析 ABC method body，不能把字串存在直接等同於已證實的執行路徑。現階段只完成二進位字串與常數池線索盤點，還沒有解碼 ABC method body，所以不把它描述成完整、已驗證的呼叫順序。
+
+## Runtime UI ZIP 全面路徑稽核
+
+已解壓並逐項 CRC32 驗證 `ui/vietnam/xml/xml.png`，不是只檢查同名獨立 XML：
+
+- ZIP 共 101 個項目，其中 96 個正式 XML、5 個 `.bak` 備份。
+- 96 個正式 XML 共 96 個 `source` 引用：`ui/spain/` 82 個、`ui/vietnam/` 13 個、`ui/zh_cn/` 1 個。
+- 目前 `FlashSV1` 沒有 `ui/spain/` 或 `ui/zh_cn/` 目錄；精確路徑只有 9 個存在，另有 87 個引用在此資產樹中找不到。
+- 其中 80 個缺失路徑的檔名可在 `ui/vietnam/swf/` 找到，但這只是可供人工核對的候選映射，不能直接假定不同語系／版本的 SWF 一定等價。
+- 另有 7 個引用無法在對應的 Vietnam SWF 目錄找到候選檔案；涉及 `gameiii.swf`、`inviteFriends.swf`、`loading.swf`、`lottery.swf`。根目錄另有 `Loading.swf`，但不能未經驗證就把它當成 `ui/.../loading.swf` 模組替代品。
+
+新增 `scripts/audit-flash-ui-assets.mjs`，使用 Node 內建 zlib 解壓 ZIP、驗證每個 entry 的 CRC32，逐項比對 `source` 路徑；`npm run audit:flash-assets` 可單獨執行，`npm run test:migration` 也會輸出此報告。預設只報告，不修改 XML 或 SWF；加 `--strict` 才會因缺失引用回傳失敗。尚未修正路徑，避免在未確認模組等價性前改動遊戲資源設定。
+
+## Ruffle 與 SWF 格式核對
+
+- `DDT_Loading.swf` 為 FWS v10、ActionScript 3（AVM2），document class 是 `DDT_Loading`，含 87 個 DoABC tag。
+- 解析其 SWF RECT 得到舞台尺寸 1000×600、25 fps；Nuxt `GameRuffle.vue` 的 5:3 容器比例與舞台比例一致。
+- `GameRuffle.vue` 固定載入 `@ruffle-rs/ruffle@0.8.0`。官方下載頁目前列出 0.8.0 為穩定版；官方相容性頁列出的 AVM2 整體進度為語言 90%、API 82%，這不是對 DDTank 這份 SWF 的相容性保證。
+- Ruffle 官方 `SocketProxy` 型別正是 `host`、`port`、`proxyUrl`，與目前元件的 TypeScript 介面一致；官方 JS API 亦建議使用 `player.ruffle().load()`，目前程式碼已採用此方式。
+- 因此暫時沒有足夠證據要求升級 Ruffle 版本；真正未完成的是瀏覽器端啟動、載入 XML/SWF 模組、HTTP 登入與 Socket 連線的端到端測試。
+
+官方參考：
+- https://ruffle.rs/downloads
+- https://ruffle.rs/compatibility
+- https://ruffle.rs/js-docs/master/interfaces/Config.SocketProxy.html
+- https://ruffle.rs/blog/2026/11/04/stable-releases-and-everything-else
 
 ## 編譯入口缺口
 
