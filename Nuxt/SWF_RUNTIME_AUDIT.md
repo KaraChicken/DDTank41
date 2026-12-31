@@ -15,7 +15,9 @@
 | MD5 設定 | 已確認（設定檔層） | `config.xml` 開啟 `USE_MD5=true`；`md5.xml` 目前只有 `1.png` 一筆啟用項目，其他範例被註解。ModuleLoader 仍會檢查 `road7` 檔頭，且 MD5 字典有對應項目時才比較雜湊。 |
 | Nuxt/Ruffle 傳參方式 | 已確認（程式碼層） | `GameRuffle.vue` 將 `user`、`key`、`config` 放入 Ruffle 的 `parameters`，並載入 API 回傳的 `swfUrl`。尚未證明實際執行成功。 |
 | Ruffle 完整相容性 | 未知 | 尚未以實際 SWF 執行並完成啟動、登入、進入大廳及遊戲場景驗證。 |
-| 三個候選入口 SWF 的關係 | 未知 | `Loading.swf`、`DDT_Loading.swf`、`Launcher.swf` 均存在，但尚未從編譯入口、符號引用或實際載入流程證實誰是正式入口及其呼叫關係。 |
+| SWF 二進位格式 | 已確認 | `Loading.swf` 為 CWS、SWF version 12；`DDT_Loading.swf` 為 FWS、version 10；`Launcher.swf` 為 ZWS、version 15。三者不是同一份檔案的不同命名。 |
+| Nuxt 預設入口 | 已確認（設定預設值） | `launch.post.ts` 在未設定 `gameSwfUrl` 時，回傳 `/flash/Loading.swf`；若部署設定覆寫 `gameSwfUrl`，實際入口會不同。 |
+| 三個入口 SWF 的關係 | 未知 | 三個檔案的格式與版本已確認，但尚未解析 ABC／符號及實際載入鏈，不能推定彼此關係。 |
 
 ## 已追出的啟動流程
 
@@ -34,19 +36,21 @@
 - `UIModuleLoader.setup()` 實際選擇 ZIP 模式，故執行時設定優先來自 `ui/vietnam/xml/xml.png`，而不是必然讀取獨立 XML。
 - 但獨立檔案 `ui/vietnam/xml/loading.xml` 的根節點指定 `source="ui/spain/swf/loading.swf"`。
 - 目前 Git tree 中 `ui/spain/` 為 0 個檔案；`ui/vietnam/` 有 240 個檔案。
+- `ui/vietnam/xml/xml.png` 已直接讀取二進位檔頭並解析 ZIP 中央目錄：它是 ZIP 格式，含 101 個項目，且確實包含 `loading.xml`。
 
-這是獨立 XML 與目前語系資產樹的引用不一致，尚不能直接推定為執行時故障，因為目前模式使用 ZIP 設定。下一步必須檢查 `xml.png` 內的 loading 設定，不能只根據獨立 XML 下結論。
+因此，獨立 XML 的路徑不一致不是可以忽略的孤立檔案：執行時 ZIP 也含有同名 `loading.xml`。但 ZIP 內部 `loading.xml` 的解壓內容尚未讀取，不能宣稱 ZIP 內也指向 Spain。下一步要解壓並比較 ZIP 內的設定與獨立 XML，再核對對應 SWF。
 
 ## 編譯入口缺口
 
 - `Source Flash/.actionScriptProperties`：`mainApplicationPath="Source Flash.as"`，且 applications 節點也指向 `Source Flash.as`。
 - 目前 `Source Flash/` 根目錄沒有 `Source Flash.as`。
 - `Source Flash/asconfig.json`：`type="lib"`，輸出 `bin/Source Flash.swc`，其設定是 library build，不是產生入口 SWF。
+- 二進位檔頭已直接檢查：`Loading.swf` 是 CWS version 12（檔案 188,475 bytes，宣告解壓長度 201,294）；`DDT_Loading.swf` 是 FWS version 10（1,037,625 bytes）；`Launcher.swf` 是 ZWS version 15（1,338,123 bytes）。這些是實際檔頭資料，不是依副檔名推斷。
 - 因此現有原始碼資料夾雖包含大量 AS 類別，卻缺少目前專案設定指向的 application document class。三個已提交 SWF 的文件類別與啟動關係仍需從二進位 SWF 的 ABC tag／符號及載入器引用追出；不能將 `ddt.DDT` 直接當成 document class。
 
 ## 下一步核查
 
-1. 解析 `ui/vietnam/xml/xml.png` 的實際 ZIP 內容，取得運行時的模組設定，核對每個 `source` 路徑及對應 SWF 是否存在。
+1. 解壓 `ui/vietnam/xml/xml.png`，抽取 101 個 XML 項目，先比對 ZIP 內 `loading.xml` 與獨立檔案，再全面核對每個 `source` 路徑及對應 SWF 是否存在。
 2. 解析 `Loading.swf`、`DDT_Loading.swf`、`Launcher.swf` 的 SWF tag、ABC bytecode、document class 與彼此載入關係，確認正式入口。
 3. 追出 `DDT.lunch()` 的呼叫端及其參數來源，確認 Ruffle parameters 是否與原版載入器預期一致。
 4. 檢查 Ruffle 對實際 SWF 使用的 AVM1／AVM2、ExternalInterface、Socket、Loader、Security policy 等 API 的支援狀態，再以原版流程驗證。
