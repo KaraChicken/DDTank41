@@ -7,7 +7,7 @@ on:
       - "Nuxt/**"
       - ".github/workflows/migration-regression.yml"
   push:
-    branches: ["migration/**"]
+    branches: [DDT-For-JS]
     paths:
       - "Nuxt/**"
       - ".github/workflows/migration-regression.yml"
