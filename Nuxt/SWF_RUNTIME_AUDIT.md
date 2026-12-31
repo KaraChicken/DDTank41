@@ -1,19 +1,21 @@
 # 原版 SWF 啟動與資源載入追查
 
-> 研究範圍：`Source Flash/FlashSV1` 與 `Source Flash/src`。本文件只記錄原版 SWF 的實際啟動、資源載入與 Ruffle 整合證據；不把遊戲內 UI 或遊戲邏輯移植到 Nuxt。
+> 研究範圍：`Source Flash/FlashSV1` 與 `Source Flash/src`。本文件只記錄原版 SWF 的啟動、資源載入與 Ruffle 整合證據；不把遊戲內 UI 或遊戲邏輯移植到 Nuxt。
 
 ## 目前結論
 
 | 項目 | 狀態 | 證據／說明 |
 |---|---|---|
-| ActionScript 主啟動類別 | 已確認 | `Source Flash/src/ddt/DDT.as` 定義 `ddt.DDT`，提供 `lunch(...)` 與 `startLoad(...)`。 |
+| ActionScript 遊戲初始化類別 | 已確認 | `Source Flash/src/ddt/DDT.as` 定義 `ddt.DDT`，提供 `lunch(...)` 與 `startLoad(...)`。但它不是已證實的 SWF 文件類別。 |
+| 編譯入口 | 阻塞／未知 | `.actionScriptProperties` 指向 `Source Flash.as` 作為 main application，但該檔案不在目前 Git tree；`asconfig.json` 的 type 是 `lib`、輸出為 SWC，不是可直接啟動的 SWF。現有原始碼因此尚不能從此專案設定重現正式入口 SWF。 |
 | 設定解析入口 | 已確認 | `DDT.lunch()` 呼叫 `ConfigParaser.paras()`，再執行 `setup()`、`StartupResourceLoader.start()`。 |
-| 語言與啟動資源 | 已確認 | `StartupResourceLoader.start()` 先載入語言與相關資源，再載入表情模組及 UI 模組。 |
-| UI 模組載入方式 | 已確認 | `UIModuleLoader` 預設依 `LANGUAGE` 組合 `ui/{language}/xml/{module}.xml`；讀取 XML 的 `source` 屬性作為 SWF 資源路徑。 |
+| UI 設定載入模式 | 已確認 | `UIModuleLoader.setup()` 明確設為 `CONFIG_ZIP`，預設下載 `ui/{language}/xml/xml.png`，以 FZip 解壓後逐份交給 `ComponentFactory.setup()`。逐檔 `{module}.xml` 是 CONFIG_XML 模式才會走的路徑。 |
+| UI 模組資源載入 | 已確認 | ZIP/XML 中的模組設定提供 `source` 屬性；`UIModuleLoader` 依該屬性載入 SWF 模組。若 ZIP 模式成功，單獨的 XML 檔不一定是執行時使用版本。 |
 | SWF 模組載入方式 | 已確認 | `ModuleLoader` 下載模組位元組、執行 MD5／檔頭檢查，再透過 Flash `Loader.loadBytes()` 載入。 |
+| MD5 設定 | 已確認（設定檔層） | `config.xml` 開啟 `USE_MD5=true`；`md5.xml` 目前只有 `1.png` 一筆啟用項目，其他範例被註解。ModuleLoader 仍會檢查 `road7` 檔頭，且 MD5 字典有對應項目時才比較雜湊。 |
 | Nuxt/Ruffle 傳參方式 | 已確認（程式碼層） | `GameRuffle.vue` 將 `user`、`key`、`config` 放入 Ruffle 的 `parameters`，並載入 API 回傳的 `swfUrl`。尚未證明實際執行成功。 |
 | Ruffle 完整相容性 | 未知 | 尚未以實際 SWF 執行並完成啟動、登入、進入大廳及遊戲場景驗證。 |
-| 三個候選入口 SWF 的關係 | 未知 | `Loading.swf`、`DDT_Loading.swf`、`Launcher.swf` 均存在，但尚未從編譯設定、符號引用或實際載入流程證實誰是正式入口及其呼叫關係。 |
+| 三個候選入口 SWF 的關係 | 未知 | `Loading.swf`、`DDT_Loading.swf`、`Launcher.swf` 均存在，但尚未從編譯入口、符號引用或實際載入流程證實誰是正式入口及其呼叫關係。 |
 
 ## 已追出的啟動流程
 
@@ -21,29 +23,39 @@
 2. `app/components/GameRuffle.vue` 建立 Ruffle player，載入 `swfUrl`，並傳入 `user`、`key`、`config` Flash parameters。
 3. 原版 `ddt.DDT.lunch()` 接收設定 XML 與登入參數，透過 `ConfigParaser.paras()` 解析設定。
 4. `ConfigParaser` 將 `LANGUAGE` 設為 `PathInfo.LANGUAGE`，並將資源站、Flash 站、請求路徑等設定交給 `PathManager.setup()`。
-5. `StartupResourceLoader.start()` 依序啟動語言、表情與 UI 模組載入；完成指定核心模組後，再載入遊戲資料 XML。
-6. 核心資源完成後，`DDT.__onCoreSetupLoadComplete()` 呼叫 `StateManager.setState(StateType.LOGIN)`，進入原版 SWF 的登入狀態。
+5. `StartupResourceLoader.start()` 依序載入語言、表情與 UI 模組；完成核心模組後，再載入遊戲資料 XML。
+6. `UIModuleLoader.setup()` 選擇 ZIP 模式並載入 `xml.png`。ZIP 解壓後每個 XML 交由 `ComponentFactory.setup()` 註冊；之後按模組名稱載入對應的 SWF 資源。
+7. 核心資源完成後，`DDT.__onCoreSetupLoadComplete()` 呼叫 `StateManager.setState(StateType.LOGIN)`，進入原版 SWF 的登入狀態。
 
 ## 已發現的資源路徑異常
 
 - `Source Flash/FlashSV1/config.xml` 設定 `LANGUAGE value="vietnam"`。
-- `ComponentSetting.getUIConfigXMLPath()` 預設產生 `ui/vietnam/xml/{module}.xml`。
-- `ComponentSetting.getUISourcePath()` 預設產生 `ui/vietnam/swf/{module}.swf`。
-- 但 `Source Flash/FlashSV1/ui/vietnam/xml/loading.xml` 的根節點明確指定 `source="ui/spain/swf/loading.swf"`。
-- 在目前檢查的 Git tree 中，`Source Flash/FlashSV1/ui/spain/` 為 0 個檔案；`ui/vietnam/` 有 240 個檔案。
+- `ComponentSetting.getUIConfigXMLPath()` 預設產生 `ui/vietnam/xml/{module}.xml`；`getUISourcePath()` 預設產生 `ui/vietnam/swf/{module}.swf`。
+- `UIModuleLoader.setup()` 實際選擇 ZIP 模式，故執行時設定優先來自 `ui/vietnam/xml/xml.png`，而不是必然讀取獨立 XML。
+- 但獨立檔案 `ui/vietnam/xml/loading.xml` 的根節點指定 `source="ui/spain/swf/loading.swf"`。
+- 目前 Git tree 中 `ui/spain/` 為 0 個檔案；`ui/vietnam/` 有 240 個檔案。
 
-這表示：若載入流程確實讀取該 `loading.xml`，並直接採用 XML 的 `source` 屬性，該模組將請求一個目前版本樹中不存在的路徑。這是已確認的「設定引用與版本樹不一致」，但尚未確認該 loading 模組是否在目前啟動流程中被載入、是否有其他部署端補足資產，或是否有替代設定 ZIP 覆蓋。
+這是獨立 XML 與目前語系資產樹的引用不一致，尚不能直接推定為執行時故障，因為目前模式使用 ZIP 設定。下一步必須檢查 `xml.png` 內的 loading 設定，不能只根據獨立 XML 下結論。
+
+## 編譯入口缺口
+
+- `Source Flash/.actionScriptProperties`：`mainApplicationPath="Source Flash.as"`，且 applications 節點也指向 `Source Flash.as`。
+- 目前 `Source Flash/` 根目錄沒有 `Source Flash.as`。
+- `Source Flash/asconfig.json`：`type="lib"`，輸出 `bin/Source Flash.swc`，其設定是 library build，不是產生入口 SWF。
+- 因此現有原始碼資料夾雖包含大量 AS 類別，卻缺少目前專案設定指向的 application document class。三個已提交 SWF 的文件類別與啟動關係仍需從二進位 SWF 的 ABC tag／符號及載入器引用追出；不能將 `ddt.DDT` 直接當成 document class。
 
 ## 下一步核查
 
-1. 追出 SWF 的文件類別／啟動封裝，確認 `DDT` 如何被實例化，以及三個入口 SWF 的實際關係。
-2. 逐一比對 `ui/vietnam/xml/*.xml` 的 `source` 屬性與實際 `ui/vietnam/swf/*.swf`，找出所有語系路徑錯配，而不只檢查 loading。
-3. 追查 `xml.png`（UI ZIP 設定）與 MD5 設定是否實際存在、是否改寫 XML 模組路徑；確認執行時究竟採用 ZIP 還是逐檔 XML。
-4. 檢查 Ruffle 0.8.0 對此版本 SWF 所用的 AVM1／AVM2、ExternalInterface、Socket、Loader、Security policy 等 API 的實際支援狀態，再以原版 SWF 流程驗證。
-5. 不修改 SWF 遊戲內 UI 或操作；修正任何資源問題前，先確認原始版本意圖及可重現的失敗證據。
+1. 解析 `ui/vietnam/xml/xml.png` 的實際 ZIP 內容，取得運行時的模組設定，核對每個 `source` 路徑及對應 SWF 是否存在。
+2. 解析 `Loading.swf`、`DDT_Loading.swf`、`Launcher.swf` 的 SWF tag、ABC bytecode、document class 與彼此載入關係，確認正式入口。
+3. 追出 `DDT.lunch()` 的呼叫端及其參數來源，確認 Ruffle parameters 是否與原版載入器預期一致。
+4. 檢查 Ruffle 對實際 SWF 使用的 AVM1／AVM2、ExternalInterface、Socket、Loader、Security policy 等 API 的支援狀態，再以原版流程驗證。
+5. 不修改 SWF 遊戲內 UI 或操作；任何資源修正前，先確認原始版本意圖及可重現的失敗證據。
 
 ## 來源檔案
 
+- `Source Flash/.actionScriptProperties`
+- `Source Flash/asconfig.json`
 - `Source Flash/src/ddt/DDT.as`
 - `Source Flash/src/ddt/data/ConfigParaser.as`
 - `Source Flash/src/ddt/data/PathInfo.as`
@@ -53,6 +65,8 @@
 - `Source Flash/src/com/pickgliss/loader/UIModuleLoader.as`
 - `Source Flash/src/com/pickgliss/loader/ModuleLoader.as`
 - `Source Flash/FlashSV1/config.xml`
+- `Source Flash/FlashSV1/md5.xml`
 - `Source Flash/FlashSV1/ui/vietnam/xml/loading.xml`
+- `Source Flash/FlashSV1/ui/vietnam/xml/xml.png`
 - `Nuxt/app/pages/game.vue`
 - `Nuxt/app/components/GameRuffle.vue`
