@@ -1178,15 +1178,15 @@ namespace Game.Logic
 
         private string GetScript(PveInfo pveInfo, eHardLevel hardLevel)
         {
-            return hardLevel switch
+            switch (hardLevel)
             {
-                eHardLevel.Easy => pveInfo.SimpleGameScript,
-                eHardLevel.Normal => pveInfo.NormalGameScript,
-                eHardLevel.Hard => pveInfo.HardGameScript,
-                eHardLevel.Terror => pveInfo.TerrorGameScript,
-                eHardLevel.Epic => pveInfo.EpicGameScript,
-                _ => pveInfo.SimpleGameScript,
-            };
+                case eHardLevel.Easy: return pveInfo.SimpleGameScript;
+                case eHardLevel.Normal: return pveInfo.NormalGameScript;
+                case eHardLevel.Hard: return pveInfo.HardGameScript;
+                case eHardLevel.Terror: return pveInfo.TerrorGameScript;
+                case eHardLevel.Epic: return pveInfo.EpicGameScript;
+                default: return pveInfo.SimpleGameScript;
+            }
         }
 
         private eHardLevel getNextHardLevel(eHardLevel hardLevel)
