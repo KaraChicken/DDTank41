@@ -82,11 +82,43 @@ assert.equal(leaveOwner.response.status, 409, 'Chairman cannot leave without tra
 const leaveMember = await request(`/api/v1/guilds/${guildId}/leave`, { method: 'POST', cookie: applicant.cookie })
 assert.equal(leaveMember.response.status, 200, 'Member can leave guild')
 
+// Exercise rejection and capacity checks through the same HTTP API used by the UI.
+const applicantGuild = await request('/api/v1/guilds', {
+  method: 'POST',
+  body: { name: `R${suffix.slice(-5)}`, description: 'Application review test', openApply: false },
+  cookie: applicant.cookie,
+})
+assert.equal(applicantGuild.response.status, 200, 'Former member can create a guild after leaving')
+const applicantGuildId = applicantGuild.data.data.guild.id
+const rejectedApplicant = await register('reject')
+const rejectedJoin = await request(`/api/v1/guilds/${applicantGuildId}/join`, {
+  method: 'POST', cookie: rejectedApplicant.cookie,
+})
+assert.equal(rejectedJoin.response.status, 200)
+assert.equal(rejectedJoin.data.data.state, 'pending', 'Closed guild creates a pending application')
+const rejectedCharacterId = (await request('/api/v1/lobby', { cookie: rejectedApplicant.cookie })).data.data.character.id
+const rejectReview = await request(`/api/v1/guilds/${applicantGuildId}/applications/${rejectedCharacterId}/review`, {
+  method: 'POST', body: { approve: false }, cookie: applicant.cookie,
+})
+assert.equal(rejectReview.response.status, 200, 'Guild owner can reject an application')
+assert.equal(rejectReview.data.data.approved, false)
+const remainingApplications = await request(`/api/v1/guilds/${applicantGuildId}/applications`, { cookie: applicant.cookie })
+assert.equal(remainingApplications.data.data.applications.length, 0, 'Rejected applications no longer appear in pending list')
+
+const capacityDb = new Database(databasePath)
+capacityDb.prepare('UPDATE game_guilds SET max_members = 1 WHERE id = ?').run(applicantGuildId)
+capacityDb.close()
+const capacityApplicant = await register('capacity')
+const fullGuildJoin = await request(`/api/v1/guilds/${applicantGuildId}/join`, {
+  method: 'POST', cookie: capacityApplicant.cookie,
+})
+assert.equal(fullGuildJoin.response.status, 409, 'Full guild rejects additional membership requests')
+
 const legacyGuilds = await request(`/ConsortiaList.ashx?page=1&size=10&order=0&consortiaID=-1&name=&level=-1&openApply=-1`, { cookie: owner.cookie })
 assert.equal(legacyGuilds.response.status, 200)
 assert.match(inflateSync(legacyGuilds.raw).toString('utf8'), /<Item[^>]*ConsortiaName=/, 'Match compressed legacy ConsortiaList response')
 
 console.log('PASS: lobby character provisioning and profile load')
 console.log('PASS: inventory ownership, equip state, and legacy LoadUser XML routes')
-console.log('PASS: guild create/list/apply/review/member listing/leave rules')
+console.log('PASS: guild create/list/apply/approve/reject/member listing/leave/capacity rules')
 console.log('PASS: compressed legacy ConsortiaList and ConsortiaUsersList XML routes')
