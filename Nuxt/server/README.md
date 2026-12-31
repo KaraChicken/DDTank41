@@ -41,3 +41,11 @@ These routes require a running Nuxt/Nitro Node server. They are not executable f
 GitHub Actions run `52479839337` passed the current SQLite migration tests, including fresh creation, idempotent re-run, v3-to-current data-preserving upgrade, foreign-key/CHECK constraints, failed-migration rollback/retry, and a file-backed backup/restore integrity round-trip.
 
 This is not a production database sign-off. Multi-process concurrency, production backup retention and disaster recovery, SQL Server import reconciliation, and live game-service traffic remain unverified.
+
+## SWF client compatibility boundary
+
+The SWF loaded by Ruffle remains the only game client and the source of all in-game screens and player actions. Nuxt must not provide replacement guild, inventory, equipment, room, battle, or other in-game interfaces.
+
+The current guild and inventory REST endpoints are backend prototypes only. They are not considered migrated SWF functionality until the original SWF caller, request payload, response/XML shape, session requirements, and side effects have been traced and reproduced. Keep these server-side prototypes isolated; do not add Nuxt pages that call them as a second game client.
+
+For each game feature, migration acceptance requires a trace from the SWF sender / HTTP caller through the legacy handler and data operations to the replacement Node handler, followed by compatibility tests against the original SWF contract. A generic JSON API test or Nuxt build is not sufficient.
