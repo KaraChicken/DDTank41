@@ -229,7 +229,7 @@ for _ in range(script_count):
 body_count, pos = read_u30(abc_data, pos)
 print(f"Body count: {body_count}")
 for multiname_index, multiname_value in enumerate(multinames):
-    if any(term.lower() in multiname_value.lower() for term in ['IsFirst', 'NickName', 'Sex', 'Item', 'Result']):
+    if any(term.lower() in (multiname_value or '').lower() for term in ['IsFirst', 'NickName', 'Sex', 'Item', 'Result']):
         print(f"Multiname[{multiname_index}] = {multiname_value}")
 def read_s24(code, index):
     value = code[index] | (code[index + 1] << 8) | (code[index + 2] << 16)
