@@ -1661,8 +1661,9 @@ The original handler is `Tank.Request/LoginSelectList.ashx.cs`:
 </Result>
 ```
 
-The SWF explicitly reads `IsFirst` and compares it with `1`. The branch layout is consistent with `IsFirst=1` selecting the RegisterLuncher/first-entry path and a non-1 value selecting the direct DDT loading path. The external repository's `IsFirst=2` recommendation is consistent with this check, but the exact branch opcode and deployed response should still be verified before treating the value as a universal rule.
+The SWF reads Item[0].IsFirst and compares it with 1 using the AVM2 `lessequals` operation (bytecode offset 140), followed by `iffalse` at offset 141. Therefore IsFirst <= 1 enters the RegisterLuncher path, while IsFirst > 1 branches to direct DDT_Loading. `IsFirst=2` is consistent with the normal-load path reported by the external comparison. The deployed LoginSelectList response still needs to be captured to confirm its actual value.
 - The AVM2 constant-pool names used by this method resolve to `Item` (multiname index 240), `IsFirst` (249), `NickName` (250), and `Sex` (251); this independently confirms the XML element and fields read by the loader.
+- Before the IsFirst test, the SWF obtains the Item descendant list (multiname 240). Its `ifnlt` branch at bytecode offset 63 routes an empty list to RegisterLuncher with a blank nickname; a non-empty list proceeds to inspect the first Item. The Sex attribute is compared with the string `true` before being passed into the RegisterLuncher path.
 
 ### C# and SQL dependency
 
