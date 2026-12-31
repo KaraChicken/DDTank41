@@ -5,8 +5,9 @@ import { migration as gameplayMigration } from './migrations/0003_lobby_guild_in
 import { migration as legacyAccountLinksMigration } from './migrations/0004_legacy_account_links.ts'
 import { migration as centerRuntimeConfigMigration } from './migrations/0005_center_runtime_config.ts'
 import { migration as itemTemplatesMigration } from './migrations/0006_item_templates.ts'
+import { migration as inventoryWireFieldsMigration } from './migrations/0007_inventory_wire_fields.ts'
 
-const migrations = [initialMigration, accountsMigration, gameplayMigration, legacyAccountLinksMigration, centerRuntimeConfigMigration, itemTemplatesMigration]
+const migrations = [initialMigration, accountsMigration, gameplayMigration, legacyAccountLinksMigration, centerRuntimeConfigMigration, itemTemplatesMigration, inventoryWireFieldsMigration]
 
 export function runMigrations(db: Database.Database): void {
   db.exec(`
