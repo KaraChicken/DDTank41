@@ -228,35 +228,7 @@ for _ in range(script_count):
 # Method bodies
 body_count, pos = read_u30(abc_data, pos)
 print(f"Body count: {body_count}")
-for b in range(body_count):
-    method_idx, pos = read_u30(abc_data, pos)
-    max_stack, pos = read_u30(abc_data, pos)
-    local_count, pos = read_u30(abc_data, pos)
-    init_scope_depth, pos = read_u30(abc_data, pos)
-    max_scope_depth, pos = read_u30(abc_data, pos)
-    code_len, pos = read_u30(abc_data, pos)
-    code = abc_data[pos:pos+code_len]
-    pos += code_len
-    exc_count, pos = read_u30(abc_data, pos)
-    for _ in range(exc_count):
-        _, pos = read_u30(abc_data, pos)
-        _, pos = read_u30(abc_data, pos)
-        _, pos = read_u30(abc_data, pos)
-        _, pos = read_u30(abc_data, pos)
-        _, pos = read_u30(abc_data, pos)
-    btr, pos = read_traits(pos)
-    
-    m_name = methods[method_idx] if method_idx < len(methods) else f"m_{method_idx}"
-    # Check if this method matches any trait
-    trait_names = []
-    for cname, iinit, tr in instance_traits:
-        if iinit == method_idx:
-            trait_names.append(f"{cname}::constructor")
-        for tname, midx in tr:
-            if midx == method_idx:
-                trait_names.append(f"{cname}::{tname}")
-    
-    def read_s24(code, index):
+def read_s24(code, index):
     value = code[index] | (code[index + 1] << 8) | (code[index + 2] << 16)
     if value & 0x800000:
         value -= 0x1000000
@@ -268,21 +240,21 @@ def disassemble_method(code):
     one_u30 = {
         0x04, 0x05, 0x06, 0x25, 0x2C, 0x2D, 0x2E, 0x2F, 0x31,
         0x40, 0x41, 0x42, 0x49, 0x53, 0x55, 0x56, 0x58, 0x59, 0x5A,
-        0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x66, 0x67, 0x68,
+        0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x66, 0x68,
         0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F, 0x80, 0x86,
         0xB2, 0xC2, 0xC3, 0xF0, 0xF1, 0xF2
     }
-    two_u30 = {0x32, 0x43, 0x44, 0x45, 0x46, 0x4A, 0x4C, 0x4D, 0x4E, 0x4F}
-    property_ops = {0x04, 0x05, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F}
+    two_u30 = {0x43, 0x44, 0x45, 0x46, 0x4A, 0x4C, 0x4D, 0x4E, 0x4F}
+    property_ops = {0x04, 0x05, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x66, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F}
     call_ops = {0x43, 0x44, 0x45, 0x46, 0x4A, 0x4C, 0x4D, 0x4E, 0x4F}
 
     while cp < len(code):
-        start = cp
+        instruction_start = cp
         op = code[cp]
         cp += 1
         description = None
 
-        if op == 0x2C: # pushstring
+        if op == 0x2C:
             index, cp = read_u30(code, cp)
             value = strings[index] if index < len(strings) else f"str_{index}"
             description = f"pushstring '{value}'"
@@ -292,10 +264,10 @@ def disassemble_method(code):
             names = {
                 0x04: "getsuper", 0x05: "setsuper", 0x5D: "findpropstrict",
                 0x5E: "findproperty", 0x5F: "finddef", 0x60: "getlex",
-                0x61: "setproperty", 0x66: "getproperty", 0x67: "getouterscope",
-                0x68: "initproperty", 0x69: "getsuper", 0x6A: "deleteproperty",
-                0x6B: "setsuper", 0x6C: "getslot", 0x6D: "setslot",
-                0x6E: "getglobalslot", 0x6F: "setglobalslot"
+                0x61: "setproperty", 0x66: "getproperty", 0x68: "initproperty",
+                0x69: "getsuper", 0x6A: "deleteproperty", 0x6B: "setsuper",
+                0x6C: "getslot", 0x6D: "setslot", 0x6E: "getglobalslot",
+                0x6F: "setglobalslot"
             }
             description = f"{names[op]} {value}"
         elif op in call_ops:
@@ -324,31 +296,27 @@ def disassemble_method(code):
             }
             if op in names:
                 description = f"{names[op]} {operand}"
-        elif op in two_u30:
-            first, cp = read_u30(code, cp)
-            second, cp = read_u30(code, cp)
-            description = f"operands {first}, {second}" if op not in call_ops else description
-        elif op == 0x24: # pushbyte
+        elif op == 0x24:
             value = code[cp]
             cp += 1
             description = f"pushbyte {value}"
-        elif op == 0x65: # getscopeobject
+        elif op == 0x65:
             value = code[cp]
             cp += 1
             description = f"getscopeobject {value}"
-        elif op in range(0x0C, 0x1B): # conditional branches and jump
+        elif op == 0x32:
+            first, cp = read_u30(code, cp)
+            second, cp = read_u30(code, cp)
+            description = f"hasnext2 {first}, {second}"
+        elif op in range(0x0C, 0x1B):
             displacement, cp = read_s24(code, cp)
             description = f"branch {displacement}"
-        elif op == 0x1B: # lookupswitch
+        elif op == 0x1B:
             default, cp = read_s24(code, cp)
             case_count, cp = read_u30(code, cp)
             cp += (case_count + 1) * 3
             description = f"lookupswitch cases={case_count} default={default}"
-        elif op == 0x32: # hasnext2
-            first, cp = read_u30(code, cp)
-            second, cp = read_u30(code, cp)
-            description = f"hasnext2 {first}, {second}"
-        elif op == 0xEF: # debug
+        elif op == 0xEF:
             debug_type = code[cp]
             cp += 1
             index, cp = read_u30(code, cp)
@@ -358,8 +326,6 @@ def disassemble_method(code):
             description = f"debug type={debug_type} index={index} reg={register} extra={extra}"
         elif op in (0x47, 0x48):
             description = "returnvoid" if op == 0x47 else "returnvalue"
-        elif op in (0x10, 0x11, 0x12):
-            description = {0x10: "jump", 0x11: "iftrue", 0x12: "iffalse"}[op]
         elif op in (0x1C, 0x1D, 0x20, 0x21, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B,
                     0x30, 0x57, 0x64, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75,
                     0x76, 0x77, 0x78, 0x82, 0x83, 0x87, 0x89, 0x90, 0x91,
@@ -370,11 +336,11 @@ def disassemble_method(code):
                     0xD7, 0xF3):
             pass
         else:
-            instructions.append((start, f"UNKNOWN_OPCODE_0x{op:02x}"))
+            instructions.append((instruction_start, f"UNKNOWN_OPCODE_0x{op:02x}"))
             break
 
         if description:
-            instructions.append((start, description))
+            instructions.append((instruction_start, description))
 
     return instructions
 
