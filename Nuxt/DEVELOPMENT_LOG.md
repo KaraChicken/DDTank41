@@ -534,3 +534,12 @@
 - Full migration regression for the final documentation/code head is queued as run `52914547082`; do not mark the inventory integration suite passed until that run completes.
 - `game_item_templates` is intentionally not auto-seeded. The old SQL Server `Db_Produce` template export is not yet imported, so live items without a verified template row cannot be equipped.
 - Special category mappings (including 31, 64, 70), ring slot 16 manual placement, full multi-bag movement, and player-stat recomputation remain open. This slice is not yet parity accepted.
+
+## 2026-12-31 — SWF-first architecture correction
+
+- Re-audited the Nuxt client after confirming that all in-game UI and player actions belong to the existing SWF. The /guild and /inventory Nuxt pages were unauthorized duplicate game interfaces and have been deleted.
+- Removed guild/inventory links from the site navigation. /lobby now redirects directly to /game; it no longer renders a second character-stat, guild, inventory, or server-selection dashboard. /game remains only the launch shell that loads the original SWF through Ruffle.
+- Removed CSS used only by the deleted game-feature pages. Backend guild/inventory APIs, SQLite schema, and domain tests were intentionally retained as isolated server-side prototypes; they are not counted as SWF-compatible migration.
+- Updated MIGRATION_MAP.md and server/README.md: SWF is the sole game client; each feature must be traced from its original SWF sender / HTTP caller through the legacy handler, payload/XML/session contract, and data side effects before a Node replacement can be accepted.
+- No SWF assets or legacy C# game behavior were modified. No new branch was created.
+- Verification is pending on the latest commit. The next implementation work is protocol tracing and golden fixtures for original SWF requests, not additional Nuxt game pages.
