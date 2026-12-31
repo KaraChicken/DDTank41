@@ -129,15 +129,15 @@ namespace Game.Logic
 
         public static int getExp(int type, TexpInfo self)
         {
-			return type switch
+			switch (type)
 			{
-				0 => self.hpTexpExp, 
-				1 => self.attTexpExp, 
-				2 => self.defTexpExp, 
-				3 => self.spdTexpExp, 
-				4 => self.lukTexpExp, 
-				_ => 0, 
-			};
+				case 0: return self.hpTexpExp;
+				case 1: return self.attTexpExp;
+				case 2: return self.defTexpExp;
+				case 3: return self.spdTexpExp;
+				case 4: return self.lukTexpExp;
+				default: return 0;
+			}
         }
 
         public static bool isUp(int type, int oldExp, TexpInfo self)
