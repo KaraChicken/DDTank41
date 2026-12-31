@@ -4,11 +4,11 @@ This branch is the primary implementation track for the platform modernization. 
 
 ## Refactoring order
 
-1. **Unify the backend runtime/version.** Inventory every service, shared project, target framework, dependency, platform-specific API, protocol, and deployment requirement before selecting the common supported target. The existing legacy projects are not yet unified: some target `net472`, while several service hosts target `net48`.
-2. **Connect frontend and backend.** Define and verify API/protocol contracts, authentication, authorization, session/cookie behavior, DTOs, and error handling. Start with a complete end-to-end vertical slice.
+1. **Build the new Node.js/TypeScript runtime foundations.** Nuxt/Nitro owns HTTP APIs and the website BFF; independent Node TCP runtimes own long-lived game connections. Standardize shared TypeScript protocol, configuration, logging, and error contracts only where the new services need them. Full legacy C# syntax/runtime unification is not a prerequisite for migration.
+2. **Migrate by vertical feature slices.** For each slice, trace the legacy caller, handler, business rules, data access, authorization, and side effects; implement the Nuxt/API or TCP equivalent; then verify old/new behavior with fixtures and integration tests. Keep unmigrated C# services running as temporary compatibility providers where required.
 3. **Derive the data model from actual needs.** Use confirmed frontend/backend data flows and business rules to derive entities, fields, relationships, indexes, constraints, and transaction boundaries.
-4. **Use SQLite for persistence.** Implement the derived model through versioned migrations and server-side repositories. Do not copy the legacy SQL Server schema or stored procedures without validating their actual business purpose and the new system's needs.
-5. **Validate end to end.** Test API contracts, permissions, consistency, concurrency, migration, backup/restore, and real user flows.
+4. **Use SQLite for new-system persistence.** Implement the derived model through versioned migrations and server-side repositories. Do not copy the legacy SQL Server schema or stored procedures without validating their actual business purpose and the new system's needs. Define one authoritative writer for each data domain while old and new services coexist.
+5. **Validate and cut over incrementally.** Test API/protocol contracts, permissions, consistency, concurrency, migration, backup/restore, and real user flows. Retire each legacy module only after its replacement reaches accepted behavior parity.
 
 The detailed execution plan and current findings are in [MIGRATION_MAP.md](MIGRATION_MAP.md). Source-level legacy research remains authoritative only in the `AI-KNOWLEDGE` branch.
 
