@@ -610,3 +610,30 @@
 - 依 ByteSocket 原始碼確認：SWF TCP 連線預設即使用加密，LOGIN 封包先使用固定預設 key；送出 LOGIN 後才切換至 RSA 明文內的 8-byte session key。
 - 新增雙端 codec 測試，驗證預設 key 解出 LOGIN、雙端切換 session key 後可正確交換加密遊戲封包與登入回應。
 - 此測試補足 RSA 明文解碼之外的協定狀態轉換；仍不代表已完成 GamePlayer.LoadFromDatabase 或完整登入後初始化封包序列。
+
+
+## 2027-01-01 — Original SWF loader and LoginSelectList audit
+
+### SWF entry and bytecode findings
+- Audited the actual binaries: Loading.swf is CWS v12 with document class Loading; DDT_Loading.swf is FWS v10 with document class DDT_Loading and 87 DoABC blocks; Launcher.swf is ZWS/LZMA v15 and remains unparsed.
+- Added a read-only AVM2 disassembly probe for Loading.swf. It confirms the outer loader reads user/key/rid/enterCode/isGuest/config, loads config and MD5, then calls LoginSelectList.ashx.
+- The loader reads Item[0].IsFirst. Bytecode performs IsFirst <= 1 (lessequals); values <=1 enter RegisterLuncher, while values >1 branch to direct DDT_Loading.swf. An empty Item list takes the blank-NickName RegisterLuncher branch. AVM2 QName indices resolve to Item=240, IsFirst=249, NickName=250, Sex=251.
+- Loading.swf contains a createLogin method with a hard-coded test64 CreateLogin.aspx URL and fixed key, but no callsite was found in the traced normal loading path. Runtime reachability remains unconfirmed.
+
+### HTTP and database contract
+- Confirmed Tank.Request/LoginSelectList.ashx.cs calls PlayerBussiness.GetUserLoginList(username), which calls SP_Users_LoginList(@UserName NVARCHAR(200)).
+- FlashUtils.CreateUserLoginList returns Item attributes ID, UserName, NickName, Grade, Repute, Sex, WinCount, TotalCount, ConsortiaName, Rename, IsVIP, VIPLevel, ConsortiaRename, EscapeCount, IsFirst and LastDate.
+- Nuxt currently implements the CreateLogin bridge and ServerList.ashx.ts, but no LoginSelectList.ashx compatibility route. The SWF still relies on the REQUEST_PATH in the supplied config to reach the legacy endpoint.
+- Player34.bak received a raw-byte SQL text scan only (not a SQL Server restore): 47 CREATE PROCEDURE and 16 CREATE VIEW text definitions were found, including V_Sys_Users_Detail, but no SP_Users_LoginList body. A query against V_Sys_Users_Detail is only an inference.
+
+### Resource audit and implementation
+- The runtime XML ZIP contains 101 entries: 96 active XML files and 5 backups. Its 96 SWF source references include 83 ui/spain, 12 ui/vietnam and 1 ui/zh_cn paths; only 7 exact paths exist in the checked asset tree.
+- 85 missing paths have same-name Vietnam candidates (case-insensitive); 4 have no candidate: gameiii.swf, inviteFriends.swf, loading.swf and lottery.swf.
+- The union of NEWBIE/NORMAL startup declarations is 17 modules, plus 10 deferred modules. All 27 currently reference missing exact paths but have same-name Vietnam candidates. Candidate equality is not yet proven; original XML and SWF assets remain unchanged.
+- Added/extended read-only tools for Flash asset staging, ZIP CRC/path auditing, SWF binary metadata, and Loading.swf AVM2 disassembly. No original SWF binary or in-game UI was modified.
+- Updated AI-KNOWLEDGE/03_MODULES/CLIENT_LOGIN_FLOW.md (section 42) and AI-KNOWLEDGE/04_REFACTOR/全系統重構研究.md (section 11) as the authoritative research records.
+
+### Verification and remaining work
+- GitHub Actions run 53006677510 passed typecheck, all migration regression suites, Loading.swf AVM2 disassembly, and Nuxt build.
+- This verifies static analysis and build only; browser Ruffle login and in-game runtime have not been smoke-tested.
+- Next: capture the deployed LoginSelectList XML and confirm IsFirst values; recover SP_Users_LoginList or its exact query semantics; validate the 85 candidate SWFs; parse Launcher.swf; then run original SWF through Ruffle. Do not replace Loading.swf or patch the original xml.png before those checks.
