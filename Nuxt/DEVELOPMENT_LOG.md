@@ -492,3 +492,7 @@
 - 將既有 PR #3 中可追溯的 C# 7.3 語法修正直接整併至目前分支，涵蓋 Bussiness、Center.Server、Game.Base、SqlDataProvider 共 20 個檔案；主要將 using declarations 改為等價的 using statements、將 switch expressions 改為 switch statements，保留原本分支、回傳值與資源釋放作用域。
 - 另修正 Game.Logic 的 C# 8 using declarations 與 switch expressions，涵蓋 BallMgr、CardBuffMgr、PveInfoMgr、MissionInfoMgr、NPCInfoMgr、BaseGame、PVEGame、ExerciseMgr。
 - 最新四服務 Windows MSBuild 驗證 run `52910636311` 已啟動，結果尚未完成；因此目前只記錄為修正已提交、編譯驗證進行中，不宣稱 C# 7.3 基線已通過。後續以該 run 的實際錯誤繼續逐責任區修正，並逐項檢查資源生命週期與既有行為。
+
+- **後續編譯結果更新：** run `52910636311` 顯示 Center 與 Fighting 成功；Game.Server 編譯仍有 79 個 C# 錯誤，集中於 41 個檔案（69 個 using declarations、8 個 recursive patterns、1 個 coalescing assignment、1 個 CS0136 區域變數遮蔽）。Road 因依賴 Game.Server 而失敗。
+- **已處理 GamePlayer 核心區：** 將 `GamePlayer.cs` 內 10 個 using declarations 轉成明確 using statements，將 3 個 switch expressions 改為 C# 7.3 switch／條件判斷；資源作用域維持原方法或原 if 區塊邊界，提早 return 仍會透過 using 正常 Dispose。另確認轉換後該檔不再含 using declarations 或 switch expressions。
+- **驗證狀態更新：** 最新 run `52911176920` 正在對目前 `DDT-For-JS` 重新建置四個服務；GamePlayer 變更是否通過尚待結果。下一個待處理責任區為 GameServer 啟動／連線管理、TaskScheduler 與 EventCondition，之後再分別處理 Managers、GameUtils、Packets/Client、Consortia/Handle。
