@@ -22,7 +22,7 @@ export function createLegacyItemXml(item: Record<string, unknown>): string {
     Count: item.count,
     DefendCompose: item.defend_compose,
     IsBinds: Boolean(item.is_bound),
-    IsUsed: Boolean(item.is_equipped),
+    IsUsed: Boolean(item.is_used),
     IsJudge: false,
     ItemID: item.id,
     LuckCompose: item.luck_compose,
