@@ -79,7 +79,7 @@ npm run game:socket-proxy
 
 ## CI 與部署界線
 
-GitHub Actions 會把 `Source Flash/FlashSV1` 的原始 SWF 與相依資源複製到 `Nuxt/public/flash`，並排除含舊 localhost 位址的原始 `config.xml`。CI 的遊戲登入測試使用 mock CreateLogin endpoint，只驗證簽章格式、Nuxt 憑證橋接及 socket proxy 設定產生；不代表已連上真實遊戲伺服器，也不代表已完成實機 Ruffle 相容性測試。
+Nuxt 的 `predev`、`predev:codespaces`、`prebuild` 與 `pregenerate` lifecycle scripts 會先執行 `scripts/copy-flash-assets.mjs`，將 `Source Flash/FlashSV1` 的 SWF 與相依資源複製到 `Nuxt/public/flash`。複製時排除含舊 localhost 位址的根目錄 `config.xml`、備份設定檔及 `.bak` 檔；正式設定必須由伺服器端 `NUXT_GAME_CONFIG_URL` 指向有效設定。`npm run preview` 使用 build/generate 已產生的輸出，不會重新複製。CI 的遊戲登入測試使用 mock CreateLogin endpoint，只驗證簽章格式、Nuxt 憑證橋接及 socket proxy 設定產生；不代表已連上真實遊戲伺服器，也不代表已完成實機 Ruffle 相容性測試。
 
 目前 `dist` GitHub Pages 工作流程仍是純靜態部署。GitHub Pages 不會執行 Nitro API、SQLite 或 WebSocket-to-TCP proxy。要讓會員登入與遊戲真正可用，Nuxt API、持久化 SQLite、以及 WebSocket proxy 必須部署在可執行 Node.js 的環境；Pages 只能作為靜態前端發佈目標。
 
