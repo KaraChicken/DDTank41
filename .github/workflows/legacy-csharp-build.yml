@@ -1,0 +1,56 @@
+name: Legacy C# service build
+
+on:
+  pull_request:
+    branches: [DDT-For-JS]
+    paths:
+      - "**/*.cs"
+      - "**/*.csproj"
+      - "**/*.sln"
+      - "**/*.props"
+      - ".github/workflows/legacy-csharp-build.yml"
+  push:
+    branches: [DDT-For-JS]
+    paths:
+      - "**/*.cs"
+      - "**/*.csproj"
+      - "**/*.sln"
+      - "**/*.props"
+      - ".github/workflows/legacy-csharp-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-csharp-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: Center
+            project: Center.Service/Center.Service.csproj
+          - service: Fighting
+            project: Fighting.Service/Fighting.Service.csproj
+          - service: Game
+            project: Game.Server/Game.Server.csproj
+          - service: Road
+            project: Road.Service/Road.Service.csproj
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restore and build ${{ matrix.service }} with C# 7.3
+        shell: pwsh
+        run: |
+          & msbuild "${{ matrix.project }}" /restore /m /p:Configuration=Release /p:LangVersion=7.3 /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
