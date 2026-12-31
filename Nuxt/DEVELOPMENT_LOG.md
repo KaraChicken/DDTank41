@@ -587,3 +587,12 @@
 - CI 首輪測試發現 Node.js 原生 TextDecoder 在 fatal UTF-8 模式遇到非法位元組時會拋出 TypeError，與協定層統一的 LegacyLoginPayloadError 契約不一致。
 - 已將解碼例外轉換為 LegacyLoginPayloadError，讓 TCP 層可一致處理格式錯誤；另補上 2 月 29 日（非閏年）日期邊界測試。
 - 本次修正以失敗 CI 的實際堆疊為依據，不更動正常登入資料格式。
+
+
+## 2026-12-31 — Legacy RSA private-key adapter
+
+- 依舊系統 GameServerConfig.PrivateKey、BaseAppConfig 與 WorldMgr.Init，確認金鑰格式為 .NET RSACryptoServiceProvider.ToXmlString(true) 的 RSAKeyValue XML，從 appSettings 載入。
+- 新增 XML RSA 私鑰匯入器，轉為 Node.js KeyObject；解密使用 PKCS#1 v1.5（對應 Flash fOAEP=false / C# Decrypt(..., false)）。
+- 新增以動態產生 RSA 金鑰的端到端測試：XML 匯入、公開金鑰加密、私鑰解密、錯誤金鑰與錯誤密文。
+- 所有匯入／解密失敗對協定層統一回傳泛化錯誤，不將 OpenSSL 例外細節暴露給客戶端。
+- 目前是已測試的解密 adapter；尚未接入 TCP LOGIN dispatcher，也未完成 SQLite 帳號／角色驗證。

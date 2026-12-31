@@ -22,11 +22,12 @@
     "test:road-sessions": "node --experimental-strip-types scripts/test-road-login-session-registry.mjs",
     "inventory:legacy-packets": "node scripts/inventory-legacy-packets.mjs",
     "test:legacy-packet-inventory": "node scripts/test-legacy-packet-inventory.mjs",
-    "test:migration": "npm run typecheck && npm run test:compatibility && npm run test:game-features && npm run test:database && npm run test:tcp && npm run test:center-auth && npm run test:center-players && npm run test:center-registry && npm run test:center-tcp && npm run test:fighting-queue && npm run test:fighting-registry && npm run test:road-sessions && npm run test:legacy-packet-inventory && npm run test:client-requests && npm run test:legacy-login",
+    "test:migration": "npm run typecheck && npm run test:compatibility && npm run test:game-features && npm run test:database && npm run test:tcp && npm run test:center-auth && npm run test:center-players && npm run test:center-registry && npm run test:center-tcp && npm run test:fighting-queue && npm run test:fighting-registry && npm run test:road-sessions && npm run test:legacy-packet-inventory && npm run test:client-requests && npm run test:legacy-login && npm run test:legacy-rsa",
     "test:fighting-registry": "node --experimental-strip-types scripts/test-fighting-room-registry.mjs",
     "test:center-players": "node --experimental-strip-types scripts/test-center-player-registry.mjs",
     "test:client-requests": "node --experimental-strip-types scripts/test-client-requests.mjs",
-    "test:legacy-login": "node --experimental-strip-types scripts/test-legacy-login.mjs"
+    "test:legacy-login": "node --experimental-strip-types scripts/test-legacy-login.mjs",
+    "test:legacy-rsa": "node --experimental-strip-types scripts/test-legacy-rsa.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
