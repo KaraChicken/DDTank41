@@ -35,14 +35,16 @@ namespace Game.Logic
         private static Dictionary<int, NpcInfo> LoadFromDatabase()
         {
 			Dictionary<int, NpcInfo> dictionary = new Dictionary<int, NpcInfo>();
-			using ProduceBussiness bussiness = new ProduceBussiness();
-			NpcInfo[] allNPCInfo = bussiness.GetAllNPCInfo();
-			NpcInfo[] array = allNPCInfo;
-			foreach (NpcInfo info in array)
+			using (ProduceBussiness bussiness = new ProduceBussiness())
 			{
-				if (!dictionary.ContainsKey(info.ID))
+				NpcInfo[] allNPCInfo = bussiness.GetAllNPCInfo();
+				NpcInfo[] array = allNPCInfo;
+				foreach (NpcInfo info in array)
 				{
-					dictionary.Add(info.ID, info);
+					if (!dictionary.ContainsKey(info.ID))
+					{
+						dictionary.Add(info.ID, info);
+					}
 				}
 			}
 			return dictionary;
