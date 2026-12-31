@@ -45,14 +45,16 @@ namespace Game.Logic
         public static Dictionary<int, PveInfo> LoadFromDatabase()
         {
 			Dictionary<int, PveInfo> dictionary = new Dictionary<int, PveInfo>();
-			using PveBussiness pveBussiness = new PveBussiness();
-			PveInfo[] allPveInfos = pveBussiness.GetAllPveInfos();
-			PveInfo[] array = allPveInfos;
-			foreach (PveInfo allPveInfo in array)
+			using (PveBussiness pveBussiness = new PveBussiness())
 			{
-				if (!dictionary.ContainsKey(allPveInfo.ID))
+				PveInfo[] allPveInfos = pveBussiness.GetAllPveInfos();
+				PveInfo[] array = allPveInfos;
+				foreach (PveInfo allPveInfo in array)
 				{
-					dictionary.Add(allPveInfo.ID, allPveInfo);
+					if (!dictionary.ContainsKey(allPveInfo.ID))
+					{
+						dictionary.Add(allPveInfo.ID, allPveInfo);
+					}
 				}
 			}
 			return dictionary;
