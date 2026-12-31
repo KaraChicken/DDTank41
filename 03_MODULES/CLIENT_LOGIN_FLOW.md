@@ -1672,6 +1672,7 @@ The SWF reads Item[0].IsFirst and compares it with 1 using the AVM2 `lessequals`
 - `Road.Flash/Road.Flash/FlashUtils.cs::CreateUserLoginList` projects the XML attribute subset listed above.
 - `Player34.bak` was scanned as raw bytes for embedded SQL text; this was **not** a SQL Server restore or a complete database extraction. The scan found 47 `CREATE PROCEDURE` and 16 `CREATE VIEW` text definitions, including `V_Sys_Users_Detail`, but did not find a `SP_Users_LoginList` definition. The exact stored-procedure body therefore remains **Unknown**.
 - `V_Sys_Users_Detail` is a plausible source for the player fields because it joins user detail, fight, consortia, duty, password, order and VIP data and includes `IsFirst`. A query against that view filtered by username is an **Inference**, not a recovered procedure definition.
+- External version caveat: a 2015 Gunny community thread shows a patched `SP_Users_LoginList` adding an UPDATE to `Pet_Equip_Data`, using `V_Sys_Users_Detail` and `Shop_Goods` to normalize pet-equipment category mismatches. This is not proof that the DDTank41 procedure contains the same patch, but it demonstrates that this procedure may have login-time side effects. Do not replace it with a read-only SELECT until the exact procedure body is recovered. Source: https://www.clbgamesvn.com/diendan/showthread.php?t=198799 (post dated 2015-07-08).
 
 ### Nuxt migration gap
 
