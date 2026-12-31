@@ -24,6 +24,11 @@ const ciphertext = publicEncrypt({ key: publicKey, padding: constants.RSA_PKCS1_
 assert.deepEqual(decryptLegacyRsaPayload(ciphertext, imported), plaintext)
 assert.throws(() => importLegacyRsaPrivateKey('<RSAKeyValue><Modulus>bad</Modulus></RSAKeyValue>'), LegacyRsaDecryptionError)
 assert.throws(() => decryptLegacyRsaPayload(Buffer.from('invalid'), imported), LegacyRsaDecryptionError)
+const malformedBlock = Buffer.alloc(256, 0x41)
+malformedBlock[0] = 0
+malformedBlock[1] = 1
+const malformedCiphertext = publicEncrypt({ key: publicKey, padding: constants.RSA_NO_PADDING }, malformedBlock)
+assert.throws(() => decryptLegacyRsaPayload(malformedCiphertext, imported), LegacyRsaDecryptionError)
 
 console.log('PASS: .NET XML RSA private key import and PKCS#1 v1.5 decrypt')
 console.log('PASS: malformed keys and ciphertext return one generic protocol error')

@@ -596,3 +596,10 @@
 - 新增以動態產生 RSA 金鑰的端到端測試：XML 匯入、公開金鑰加密、私鑰解密、錯誤金鑰與錯誤密文。
 - 所有匯入／解密失敗對協定層統一回傳泛化錯誤，不將 OpenSSL 例外細節暴露給客戶端。
 - 目前是已測試的解密 adapter；尚未接入 TCP LOGIN dispatcher，也未完成 SQLite 帳號／角色驗證。
+
+
+## 2026-12-31 — Node 22 RSA padding相容性修正
+
+- Node 22.12 所用 OpenSSL 組態拒絕直接使用 RSA_PKCS1_PADDING 私鑰解密；CI 的實際錯誤證明不能依賴該 API。
+- 改用 OpenSSL 原生 RSA_NO_PADDING 私鑰運算，再對 PKCS#1 v1.5 type-2 編碼區塊進行全長掃描與分隔符驗證；密文長度、區塊型別、至少 8-byte padding 均有檢查。
+- 新增錯誤 padding 區塊測試。協定邊界仍只暴露同一泛化解密錯誤；尚未把此 adapter 接入網路 handler。

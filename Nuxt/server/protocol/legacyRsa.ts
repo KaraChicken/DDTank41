@@ -1,4 +1,4 @@
-import { createPrivateKey, privateDecrypt, type KeyObject, constants } from 'node:crypto'
+import { createPrivateKey, privateDecrypt, type KeyObject, constants, timingSafeEqual } from 'node:crypto'
 
 export class LegacyRsaDecryptionError extends Error {
   constructor() {
@@ -63,7 +63,33 @@ export function decryptLegacyRsaPayload(ciphertext: Buffer, privateKey: KeyObjec
     if (!Buffer.isBuffer(ciphertext) || ciphertext.length === 0 || privateKey.asymmetricKeyType !== 'rsa') {
       throw new LegacyRsaDecryptionError()
     }
-    return privateDecrypt({ key: privateKey, padding: constants.RSA_PKCS1_PADDING }, ciphertext)
+    const modulusLength = privateKey.asymmetricKeyDetails?.modulusLength
+    if (!modulusLength || ciphertext.length !== Math.ceil(modulusLength / 8)) {
+      throw new LegacyRsaDecryptionError()
+    }
+
+    // Node 22/OpenSSL builds may disable PKCS#1 v1.5 unpadding because of
+    // padding-oracle risk. Perform the raw private operation, then scan the
+    // entire encoded block before accepting its type-2 padding.
+    const encoded = privateDecrypt({ key: privateKey, padding: constants.RSA_NO_PADDING }, ciphertext)
+    if (encoded.length < 11 || !timingSafeEqual(encoded.subarray(0, 2), Buffer.from([0, 2]))) {
+      throw new LegacyRsaDecryptionError()
+    }
+
+    let separator = 0
+    let foundSeparator = 0
+    for (let index = 2; index < encoded.length; index += 1) {
+      const value = encoded[index]!
+      const isZero = ((value | -value) >>> 31) ^ 1
+      const isFirstZero = isZero & (foundSeparator ^ 1)
+      separator += isFirstZero * (index - separator)
+      foundSeparator |= isZero
+    }
+
+    if (foundSeparator !== 1 || separator < 10) {
+      throw new LegacyRsaDecryptionError()
+    }
+    return Buffer.from(encoded.subarray(separator + 1))
   } catch {
     throw new LegacyRsaDecryptionError()
   }
