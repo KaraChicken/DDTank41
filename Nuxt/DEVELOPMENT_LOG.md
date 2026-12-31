@@ -475,3 +475,12 @@
 - **已確認原因：** Node 22.12 / npm 10.9 執行 `npm ci` 時，原 `package-lock.json` 將 `cac@7.1.1`、`commander@11.1.0` 放在錯誤的 hoist 位置，無法滿足 `vite-node`、`fast-npm-meta` 與 `@bomb.sh/tab` 的依賴／peer dependency 範圍。
 - **修復方式：** 使用相同 Node/npm 版本在乾淨 GitHub Actions runner 執行 `npm install --package-lock-only` 重新產生鎖定檔；已提交更新後的 `Nuxt/package-lock.json`（30 additions / 18 deletions）。
 - **驗證狀態：** 鎖定檔重新產生成功；`npm ci`、型別檢查、服務回歸測試及 Nuxt build 尚待重新跑完，暫不宣稱通過。
+
+## 2026-12-31 — Center 玩家登入與在線狀態 TCP 垂直切片補測
+
+- 盤點目前遠端分支：僅保留 `main`、`Re-DDT`、`AI-KNOWLEDGE`、`DDT-For-JS`、`dist`；後續移植直接在 `DDT-For-JS` 進行，不建立新分支。
+- 對照舊來源 `Center.Server/ServerClient.cs`：確認 peer packet 3 為玩家登入准入回覆、4 為玩家離線批次、5 為玩家上線批次、6 為玩家狀態查詢；`LoginMgr.TryLoginPlayer`、`PlayerLogined`、`PlayerLoginOut` 為對應狀態操作。
+- 擴充 `Nuxt/scripts/test-center-tcp-server.mjs`：在已驗證 HMAC peer session 上建立測試玩家，實際送出 packet 3、5、6、4，驗證登入准入回覆、上線後查詢為 true、離線後查詢為 false，以及 query response 使用 packet header 的 clientId 表示玩家 ID。
+- GitHub Actions run [52909789600](https://github.com/KaraChicken/DDTank41/actions/runs/52909789600) 成功：Nuxt typecheck、帳號／相容 API、封包與 TCP runtime、Center HMAC／registry／TCP、Fighting queue、Road session、SQLite migration、Nuxt generate 與 dist publish 均通過；日誌明確包含新增的 Center 玩家登入與在線／離線測試通過訊息。
+- 狀態只提升為 Tested（Node integration test）。尚未完成 C# 與 Node 真實雙端互通、Center 全部 packet dispatch、玩家狀態跨多個 peer 的 fan-out 對照、WCF 完整互通及 production cutover；不標記 Verified 或 Parity accepted。
+- C# 7.3 編譯基線仍未完成：先前 PR #3 已關閉且未合併，舊服務的實際編譯驗證不能由 Nuxt CI 代替。
