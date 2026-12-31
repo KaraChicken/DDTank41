@@ -1599,3 +1599,88 @@ Security interpretation: concatenated `where` fragments and identifiers are sour
 - `Tank.Data/Tank/Data/PlayerBussiness.cs`: direct SQL paths for `Active_Number`, `Sys_Users_Texp`, `Sys_Users_Goods`, `V_Sys_Users_Detail`, `Sys_Users_Detail`, `Sys_Users_Extra`, and `Sys_Active_System_Data`.
 
 This section is source-level evidence only. No SQL backup was opened/restored, no live database was queried, and no files in `Re-DDT/main` were modified.
+
+
+## 42. Original SWF loader branch and LoginSelectList contract (2027-01-01)
+
+### Evidence baseline
+
+- SWF binary / Nuxt integration inspected from `DDT-For-JS` branch, commit `5932098275feca8c70deb800837d419ba77f7efa`.
+- C# handler and business-layer call sites inspected from the same repository branch.
+- External comparison: `Gleidisonjr/ddtank-reverse-engineering` documents a related but different DDTank version. Its `IsFirst=2` guidance is corroborative only, not a substitute for this repository's binary evidence: https://github.com/Gleidisonjr/ddtank-reverse-engineering
+
+### Confirmed SWF entry structure
+
+| File | Binary facts | Role assessment |
+|---|---|---|
+| `Loading.swf` | CWS, SWF v12, document class `Loading`, 1000×600, 25 fps, AS3 | Outer login/configuration loader. |
+| `DDT_Loading.swf` | FWS, SWF v10, document class `DDT_Loading`, 1000×600, 25 fps, AS3, 87 DoABC blocks | Main game bootstrap loaded by the outer loader. |
+| `Launcher.swf` | ZWS/LZMA, SWF v15 | Separate launcher candidate; its bytecode was not decompressed by the current audit script. |
+
+The `Loading.swf` method disassembly confirms this sequence:
+
+1. `Loading.init` reads Flash parameters `user`, `key`, `rid`, `enterCode`, `isGuest`, and `config`.
+2. It loads the supplied config XML and then the MD5 resource.
+3. The loader requests `LoginSelectList.ashx` using the configured request path and username.
+4. `__onloadSelectListComplete` parses the returned XML, examines the player list and reads `IsFirst`.
+5. The normal branch loads `DDT_Loading.swf`; registration/first-entry branches go through `RegisterLuncher`, which also loads the DDT loading binary and initializes its component environment.
+
+Therefore `Loading.swf` is not simply a redundant old preloader. It owns configuration, player-list and first-entry routing. Do not change the Nuxt default to `DDT_Loading.swf` without preserving this decision logic.
+
+The compiled `Loading` class also contains a `createLogin` method with a hard-coded test endpoint and fixed key. The currently disassembled normal path did not show a call to that method; its runtime reachability remains **Unknown**. Do not treat the embedded URL string alone as proof that the endpoint is invoked.
+
+### LoginSelectList HTTP/XML contract
+
+The original handler is `Tank.Request/LoginSelectList.ashx.cs`:
+
+- Reads `username` and `password` from the request, but the handler's player-list lookup uses the username; the password is not passed to the lookup method.
+- Calls `PlayerBussiness.GetUserLoginList(username)`.
+- Emits `text/plain` containing XML created by `FlashUtils.CreateUserLoginList`.
+- If no eligible player rows are returned, the handler emits a failure Result without Item elements.
+- Otherwise, each Item contains these attributes:
+
+```xml
+<Result value="true" message="Success!">
+  <Item
+    ID="..."
+    UserName="..."
+    NickName="..."
+    Grade="..."
+    Repute="..."
+    Sex="..."
+    WinCount="..."
+    TotalCount="..."
+    ConsortiaName="..."
+    Rename="..."
+    IsVIP="..."
+    VIPLevel="..."
+    ConsortiaRename="..."
+    EscapeCount="..."
+    IsFirst="..."
+    LastDate="..." />
+</Result>
+```
+
+The SWF explicitly reads `IsFirst` and compares it with `1`. The branch layout is consistent with `IsFirst=1` selecting the RegisterLuncher/first-entry path and a non-1 value selecting the direct DDT loading path. The external repository's `IsFirst=2` recommendation is consistent with this check, but the exact branch opcode and deployed response should still be verified before treating the value as a universal rule.
+
+### C# and SQL dependency
+
+- `Bussiness/PlayerBussiness.cs::GetUserLoginList` calls `SP_Users_LoginList` with `@UserName NVARCHAR(200)`.
+- The returned rows are mapped through `InitPlayerInfo`, which reads substantially more columns than the final XML exposes.
+- `Road.Flash/Road.Flash/FlashUtils.cs::CreateUserLoginList` projects the XML attribute subset listed above.
+- `Player34.bak` was scanned as raw bytes for embedded SQL text; this was **not** a SQL Server restore or a complete database extraction. The scan found 47 `CREATE PROCEDURE` and 16 `CREATE VIEW` text definitions, including `V_Sys_Users_Detail`, but did not find a `SP_Users_LoginList` definition. The exact stored-procedure body therefore remains **Unknown**.
+- `V_Sys_Users_Detail` is a plausible source for the player fields because it joins user detail, fight, consortia, duty, password, order and VIP data and includes `IsFirst`. A query against that view filtered by username is an **Inference**, not a recovered procedure definition.
+
+### Nuxt migration gap
+
+- `Nuxt/server/api/v1/game/launch.post.ts` performs the configured CreateLogin bridge and returns `user`, `key`, and `config` to the SWF.
+- `Nuxt/app/components/GameRuffle.vue` passes those three parameters. The original loader also reads `rid` and `enterCode`; they are not currently passed. `isGuest` is not passed either and follows the SWF's default behavior.
+- The Nuxt server has a `ServerList.ashx.ts` route, but no `LoginSelectList.ashx` compatibility route was found. The SWF still depends on the `REQUEST_PATH` in the supplied config XML to reach a legacy LoginSelectList endpoint.
+- Consequently, the current Nuxt launch endpoint does **not** make the login flow self-contained. If the legacy request service is removed, a Node-compatible LoginSelectList response must be implemented with the same XML contract and player-selection behavior.
+
+### Status
+
+- **Confirmed:** Loading → config/MD5 → LoginSelectList → IsFirst decision → DDT_Loading/RegisterLuncher.
+- **Confirmed:** C# handler XML fields and `SP_Users_LoginList` call signature.
+- **Inferred:** `V_Sys_Users_Detail` is the likely query source for the missing stored procedure.
+- **Unknown:** Exact `SP_Users_LoginList` body, deployed `IsFirst` values, runtime reachability of the embedded hard-coded `createLogin` method, and the full `Launcher.swf` bytecode.
