@@ -169,6 +169,7 @@ try {
     '0004_legacy_account_links',
     '0005_center_runtime_config',
     '0006_item_templates',
+    '0007_inventory_wire_fields',
   ])
   assert.equal(
     upgradeDb.prepare('SELECT username FROM account_users WHERE id = ?').get(existingAccount.lastInsertRowid).username,
@@ -309,6 +310,7 @@ try {
     '0004_legacy_account_links',
     '0005_center_runtime_config',
     '0006_item_templates',
+    '0007_inventory_wire_fields',
   ])
   assert.deepEqual(rollbackDb.pragma('foreign_key_check'), [])
 } finally {
