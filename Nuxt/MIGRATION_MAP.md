@@ -91,7 +91,7 @@ Nuxt/Nitro 負責 HTTP、網站與控制面；長連線遊戲協定由同一 Nod
 
 - `/lobby` 以 authenticated game character、SQLite server catalog 與既有遊戲入口組成大廳；登入／註冊後建立或遷入一個角色。
 - `/guild` 與 `/api/v1/guilds` 支援建立、搜尋、成員檢視、開放加入、封閉申請、會長審核及成員離會；公會與角色採 SQLite 關聯及交易維護。
-- `/inventory` 與 `/api/v1/inventory` 目前提供背包讀取與基本裝備狀態切換；這是新系統初步切片，**尚未達到舊版裝備欄位 parity**。舊版裝備位置以 EquipBag 的 `Place 0–30` 為裝備槽、`31+` 為背包，並依 ItemTemplate CategoryID、CanEquip、NeedLevel、有效期限及特殊戒指槽規則驗證；現有 SQLite 尚未具備完整 ItemTemplate catalog，故下一步須先盤點／匯入模板必要欄位，再實作欄位移動、互換、卸下與屬性重算。 `LoadUserItems.ashx`、`LoadUserEquip.ashx`、`ConsortiaList.ashx`、`ConsortiaUsersList.ashx` 目前提供部分相容 XML 輸出。
+- `/inventory` 與 `/api/v1/inventory` 已改為依 `game_item_templates` 驗證 `CanEquip`、`NeedLevel`、CategoryID 與有效期限，並將裝備移至舊版 EquipBag 對應位置（`Place 0–30`）、交換被取代裝備及卸下至 `31–126` 空位；`is_used` 與 `is_equipped` 已分開保存，舊 XML `IsUsed` 對應實際使用／有效期限狀態。這只覆蓋已核對的類別映射，尚未達到完整 parity：`game_item_templates` 目前沒有自動匯入舊 `Db_Produce` 模板資料，部分特殊類別（例如 31、64、70）與戒指手動槽位仍待確認，裝備屬性重算及所有背包類型的移動也尚未完成。`LoadUserItems.ashx`、`LoadUserEquip.ashx`、`ConsortiaList.ashx`、`ConsortiaUsersList.ashx` 目前提供部分相容 XML 輸出。
 - 道具／角色資料表與路由已建立，但此工作區沒有舊 SQL Server 連線或資料匯出，因此舊帳號道具、公會及角色資料尚未匯入；目前角色由舊帳號名稱建立，背包需待資料匯入或遊戲獎勵服務接通後才會有實際物品。
 
 ## 研究與安全限制
