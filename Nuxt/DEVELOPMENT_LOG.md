@@ -513,3 +513,24 @@
 ### 驗證狀態
 - GitHub Actions run `52913157205` 已因本輪測試提交啟動；待確認完整 typecheck、遊戲功能整合測試與 Nuxt build 結果後，再更新為通過或記錄具體失敗。
 - 本輪變更只處理 Nuxt 公會切片，未更動舊 C# 服務、SWF、舊 SQL Server schema 或既有部署目標。
+
+## 2026-12-31 — Inventory equipment vertical slice
+
+### Source behavior confirmed
+- `Game.Server/GameUtils/PlayerEquipInventory.cs` defines EquipBag capacity 127 with equipment slots `0–30` and normal bag slots beginning at `31`.
+- Confirmed category-to-slot rules include categories 1–9, 13–18, 27–29 and 40; categories 8/28 can occupy slots 7/8 and categories 9/29 can occupy slots 9/10. `GamePlayer.CanEquip` checks template `CanEquip` and character grade against `NeedLevel`.
+- `ItemInfo.IsValidItem` uses `IsUsed`, `BeginDate`, and `ValidDate`; `PlayerEquipInventory.UpdateChangedPlaces` binds an item and starts its validity clock when first equipped.
+- Legacy `IsUsed` and current equipped state are distinct concepts. The SQLite model now stores `is_used` separately from `is_equipped`, and legacy XML maps `IsUsed` to the former.
+
+### Implemented
+- Added migration `0006_item_templates` with a bounded `game_item_templates` catalog containing category, equip eligibility, required level, bag type, max stack, and ring metadata.
+- Updated inventory equip/unequip to use immediate transactions, validate template existence / category / equip eligibility / level / expiry, move items to legacy equipment positions, swap displaced items into the source bag slot, and return unequipped items to the first free slot in `31–126`.
+- Unsupported or ambiguous template categories are rejected instead of being assigned guessed slots.
+- Extended migration tests for fresh v6 schema and v5-to-v6 data-preserving upgrade; extended HTTP integration tests for equipment placement, unequip, cannot-equip, insufficient-level, expiry, and legacy XML `IsUsed` behavior.
+- Documented the remaining inventory parity gaps in `MIGRATION_MAP.md`.
+
+### Verification and remaining gaps
+- GitHub Actions run `52914307427` passed Nuxt/server TypeScript typecheck, authentication API test, static generation, and dist publication on code commit `cc8d2cdf8c4a2bd46e9a563912550739d12bf148`.
+- Full migration regression for the final documentation/code head is queued as run `52914547082`; do not mark the inventory integration suite passed until that run completes.
+- `game_item_templates` is intentionally not auto-seeded. The old SQL Server `Db_Produce` template export is not yet imported, so live items without a verified template row cannot be equipped.
+- Special category mappings (including 31, 64, 70), ring slot 16 manual placement, full multi-bag movement, and player-stat recomputation remain open. This slice is not yet parity accepted.
