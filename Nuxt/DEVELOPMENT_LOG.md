@@ -484,3 +484,11 @@
 - GitHub Actions run [52909789600](https://github.com/KaraChicken/DDTank41/actions/runs/52909789600) 成功：Nuxt typecheck、帳號／相容 API、封包與 TCP runtime、Center HMAC／registry／TCP、Fighting queue、Road session、SQLite migration、Nuxt generate 與 dist publish 均通過；日誌明確包含新增的 Center 玩家登入與在線／離線測試通過訊息。
 - 狀態只提升為 Tested（Node integration test）。尚未完成 C# 與 Node 真實雙端互通、Center 全部 packet dispatch、玩家狀態跨多個 peer 的 fan-out 對照、WCF 完整互通及 production cutover；不標記 Verified 或 Parity accepted。
 - C# 7.3 編譯基線仍未完成：先前 PR #3 已關閉且未合併，舊服務的實際編譯驗證不能由 Nuxt CI 代替。
+
+## 2026-12-31 — C# 7.3 編譯基線修正（驗證進行中）
+
+- 在既有 `DDT-For-JS` 直接加入 Windows MSBuild 驗證工作流 `.github/workflows/legacy-csharp-build.yml`，不建立新分支。工作流以官方 MSBuild、`LangVersion=7.3` 分別建置 Center.Service、Fighting.Service、Game.Server、Road.Service。
+- 首輪在目前主線執行時，四個服務皆因共用依賴先出現 C# 8 using declarations／recursive patterns 而停止：`Game.Base/ResourceUtil.cs`、`SqlDataProvider/DAL/SqlHelper.cs`、`SqlHelperParameterCache.cs`、`ItemInfo.cs`、`QuestDataInfo.cs`。MSBuild 同時回報 System.Data x86 與 MSIL 的架構警告；此警告與語言版本錯誤分開追蹤。
+- 將既有 PR #3 中可追溯的 C# 7.3 語法修正直接整併至目前分支，涵蓋 Bussiness、Center.Server、Game.Base、SqlDataProvider 共 20 個檔案；主要將 using declarations 改為等價的 using statements、將 switch expressions 改為 switch statements，保留原本分支、回傳值與資源釋放作用域。
+- 另修正 Game.Logic 的 C# 8 using declarations 與 switch expressions，涵蓋 BallMgr、CardBuffMgr、PveInfoMgr、MissionInfoMgr、NPCInfoMgr、BaseGame、PVEGame、ExerciseMgr。
+- 最新四服務 Windows MSBuild 驗證 run `52910636311` 已啟動，結果尚未完成；因此目前只記錄為修正已提交、編譯驗證進行中，不宣稱 C# 7.3 基線已通過。後續以該 run 的實際錯誤繼續逐責任區修正，並逐項檢查資源生命週期與既有行為。
