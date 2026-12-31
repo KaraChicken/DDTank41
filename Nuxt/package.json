@@ -27,7 +27,11 @@
     "test:center-players": "node --experimental-strip-types scripts/test-center-player-registry.mjs",
     "test:client-requests": "node --experimental-strip-types scripts/test-client-requests.mjs",
     "test:legacy-login": "node --experimental-strip-types scripts/test-legacy-login.mjs",
-    "test:legacy-rsa": "node --experimental-strip-types scripts/test-legacy-rsa.mjs"
+    "test:legacy-rsa": "node --experimental-strip-types scripts/test-legacy-rsa.mjs",
+    "predev": "node scripts/copy-flash-assets.mjs",
+    "prebuild": "node scripts/copy-flash-assets.mjs",
+    "pregenerate": "node scripts/copy-flash-assets.mjs",
+    "predev:codespaces": "node scripts/copy-flash-assets.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
