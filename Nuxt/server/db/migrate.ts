@@ -4,8 +4,9 @@ import { migration as accountsMigration } from './migrations/0002_accounts.ts'
 import { migration as gameplayMigration } from './migrations/0003_lobby_guild_inventory.ts'
 import { migration as legacyAccountLinksMigration } from './migrations/0004_legacy_account_links.ts'
 import { migration as centerRuntimeConfigMigration } from './migrations/0005_center_runtime_config.ts'
+import { migration as itemTemplatesMigration } from './migrations/0006_item_templates.ts'
 
-const migrations = [initialMigration, accountsMigration, gameplayMigration, legacyAccountLinksMigration, centerRuntimeConfigMigration]
+const migrations = [initialMigration, accountsMigration, gameplayMigration, legacyAccountLinksMigration, centerRuntimeConfigMigration, itemTemplatesMigration]
 
 export function runMigrations(db: Database.Database): void {
   db.exec(`
