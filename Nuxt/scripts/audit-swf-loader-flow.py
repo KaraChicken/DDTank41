@@ -256,36 +256,164 @@ for b in range(body_count):
             if midx == method_idx:
                 trait_names.append(f"{cname}::{tname}")
     
-    # Let's inspect __onConfigLoadComplete or init or createLogin
-    label = "/".join(trait_names) if trait_names else m_name
-    if any(k in label.lower() for k in ['config', 'init', 'select', 'login', 'load']):
-        print(f"\n=== Method {method_idx}: {label} (len={code_len}) ===")
-        # Disassemble basic instructions
-        cp = 0
-        while cp < min(code_len, 200):
-            op = code[cp]
+    def read_s24(code, index):
+    value = code[index] | (code[index + 1] << 8) | (code[index + 2] << 16)
+    if value & 0x800000:
+        value -= 0x1000000
+    return value, index + 3
+
+def disassemble_method(code):
+    instructions = []
+    cp = 0
+    one_u30 = {
+        0x04, 0x05, 0x06, 0x25, 0x2C, 0x2D, 0x2E, 0x2F, 0x31,
+        0x40, 0x41, 0x42, 0x49, 0x53, 0x55, 0x56, 0x58, 0x59, 0x5A,
+        0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x66, 0x67, 0x68,
+        0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F, 0x80, 0x86,
+        0xB2, 0xC2, 0xC3, 0xF0, 0xF1, 0xF2
+    }
+    two_u30 = {0x32, 0x43, 0x44, 0x45, 0x46, 0x4A, 0x4C, 0x4D, 0x4E, 0x4F}
+    property_ops = {0x04, 0x05, 0x5D, 0x5E, 0x5F, 0x60, 0x61, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F}
+    call_ops = {0x43, 0x44, 0x45, 0x46, 0x4A, 0x4C, 0x4D, 0x4E, 0x4F}
+
+    while cp < len(code):
+        start = cp
+        op = code[cp]
+        cp += 1
+        description = None
+
+        if op == 0x2C: # pushstring
+            index, cp = read_u30(code, cp)
+            value = strings[index] if index < len(strings) else f"str_{index}"
+            description = f"pushstring '{value}'"
+        elif op in property_ops:
+            index, cp = read_u30(code, cp)
+            value = multinames[index] if index < len(multinames) else f"multi_{index}"
+            names = {
+                0x04: "getsuper", 0x05: "setsuper", 0x5D: "findpropstrict",
+                0x5E: "findproperty", 0x5F: "finddef", 0x60: "getlex",
+                0x61: "setproperty", 0x66: "getproperty", 0x67: "getouterscope",
+                0x68: "initproperty", 0x69: "getsuper", 0x6A: "deleteproperty",
+                0x6B: "setsuper", 0x6C: "getslot", 0x6D: "setslot",
+                0x6E: "getglobalslot", 0x6F: "setglobalslot"
+            }
+            description = f"{names[op]} {value}"
+        elif op in call_ops:
+            index, cp = read_u30(code, cp)
+            argc, cp = read_u30(code, cp)
+            value = multinames[index] if index < len(multinames) else f"multi_{index}"
+            names = {
+                0x43: "callmethod", 0x44: "callstatic", 0x45: "callsuper",
+                0x46: "callproperty", 0x4A: "constructprop",
+                0x4C: "callproplex", 0x4D: "callinterface",
+                0x4E: "callsupervoid", 0x4F: "callpropvoid"
+            }
+            description = f"{names[op]} {value}(argc={argc})"
+        elif op in one_u30:
+            operand, cp = read_u30(code, cp)
+            names = {
+                0x06: "dxns", 0x25: "pushshort", 0x2D: "pushint",
+                0x2E: "pushuint", 0x2F: "pushdouble", 0x31: "pushnamespace",
+                0x40: "newfunction", 0x41: "call", 0x42: "construct",
+                0x49: "constructsuper", 0x53: "applytype", 0x55: "newobject",
+                0x56: "newarray", 0x58: "newclass", 0x59: "getdescendants",
+                0x5A: "newcatch", 0x62: "getlocal", 0x63: "setlocal",
+                0x80: "coerce", 0x86: "astype", 0xB2: "istype",
+                0xC2: "inclocal_i", 0xC3: "declocal_i",
+                0xF0: "debugline", 0xF1: "debugfile", 0xF2: "bkptline"
+            }
+            if op in names:
+                description = f"{names[op]} {operand}"
+        elif op in two_u30:
+            first, cp = read_u30(code, cp)
+            second, cp = read_u30(code, cp)
+            description = f"operands {first}, {second}" if op not in call_ops else description
+        elif op == 0x24: # pushbyte
+            value = code[cp]
             cp += 1
-            if op == 0x2C: # pushstring
-                sidx, cp = read_u30(code, cp)
-                sval = strings[sidx] if sidx < len(strings) else f"str_{sidx}"
-                print(f"  [{cp-2:4d}] pushstring '{sval}'")
-            elif op in (0x66, 0x60): # getproperty, getlex
-                midx, cp = read_u30(code, cp)
-                mval = multinames[midx] if midx < len(multinames) else f"multi_{midx}"
-                print(f"  [{cp-2:4d}] {'getproperty' if op == 0x66 else 'getlex'} {mval}")
-            elif op in (0x68, 0x61): # initproperty, setproperty
-                midx, cp = read_u30(code, cp)
-                mval = multinames[midx] if midx < len(multinames) else f"multi_{midx}"
-                print(f"  [{cp-2:4d}] {'setproperty' if op == 0x61 else 'initproperty'} {mval}")
-            elif op in (0x46, 0x4F): # callproperty, callpropvoid
-                midx, cp = read_u30(code, cp)
-                argc, cp = read_u30(code, cp)
-                mval = multinames[midx] if midx < len(multinames) else f"multi_{midx}"
-                print(f"  [{cp-3:4d}] {'callproperty' if op == 0x46 else 'callpropvoid'} {mval}(argc={argc})")
-            elif op == 0x5D: # findpropstrict
-                midx, cp = read_u30(code, cp)
-                mval = multinames[midx] if midx < len(multinames) else f"multi_{midx}"
-                print(f"  [{cp-2:4d}] findpropstrict {mval}")
-            elif op == 0x47: # returnvoid
-                print(f"  [{cp-1:4d}] returnvoid")
-                break
+            description = f"pushbyte {value}"
+        elif op == 0x65: # getscopeobject
+            value = code[cp]
+            cp += 1
+            description = f"getscopeobject {value}"
+        elif op in range(0x0C, 0x1B): # conditional branches and jump
+            displacement, cp = read_s24(code, cp)
+            description = f"branch {displacement}"
+        elif op == 0x1B: # lookupswitch
+            default, cp = read_s24(code, cp)
+            case_count, cp = read_u30(code, cp)
+            cp += (case_count + 1) * 3
+            description = f"lookupswitch cases={case_count} default={default}"
+        elif op == 0x32: # hasnext2
+            first, cp = read_u30(code, cp)
+            second, cp = read_u30(code, cp)
+            description = f"hasnext2 {first}, {second}"
+        elif op == 0xEF: # debug
+            debug_type = code[cp]
+            cp += 1
+            index, cp = read_u30(code, cp)
+            register = code[cp]
+            cp += 1
+            extra, cp = read_u30(code, cp)
+            description = f"debug type={debug_type} index={index} reg={register} extra={extra}"
+        elif op in (0x47, 0x48):
+            description = "returnvoid" if op == 0x47 else "returnvalue"
+        elif op in (0x10, 0x11, 0x12):
+            description = {0x10: "jump", 0x11: "iftrue", 0x12: "iffalse"}[op]
+        elif op in (0x1C, 0x1D, 0x20, 0x21, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B,
+                    0x30, 0x57, 0x64, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75,
+                    0x76, 0x77, 0x78, 0x82, 0x83, 0x87, 0x89, 0x90, 0x91,
+                    0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0xA0, 0xA1, 0xA2,
+                    0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB,
+                    0xAC, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB3, 0xC4, 0xC5,
+                    0xC6, 0xC7, 0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6,
+                    0xD7, 0xF3):
+            pass
+        else:
+            instructions.append((start, f"UNKNOWN_OPCODE_0x{op:02x}"))
+            break
+
+        if description:
+            instructions.append((start, description))
+
+    return instructions
+
+for b in range(body_count):
+    method_idx, pos = read_u30(abc_data, pos)
+    max_stack, pos = read_u30(abc_data, pos)
+    local_count, pos = read_u30(abc_data, pos)
+    init_scope_depth, pos = read_u30(abc_data, pos)
+    max_scope_depth, pos = read_u30(abc_data, pos)
+    code_len, pos = read_u30(abc_data, pos)
+    code = abc_data[pos:pos+code_len]
+    pos += code_len
+    exc_count, pos = read_u30(abc_data, pos)
+    for _ in range(exc_count):
+        _, pos = read_u30(abc_data, pos)
+        _, pos = read_u30(abc_data, pos)
+        _, pos = read_u30(abc_data, pos)
+        _, pos = read_u30(abc_data, pos)
+        _, pos = read_u30(abc_data, pos)
+    body_traits, pos = read_traits(pos)
+
+    m_name = methods[method_idx] if method_idx < len(methods) else f"m_{method_idx}"
+    trait_names = []
+    for cname, iinit, traits in instance_traits:
+        if iinit == method_idx:
+            trait_names.append(f"{cname}::constructor")
+        for tname, midx in traits:
+            if midx == method_idx:
+                trait_names.append(f"{cname}::{tname}")
+
+    label = "/".join(trait_names) if trait_names else m_name
+    instructions = disassemble_method(code)
+    relevant = any(key in label.lower() for key in ['config', 'init', 'select', 'login', 'load', 'create'])
+    relevant = relevant or any(any(term in instruction.lower() for term in [
+        'createlogin', 'loginselectlist', 'ddt_loading', 'normalluncher',
+        'registerluncher', 'lunch('
+    ]) for _, instruction in instructions)
+
+    if relevant:
+        print(f"\n=== Method {method_idx}: {label} (len={code_len}) ===")
+        for instruction_offset, instruction in instructions:
+            print(f"  [{instruction_offset:4d}] {instruction}")
