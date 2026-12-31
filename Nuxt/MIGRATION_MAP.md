@@ -12,6 +12,10 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 4. **以 SQLite 作為統一持久化資料庫**：資料存取集中在後端 repository／資料存取層。舊 SQL Server schema、Stored Procedure 與資料只作為業務語意及相容性證據，不直接照搬成新 schema。
 5. **以端到端測試驗證**：涵蓋 API 契約、權限、交易一致性、併發、資料遷移、備份還原及前端實際操作。
 
+## 移植節奏調整（2026-12-31）
+
+採用新舊系統並行、按垂直功能切片移植。舊 C# 服務的完整 C# 7.3 編譯與 Target Framework 統一不再是 Nuxt/Node 移植的前置條件；保留舊服務作為尚未替換模組的相容提供者。每個切片需獨立盤點 caller、資料契約、授權、交易、副作用與失敗行為，完成 TypeScript 實作及可重現測試後，才可切換該切片流量。舊 C# 編譯驗證繼續作為維護工作，但不阻塞沒有該依賴的新切片。
+
 ## 遊戲本體與平台邊界
 
 - 原有 SWF 遊戲本體不重構、不改寫成 Vue／Nuxt 遊戲邏輯。
@@ -87,7 +91,7 @@ Nuxt/Nitro 負責 HTTP、網站與控制面；長連線遊戲協定由同一 Nod
 
 - `/lobby` 以 authenticated game character、SQLite server catalog 與既有遊戲入口組成大廳；登入／註冊後建立或遷入一個角色。
 - `/guild` 與 `/api/v1/guilds` 支援建立、搜尋、成員檢視、開放加入、封閉申請、會長審核及成員離會；公會與角色採 SQLite 關聯及交易維護。
-- `/inventory` 與 `/api/v1/inventory` 支援背包讀取、裝備與卸下；`LoadUserItems.ashx`、`LoadUserEquip.ashx`、`ConsortiaList.ashx`、`ConsortiaUsersList.ashx` 保留相容 XML 輸出。
+- `/inventory` 與 `/api/v1/inventory` 目前提供背包讀取與基本裝備狀態切換；這是新系統初步切片，**尚未達到舊版裝備欄位 parity**。舊版裝備位置以 EquipBag 的 `Place 0–30` 為裝備槽、`31+` 為背包，並依 ItemTemplate CategoryID、CanEquip、NeedLevel、有效期限及特殊戒指槽規則驗證；現有 SQLite 尚未具備完整 ItemTemplate catalog，故下一步須先盤點／匯入模板必要欄位，再實作欄位移動、互換、卸下與屬性重算。 `LoadUserItems.ashx`、`LoadUserEquip.ashx`、`ConsortiaList.ashx`、`ConsortiaUsersList.ashx` 目前提供部分相容 XML 輸出。
 - 道具／角色資料表與路由已建立，但此工作區沒有舊 SQL Server 連線或資料匯出，因此舊帳號道具、公會及角色資料尚未匯入；目前角色由舊帳號名稱建立，背包需待資料匯入或遊戲獎勵服務接通後才會有實際物品。
 
 ## 研究與安全限制
