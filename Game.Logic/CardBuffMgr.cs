@@ -60,8 +60,10 @@ namespace Game.Logic.Game.Logic
 
         public static CardBuffInfo[] LoadCardBuffDb()
         {
-			using ProduceBussiness pb = new ProduceBussiness();
-			return pb.GetAllCardBuff();
+			using (ProduceBussiness pb = new ProduceBussiness())
+			{
+				return pb.GetAllCardBuff();
+			}
         }
 
         public static Dictionary<int, List<CardBuffInfo>> LoadCardBuffs(CardBuffInfo[] cardBuffs)
@@ -133,8 +135,10 @@ namespace Game.Logic.Game.Logic
 
         public static CardGroupInfo[] LoadCardGroupDb()
         {
-			using ProduceBussiness pb = new ProduceBussiness();
-			return pb.GetAllCardGroup();
+			using (ProduceBussiness pb = new ProduceBussiness())
+			{
+				return pb.GetAllCardGroup();
+			}
         }
 
         public static Dictionary<int, List<CardGroupInfo>> LoadCardGroups(CardGroupInfo[] cardGroups)
