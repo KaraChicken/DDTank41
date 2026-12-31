@@ -73,6 +73,7 @@ assert.match(equippedXml.raw.toString('utf8'), /<Item[^>]*IsUsed="true"[^>]*Item
 const itemsXml = await request('/LoadUserItems.ashx', { cookie: owner.cookie })
 assert.equal(itemsXml.response.status, 200)
 assert.match(itemsXml.raw.toString('utf8'), /<Item[^>]*TemplateID="701"/)
+assert.match(itemsXml.raw.toString('utf8'), /<Item[^>]*IsUsed="true"[^>]*TemplateID="701"/, 'Legacy IsUsed reflects item validity state, not equipped state')
 
 const unequip = await request(`/api/v1/inventory/${itemId}/equip`, { method: 'POST', body: { equipped: false }, cookie: owner.cookie })
 assert.equal(unequip.response.status, 200, 'Unequip an owned item')
