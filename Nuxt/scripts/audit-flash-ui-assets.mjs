@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inflateRawSync } from 'node:zlib'
@@ -8,6 +8,12 @@ const repositoryRoot = resolve(scriptDirectory, '..', '..')
 const flashRoot = resolve(repositoryRoot, 'Source Flash', 'FlashSV1')
 const archivePath = join(flashRoot, 'ui', 'vietnam', 'xml', 'xml.png')
 const archive = readFileSync(archivePath)
+const vietnamSwfDirectory = join(flashRoot, 'ui', 'vietnam', 'swf')
+const vietnamSwfNames = new Map(
+  readdirSync(vietnamSwfDirectory, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => [entry.name.toLowerCase(), entry.name]),
+)
 
 function crc32(buffer) {
   let crc = 0xffffffff
@@ -70,7 +76,7 @@ function readZipEntries(buffer) {
       throw new Error('ZIP integrity check failed for ' + name + '.')
     }
 
-    entries.push({ name, data })
+    entries.push({ name, data, text: data.toString('utf8') })
   }
 
   return entries
@@ -85,41 +91,79 @@ function resolveAssetPath(source) {
   return { exists: existsSync(candidate), path: candidate }
 }
 
+function findVietnamCandidate(source) {
+  const match = source.match(/^ui\/[^/]+\/swf\/(.+)$/i)
+  if (!match) return null
+  const actualName = vietnamSwfNames.get(match[1].split('/').pop().toLowerCase())
+  return actualName ? 'ui/vietnam/swf/' + actualName : null
+}
+
+function extractMethodBody(source, marker) {
+  const start = source.indexOf(marker)
+  if (start < 0) return ''
+  const open = source.indexOf('{', start)
+  if (open < 0) return ''
+  let depth = 0
+  for (let index = open; index < source.length; index++) {
+    if (source[index] === '{') depth++
+    else if (source[index] === '}' && --depth === 0) return source.slice(open + 1, index)
+  }
+  throw new Error('Unclosed method body for ' + marker + '.')
+}
+
+function extractModuleConstants(source) {
+  const constants = new Map()
+  for (const match of source.matchAll(/public\s+static\s+const\s+(\w+):String\s*=\s*["']([^"']+)["']/g)) {
+    constants.set(match[1], match[2])
+  }
+  return constants
+}
+
+function extractModules(methodBody, constants, referencesByXml) {
+  const modules = []
+  const seen = new Set()
+  const pattern = /(?:this\.addUIModlue|UIModuleLoader\.Instance\.addUIModlue)\(UIModuleTypes\.(\w+)\)/g
+
+  for (const match of methodBody.matchAll(pattern)) {
+    const constant = match[1]
+    if (seen.has(constant)) continue
+    seen.add(constant)
+    const name = constants.get(constant) || null
+    const xmlName = name ? name.toLowerCase() + '.xml' : null
+    const reference = xmlName ? referencesByXml.get(xmlName) : null
+    modules.push({
+      constant,
+      module: name,
+      xml: reference?.xml || null,
+      source: reference?.source || null,
+      exists: reference?.exists ?? false,
+      candidatePath: reference?.candidatePath || null,
+    })
+  }
+
+  return modules
+}
+
 const entries = readZipEntries(archive)
 const activeXmlEntries = entries.filter((entry) => entry.name.toLowerCase().endsWith('.xml') && !entry.name.toLowerCase().endsWith('.bak'))
 const backupEntries = entries.filter((entry) => entry.name.toLowerCase().endsWith('.bak'))
 const references = []
 
 for (const entry of activeXmlEntries) {
-  const xml = entry.data.toString('utf8')
-  for (const match of xml.matchAll(/\bsource\s*=\s*["']([^"']+)["']/gi)) {
+  for (const match of entry.text.matchAll(/\bsource\s*=\s*["']([^"']+)["']/gi)) {
     const source = match[1]
     const exact = resolveAssetPath(source)
-    let suggestedPath = null
-
-    if (!exact.exists && !exact.unsafe) {
-      const languageAsset = source.match(/^ui\/(?:spain|zh_cn)\/swf\/(.+)$/i)
-      if (languageAsset) {
-        const alternative = resolveAssetPath('ui/vietnam/swf/' + languageAsset[1])
-        if (alternative.exists) suggestedPath = relative(flashRoot, alternative.path).split(sep).join('/')
-      }
-
-      if (!suggestedPath && source.toLowerCase().endsWith('.swf')) {
-        const rootAlternative = resolveAssetPath(source.split('/').pop())
-        if (rootAlternative.exists) suggestedPath = relative(flashRoot, rootAlternative.path).split(sep).join('/')
-      }
-    }
-
     references.push({
       xml: entry.name,
       source,
       exists: exact.exists,
       unsafe: Boolean(exact.unsafe),
-      suggestedPath,
+      candidatePath: !exact.exists && !exact.unsafe ? findVietnamCandidate(source) : null,
     })
   }
 }
 
+const referencesByXml = new Map(references.map((reference) => [reference.xml.toLowerCase(), reference]))
 const folderCounts = {}
 for (const reference of references) {
   const folder = reference.source.split('/').slice(0, 2).join('/')
@@ -127,6 +171,12 @@ for (const reference of references) {
 }
 
 const missing = references.filter((reference) => !reference.exists)
+const moduleTypesSource = readFileSync(join(repositoryRoot, 'Source Flash', 'src', 'ddt', 'data', 'UIModuleTypes.as'), 'utf8')
+const startupSource = readFileSync(join(repositoryRoot, 'Source Flash', 'src', 'ddt', 'loader', 'StartupResourceLoader.as'), 'utf8')
+const moduleConstants = extractModuleConstants(moduleTypesSource)
+const startupModules = extractModules(extractMethodBody(startupSource, 'private function loadUIModule()'), moduleConstants, referencesByXml)
+const deferredModules = extractModules(extractMethodBody(startupSource, 'public function addNotStartupNeededResource()'), moduleConstants, referencesByXml)
+
 const report = {
   archive: relative(repositoryRoot, archivePath).split(sep).join('/'),
   archiveEntries: entries.length,
@@ -136,8 +186,12 @@ const report = {
   sourceFolderCounts: folderCounts,
   exactPathMatches: references.length - missing.length,
   exactPathMissing: missing.length,
-  repairableByExistingAsset: missing.filter((reference) => reference.suggestedPath).length,
-  unresolved: missing.filter((reference) => !reference.suggestedPath).length,
+  candidateVietnamAssetMatches: missing.filter((reference) => reference.candidatePath).length,
+  unresolved: missing.filter((reference) => !reference.candidatePath).length,
+  startupModuleCount: startupModules.length,
+  startupModules,
+  deferredModuleCount: deferredModules.length,
+  deferredModules,
   missingReferences: missing,
 }
 
