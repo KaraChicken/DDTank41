@@ -496,3 +496,20 @@
 - **後續編譯結果更新：** run `52910636311` 顯示 Center 與 Fighting 成功；Game.Server 編譯仍有 79 個 C# 錯誤，集中於 41 個檔案（69 個 using declarations、8 個 recursive patterns、1 個 coalescing assignment、1 個 CS0136 區域變數遮蔽）。Road 因依賴 Game.Server 而失敗。
 - **已處理 GamePlayer 核心區：** 將 `GamePlayer.cs` 內 10 個 using declarations 轉成明確 using statements，將 3 個 switch expressions 改為 C# 7.3 switch／條件判斷；資源作用域維持原方法或原 if 區塊邊界，提早 return 仍會透過 using 正常 Dispose。另確認轉換後該檔不再含 using declarations 或 switch expressions。
 - **驗證狀態更新：** 最新 run `52911176920` 正在對目前 `DDT-For-JS` 重新建置四個服務；GamePlayer 變更是否通過尚待結果。下一個待處理責任區為 GameServer 啟動／連線管理、TaskScheduler 與 EventCondition，之後再分別處理 Managers、GameUtils、Packets/Client、Consortia/Handle。
+
+## 2026-12-31 — Nuxt 公會功能垂直切片補強
+
+### 本輪移植方向
+- 移植策略調整為新舊系統並行、按功能垂直切片推進；不再要求四個舊 C# 服務全部通過 C# 7.3 才能繼續 Nuxt 開發。
+- 舊 C# 專案仍作為業務規則、封包與資料語意的參考實作；只有在某個移植切片確實需要舊服務時，才要求該責任區具備可執行／可驗證的相容性。
+
+### 已完成實作
+- 公會加入／申請 API 改為 SQLite immediate transaction，將角色是否已有公會、目標公會是否存在、人數上限與加入／申請寫入放進同一交易，避免併發請求在檢查與寫入之間產生狀態競爭。
+- 會長審核 API 改為交易內重新驗證會長身分、申請狀態、目標角色會員狀態與人數上限；若申請人已加入其他公會，將該筆申請結束為拒絕，避免重複會員關係。
+- 公會頁新增會長專用的入會申請清單與核准／拒絕操作，接通既有 applications GET 與 review POST API。
+- 擴充遊戲功能整合測試：覆蓋拒絕申請、待審核清單清除與公會人數上限。
+- 將 Migration regression workflow 的 push 觸發分支改為 DDT-For-JS，讓主開發分支直接提交 Nuxt 變更時也執行 typecheck、功能測試與 Nuxt build。
+
+### 驗證狀態
+- GitHub Actions run `52913157205` 已因本輪測試提交啟動；待確認完整 typecheck、遊戲功能整合測試與 Nuxt build 結果後，再更新為通過或記錄具體失敗。
+- 本輪變更只處理 Nuxt 公會切片，未更動舊 C# 服務、SWF、舊 SQL Server schema 或既有部署目標。
