@@ -603,3 +603,10 @@
 - Node 22.12 所用 OpenSSL 組態拒絕直接使用 RSA_PKCS1_PADDING 私鑰解密；CI 的實際錯誤證明不能依賴該 API。
 - 改用 OpenSSL 原生 RSA_NO_PADDING 私鑰運算，再對 PKCS#1 v1.5 type-2 編碼區塊進行全長掃描與分隔符驗證；密文長度、區塊型別、至少 8-byte padding 均有檢查。
 - 新增錯誤 padding 區塊測試。協定邊界仍只暴露同一泛化解密錯誤；尚未把此 adapter 接入網路 handler。
+
+
+## 2026-12-31 — SWF 加密登入金鑰切換驗證
+
+- 依 ByteSocket 原始碼確認：SWF TCP 連線預設即使用加密，LOGIN 封包先使用固定預設 key；送出 LOGIN 後才切換至 RSA 明文內的 8-byte session key。
+- 新增雙端 codec 測試，驗證預設 key 解出 LOGIN、雙端切換 session key 後可正確交換加密遊戲封包與登入回應。
+- 此測試補足 RSA 明文解碼之外的協定狀態轉換；仍不代表已完成 GamePlayer.LoadFromDatabase 或完整登入後初始化封包序列。
