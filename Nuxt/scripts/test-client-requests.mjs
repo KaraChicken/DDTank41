@@ -32,10 +32,18 @@ assert.deepEqual(decodeGuildCommandRequest(Buffer.concat([int(4), int(99)])), { 
 assert.deepEqual(decodeGuildCommandRequest(Buffer.concat([int(5), int(99)])), { subCommand: 5, applicantPlayerId: 99 })
 
 assert.throws(() => decodeMoveGoodsRequest(Buffer.from([0, 0])), ClientRequestProtocolError)
-assert.throws(() => decodeMoveGoodsRequest(Buffer.concat([byte(0), int(1), byte(0), int(2), int(-1), byte(0)])), ClientRequestProtocolError)
-assert.throws(() => decodeEquipmentListRequest(byte(2)), ClientRequestProtocolError)
+assert.equal(
+  decodeMoveGoodsRequest(Buffer.concat([byte(0), int(1), byte(0), int(2), int(-1), byte(0)])).count,
+  -1,
+  'preserve negative count for the original handler disconnect policy',
+)
+assert.deepEqual(
+  decodeEquipmentListRequest(Buffer.concat([byte(2), int(1234)])),
+  { byPlayerId: true, playerId: 1234 },
+  'Flash ByteArray.readBoolean treats any non-zero byte as true',
+)
 assert.throws(() => decodeGuildCommandRequest(Buffer.concat([int(1), int(0)])), ClientRequestProtocolError)
 assert.throws(() => decodeUnchainEquipmentRequest(Buffer.concat([int(1), byte(0)])), ClientRequestProtocolError)
 
 console.log('PASS: SWF inventory, equipment-view and guild-application request payload decoding')
-console.log('PASS: truncation, invalid booleans, invalid values and trailing-byte rejection')
+console.log('PASS: truncation, unsupported subcommands and trailing-byte rejection')\nconsole.log('PASS: Flash boolean and legacy negative-count semantics preserved')
