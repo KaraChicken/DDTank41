@@ -18,7 +18,10 @@
 | SWF 二進位格式 | 已確認 | `Loading.swf` 為 CWS、SWF version 12；`DDT_Loading.swf` 為 FWS、version 10；`Launcher.swf` 為 ZWS、version 15。三者不是同一份檔案的不同命名。 |
 | Nuxt 預設入口 | 已確認（設定預設值） | `launch.post.ts` 在未設定 `gameSwfUrl` 時，回傳 baseURL 下的 `/flash/Loading.swf`；若部署設定覆寫 `gameSwfUrl`，實際入口會不同。 |
 | Nuxt SWF 資產發佈 | 已補上建置步驟（尚待執行驗證） | 原先 Git tree 沒有 `Nuxt/public/flash/`，但 API 預設指向該路徑。新增 `scripts/copy-flash-assets.mjs`，並掛入 `predev`、`predev:codespaces`、`prebuild`、`pregenerate`，將原始 Flash 資產複製到 Nuxt public。腳本排除含 localhost 的根 `config.xml` 及 `.bak`。尚未在完整 checkout 執行 build 驗證。 |
-| 三個入口 SWF 的關係 | 未知 | 三個檔案的格式與版本已確認，但尚未解析 ABC／符號及實際載入鏈，不能推定彼此關係。 |
+| DDT_Loading 內部啟動符號 | 已確認（字串／ABC 常數池層） | `DDT_Loading.swf` 內含 `DDT_Loading`、`NormalLuncher`、`Loading` 等類別名稱；`NormalLuncher` 的常數含 `DDT_CLASS_PATH=ddt.DDT`、`StartupLoaderClass=ddt.loader.StartupResourceLoader`，並出現 `getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch` 等符號。尚未完成 ABC 指令級反組譯。 |
+| Loading 階段依賴 | 已確認（字串／ABC 常數池層） | `DDT_Loading.swf` 中 `Loading` 類別常數包含 `config.xml`、`md5.xml`、`LoginSelectList.ashx`、`CreateLogin.aspx`、`DDT_Loading.swf`。這確認載入器程式包含這些依賴名稱，但具體分支及呼叫順序仍需反組譯。 |
+| Loader 原始碼 | 缺失 | SWF 內嵌來源路徑指出 `Loading.as`、`DDT_Loading.as`、`NormalLuncher.as`；目前 repo 找不到這三個檔案，只有部分編譯後 SWF 與 `Source Flash/src` 類別。 |
+| 三個入口 SWF 的關係 | 部分確認／仍有未知 | `Loading.swf` 是 Nuxt 預設入口；`DDT_Loading.swf` 的內嵌符號包含核心 DDT 啟動器線索。`Launcher.swf` 與這條鏈的關係仍未知。 |
 
 ## 已追出的啟動流程
 
@@ -48,18 +51,29 @@
 - 腳本排除根目錄 `config.xml`、`config.xml.bak` 及 `.bak` 檔案，避免把帶有 localhost 的舊設定當成正式遊戲設定。正式設定仍須由 `NUXT_GAME_CONFIG_URL` 提供。
 - 變更已提交，但尚未在完整工作目錄執行 `npm run build`／`npm run generate`；因此目前狀態是「程式碼已補，執行驗證待做」，不是已證明部署成功。
 
+## 編譯後 Loader 的反向追查
+
+對 `DDT_Loading.swf`（FWS v10）直接檢查二進位中的可讀字串及 ActionScript ABC 常數池，得到以下可重現線索：
+
+- 內含類別名稱 `DDT_Loading`、`NormalLuncher` 與 `Loading`，並保留對應原始檔路徑字串 `DDT_Loading.as`、`NormalLuncher.as`、`Loading.as`。
+- `NormalLuncher` 的常數包含 `DDT_CLASS_PATH`、`ddt.DDT`、`StartupLoaderClass`、`ddt.loader.StartupResourceLoader`、`getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch`、`loadCore`、`__onloadCoreComplete`、`__onStartupComplete`。
+- `Loading` 類別的常數包含 `config.xml`、`md5.xml`、`LoginSelectList.ashx`、`CreateLogin.aspx`、`DDT_Loading.swf`、`RegisterLuncher` 及 `login` 相關符號。
+
+這些證據顯示 `DDT_Loading.swf` 包含舊版啟動／登入載入程式，並透過反射建立 `ddt.DDT` 的路徑。現階段只完成二進位字串與常數池線索盤點，還沒有解碼 ABC method body，所以不把它描述成完整、已驗證的呼叫順序。
+
 ## 編譯入口缺口
 
 - `Source Flash/.actionScriptProperties`：`mainApplicationPath="Source Flash.as"`，且 applications 節點也指向 `Source Flash.as`。
 - 目前 `Source Flash/` 根目錄沒有 `Source Flash.as`。
 - `Source Flash/asconfig.json`：`type="lib"`，輸出 `bin/Source Flash.swc`，其設定是 library build，不是產生入口 SWF。
+- SWF 內嵌來源路徑還指出 `Loading.as`、`DDT_Loading.as`、`NormalLuncher.as`；目前 tree 找不到這些來源檔。這代表缺失的不只是根目錄 application document class，loader 專案本身的原始碼也沒有完整納入。
 - 二進位檔頭已直接檢查：`Loading.swf` 是 CWS version 12（檔案 188,475 bytes，宣告解壓長度 201,294）；`DDT_Loading.swf` 是 FWS version 10（1,037,625 bytes）；`Launcher.swf` 是 ZWS version 15（1,338,123 bytes）。這些是實際檔頭資料，不是依副檔名推斷。
 - 因此現有原始碼資料夾雖包含大量 AS 類別，卻缺少目前專案設定指向的 application document class。三個已提交 SWF 的文件類別與啟動關係仍需從二進位 SWF 的 ABC tag／符號及載入器引用追出；不能將 `ddt.DDT` 直接當成 document class。
 
 ## 下一步核查
 
 1. 解壓 `ui/vietnam/xml/xml.png`，抽取 101 個 XML 項目，先比對 ZIP 內 `loading.xml` 與獨立檔案，再全面核對每個 `source` 路徑及對應 SWF 是否存在。
-2. 解析 `Loading.swf`、`DDT_Loading.swf`、`Launcher.swf` 的 SWF tag、ABC bytecode、document class 與彼此載入關係，確認正式入口。
+2. 對 `DDT_Loading.swf` 的 ABC method body 做指令級反組譯，還原 `Loading`、`NormalLuncher` 到 `ddt.DDT` 的確切呼叫順序；再解析 `Loading.swf` 與 `Launcher.swf`，確認 `Launcher.swf` 是否屬於同一條啟動鏈。
 3. 追出 `DDT.lunch()` 的呼叫端及其參數來源，確認 Ruffle parameters 是否與原版載入器預期一致。
 4. 檢查 Ruffle 對實際 SWF 使用的 AVM1／AVM2、ExternalInterface、Socket、Loader、Security policy 等 API 的支援狀態，再以原版流程驗證。
 5. 不修改 SWF 遊戲內 UI 或操作；任何資源修正前，先確認原始版本意圖及可重現的失敗證據。
