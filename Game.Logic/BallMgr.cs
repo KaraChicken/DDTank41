@@ -99,14 +99,16 @@ namespace Game.Logic
         private static Dictionary<int, BallInfo> smethod_0()
         {
 			Dictionary<int, BallInfo> dictionary = new Dictionary<int, BallInfo>();
-			using ProduceBussiness produceBussiness = new ProduceBussiness();
-			BallInfo[] allBall = produceBussiness.GetAllBall();
-			BallInfo[] array = allBall;
-			foreach (BallInfo ballInfo in array)
+			using (ProduceBussiness produceBussiness = new ProduceBussiness())
 			{
-				if (!dictionary.ContainsKey(ballInfo.ID))
+				BallInfo[] allBall = produceBussiness.GetAllBall();
+				BallInfo[] array = allBall;
+				foreach (BallInfo ballInfo in array)
 				{
-					dictionary.Add(ballInfo.ID, ballInfo);
+					if (!dictionary.ContainsKey(ballInfo.ID))
+					{
+						dictionary.Add(ballInfo.ID, ballInfo);
+					}
 				}
 			}
 			return dictionary;
