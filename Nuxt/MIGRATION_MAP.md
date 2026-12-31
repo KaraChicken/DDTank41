@@ -10,7 +10,7 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 2. **再建立前後端串接**：由 Nuxt 前端透過明確、版本化的 API／協定連接後端。先盤點登入、身分驗證、授權、Session/Cookie、玩家資料、遊戲流程與管理功能的契約。
 3. **依實際資料需求反推資料模型與 SQL**：以已確認的前後端資料契約、業務規則、讀寫流程及一致性需求推導 schema、欄位、關聯、索引、約束與交易。
 4. **以 SQLite 作為統一持久化資料庫**：資料存取集中在後端 repository／資料存取層。舊 SQL Server schema、Stored Procedure 與資料只作為業務語意及相容性證據，不直接照搬成新 schema。
-5. **以端到端測試驗證**：涵蓋 API 契約、權限、交易一致性、併發、資料遷移、備份還原及前端實際操作。
+5. **以端到端測試驗證**：涵蓋 API／封包契約、權限、交易一致性、併發、資料遷移、備份還原及原始 SWF/Ruffle 的實際遊戲流程；不得以另造的 Nuxt 遊戲頁面代替 SWF 驗收。
 
 ## 移植節奏調整（2026-12-31）
 
@@ -38,7 +38,7 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 - 保留舊 C# host 作為過渡相容端，直到對應模組完成等價驗證再切流量及退役。
 
 ### Phase 1 — 前後端契約與串接
-- 以實際頁面及遊戲流程盤點 API／協定、DTO、錯誤格式、驗證授權與 Session 行為。
+- 以原始 SWF 的實際遊戲流程及網站必要頁面盤點 API／協定、DTO、錯誤格式、驗證授權與 Session 行為。
 - 先完成一條端到端垂直切片，再擴展至其他功能。
 - 瀏覽器不得直接連接 SQLite 或其他資料庫；資料存取只允許經後端。
 
@@ -55,7 +55,7 @@ Baseline: `main` at `7fcb55290e4c7aabd6887d3c1ccd2621b5080924`.
 
 | Surface | 舊系統證據 | 重構處理 |
 |---|---|---|
-| Game entry / Flash host | `Tank.Flash/index.aspx` embeds `Loading.swf` in a 1008×608 Flash object | Nuxt 提供遊戲入口；Ruffle 執行原始 SWF，不重構遊戲本體。 |
+| Game entry / Flash host | `Tank.Flash/index.aspx` embeds `Loading.swf` in a 1008×608 Flash object | Nuxt 只提供啟動入口；Ruffle 執行原始 SWF，所有遊戲內 UI／操作保留在 SWF。 |
 | Game request endpoints | `Tank.Request` contains many `.ashx` handlers and XML response/configuration files | 先盤點實際呼叫端、payload、驗證與 Session 契約，再決定相容層或新 API。 |
 | Administration portal | `GameAdmin/Default.aspx` is an ASP.NET Web Forms page using `Site.master` | 依頁面、權限與資料需求逐項遷移至 Nuxt 與後端 API。 |
 
