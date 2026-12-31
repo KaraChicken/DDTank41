@@ -16,8 +16,10 @@ The migration runner creates `schema_migrations` and applies each version transa
 - `0002_accounts`: `account_users` and hashed `account_sessions`.
 - `0003_lobby_guild_inventory`: `game_characters`, guild membership/application tables, and `game_inventory_items`.
 - `0004_legacy_account_links`: verified namespace-scoped links between a new account and a legacy identity. This stores identity references and verification metadata only; it does not import legacy users or store legacy password hashes.
+- `0005_center_runtime_config`: SQLite persistence for the Node Center runtime's bounded feature flags.
+- `0006_item_templates`: the new-system item-template catalog required to validate equipment eligibility, level requirements, category placement, stack limits, and ring metadata; also adds the separate `is_used` state required for legacy item validity timing.
 
-The server catalog and game tables are new-system models, not claims that the legacy SQL Server databases have these exact schemas. No legacy data is imported automatically and no seed data is inserted automatically. See `LEGACY_ACCOUNT_MIGRATION.md` before attempting account cutover.
+The server catalog and game tables are new-system models, not claims that the legacy SQL Server databases have these exact schemas. No legacy data is imported automatically and no seed data is inserted automatically. In particular, `game_item_templates` is initially empty: equipment actions remain disabled for templates until verified source data is imported. See `LEGACY_ACCOUNT_MIGRATION.md` before attempting account cutover.
 
 ## API
 
@@ -36,6 +38,6 @@ These routes require a running Nuxt/Nitro Node server. They are not executable f
 
 ## Migration verification
 
-GitHub Actions run `52479839337` passed the current SQLite migration tests, including fresh creation, idempotent re-run, v3-to-v4 data-preserving upgrade, foreign-key/CHECK constraints, failed-migration rollback/retry, and a file-backed backup/restore integrity round-trip.
+GitHub Actions run `52479839337` passed the current SQLite migration tests, including fresh creation, idempotent re-run, v3-to-current data-preserving upgrade, foreign-key/CHECK constraints, failed-migration rollback/retry, and a file-backed backup/restore integrity round-trip.
 
 This is not a production database sign-off. Multi-process concurrency, production backup retention and disaster recovery, SQL Server import reconciliation, and live game-service traffic remain unverified.
