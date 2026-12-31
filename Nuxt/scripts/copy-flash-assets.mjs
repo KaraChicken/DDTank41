@@ -1,5 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
@@ -17,7 +17,7 @@ rmSync(destinationDirectory, { recursive: true, force: true })
 cpSync(sourceDirectory, destinationDirectory, {
   recursive: true,
   filter(sourcePath) {
-    const relativePath = relative(sourceDirectory, sourcePath).replaceAll('\\\\', '/')
+    const relativePath = relative(sourceDirectory, sourcePath).split(sep).join('/')
     if (!relativePath) return true
 
     // The checked-in config.xml contains localhost development URLs.
