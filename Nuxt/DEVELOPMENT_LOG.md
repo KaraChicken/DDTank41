@@ -553,3 +553,11 @@
 - Confirmed guild outer opcode 129 routes through `ConsortiaHandler` and `ConsortiaLogicProcessor`, which reads a 32-bit integer subcommand. Subcommand 0 applies/cancels guild application, 4 approves an applicant, and 5 deletes an application. Request subcommands are written as int by SWF; response subcommands are written as byte by the inspected server handlers.
 - Added `SWF_CLIENT_PROTOCOL.md` with source-backed payloads, handler mappings, known side effects, non-parity warnings and remaining trace requirements. The REST equip endpoint is explicitly not equivalent to the SWF opcode 49/47 behavior.
 - These are static source findings, not live wire-interoperability verification. No SWF or legacy server code was changed; no Node packet handler was claimed as complete.
+
+
+## 2026-12-31 — SWF client request decoder implementation
+
+- Added `server/protocol/clientRequests.ts` to decode the confirmed SWF request payloads for inventory move (opcode 49), equipment removal (47), equipment-list lookup (74), and guild application commands (outer opcode 129; subcommands 0, 4 and 5).
+- Decoders use the SWF ByteArray big-endian integer/string-length representation and reject truncated payloads, invalid boolean bytes, negative item counts and unexpected trailing bytes.
+- Added executable decoder regression tests and included them in `npm run test:migration`.
+- This is the first executable Node-side protocol layer, not a complete game-service replacement: request dispatch, legacy business rules, SQL transaction parity, response serialization and live SWF interoperability remain to be implemented and verified.
