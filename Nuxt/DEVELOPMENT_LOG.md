@@ -543,3 +543,13 @@
 - Updated MIGRATION_MAP.md and server/README.md: SWF is the sole game client; each feature must be traced from its original SWF sender / HTTP caller through the legacy handler, payload/XML/session contract, and data side effects before a Node replacement can be accepted.
 - No SWF assets or legacy C# game behavior were modified. No new branch was created.
 - Verification is pending on the latest commit. The next implementation work is protocol tracing and golden fixtures for original SWF requests, not additional Nuxt game pages.
+
+## 2026-12-31 — Original SWF inventory and guild protocol trace
+
+- Inspected the actual ActionScript senders in `Source Flash/src/ddt/manager/GameSocketOut.as` and constants in `ePackageType.as` / `ConsortiaPackageType.as`, then cross-checked the corresponding Game.Server handlers.
+- Confirmed inventory move opcode 49 (`sendMoveGoods`) payload: byte source bag, int source place, byte destination bag, int destination place, int count, boolean allMove. It reaches `UserChangeItemPlaceHandler`, which handles bag-type transfers, stacking/swaps, store passcode, capacity, bag change transactions and other side effects.
+- Confirmed opcode 47 is handled by `UserUnchainItemHandler`: payload is an int source slot; outside an active room it moves the item to the first empty EquipBag slot starting at 31. The SWF sender call site for this opcode remains to be located.
+- Confirmed opcode 74 (`sendItemEquip`) is a query for another player's equipment list, not an equip mutation: boolean selector followed by player ID or nickname; `UserEquipListHandler` returns slots 0–30 plus player and gemstone data.
+- Confirmed guild outer opcode 129 routes through `ConsortiaHandler` and `ConsortiaLogicProcessor`, which reads a 32-bit integer subcommand. Subcommand 0 applies/cancels guild application, 4 approves an applicant, and 5 deletes an application. Request subcommands are written as int by SWF; response subcommands are written as byte by the inspected server handlers.
+- Added `SWF_CLIENT_PROTOCOL.md` with source-backed payloads, handler mappings, known side effects, non-parity warnings and remaining trace requirements. The REST equip endpoint is explicitly not equivalent to the SWF opcode 49/47 behavior.
+- These are static source findings, not live wire-interoperability verification. No SWF or legacy server code was changed; no Node packet handler was claimed as complete.
