@@ -1565,30 +1565,30 @@ namespace Game.Logic
 
 		public int getTurnTime()
 		{
-			return m_timeType switch
+			switch (m_timeType)
 			{
-				1 => 8,
-				2 => 10,
-				3 => 12,
-				4 => 16,
-				5 => 21,
-				6 => 31,
-				_ => 10,
-			};
+				case 1: return 8;
+				case 2: return 10;
+				case 3: return 12;
+				case 4: return 16;
+				case 5: return 21;
+				case 6: return 31;
+				default: return 10;
+			}
 		}
 
 		public int GetTurnWaitTime(bool isNextTurn)
 		{
-			return m_timeType switch
+			switch (m_timeType)
 			{
-				1 => 5,
-				2 => 7,
-				3 => 10,
-				4 => 15,
-				5 => 20,
-				6 => 30,
-				_ => 7,
-			};
+				case 1: return 5;
+				case 2: return 7;
+				case 3: return 10;
+				case 4: return 15;
+				case 5: return 20;
+				case 6: return 30;
+				default: return 7;
+			}
 		}
 
 		public int GetTurnWaitTime()
@@ -1599,12 +1599,12 @@ namespace Game.Logic
 		public byte GetVane(int Wind, int param)
 		{
 			int wind = Math.Abs(Wind);
-			return param switch
+			switch (param)
 			{
-				1 => WindMgr.GetWindID(wind, 1),
-				3 => WindMgr.GetWindID(wind, 3),
-				_ => 0,
-			};
+				case 1: return WindMgr.GetWindID(wind, 1);
+				case 3: return WindMgr.GetWindID(wind, 3);
+				default: return 0;
+			}
 		}
 
 		public long GetWaitTimer()
