@@ -33,8 +33,11 @@ export class ClientRequestProtocolError extends Error {
 
 class PayloadReader {
   private offset = 0
+  private readonly payload: Buffer
 
-  constructor(private readonly payload: Buffer) {}
+  constructor(payload: Buffer) {
+    this.payload = payload
+  }
 
   get remaining(): number {
     return this.payload.length - this.offset
