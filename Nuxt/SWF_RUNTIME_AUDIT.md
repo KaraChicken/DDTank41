@@ -20,19 +20,21 @@
 | Nuxt SWF 資產發佈 | 已驗證 | 新增 `scripts/copy-flash-assets.mjs` 並掛入 `predev`、`predev:codespaces`、`prebuild`、`pregenerate`。GitHub Actions run `53001059912` 成功；log 確認複製 248 個原始 Flash assets 到 `Nuxt/public/flash`，排除根 `config.xml`；typecheck、遷移 regression suites 及 Nuxt build 均成功。 |
 | DDT_Loading 文件類別 | 已確認（二進位 tag） | 解析 `DDT_Loading.swf` 的 SymbolClass tag，ID 0（document class）明確對應 `DDT_Loading`；FileAttributes 的 ActionScript 3 位元為 true，該檔含 87 個 DoABC tag。 |
 | DDT_Loading 內部啟動符號 | 已確認（可讀字串層） | `NormalLuncher` 的可讀字串含 `DDT_CLASS_PATH`、`ddt.DDT`、`StartupLoaderClass`、`ddt.loader.StartupResourceLoader`，並出現 `getDefinitionByName`、`ClassUtils.CreatInstance`、`startLoad`、`lunch` 等符號。尚未完成 ABC 指令級反組譯。 |
-| Loading 階段依賴 | 已確認（字串／ABC 常數池層） | `DDT_Loading.swf` 中 `Loading` 類別常數包含 `config.xml`、`md5.xml`、`LoginSelectList.ashx`、`CreateLogin.aspx`、`DDT_Loading.swf`。這確認載入器程式包含這些依賴名稱，但具體分支及呼叫順序仍需反組譯。 |
+| Loading.swf 外層流程 | 已確認（ABC method disassembly） | `Loading.swf` 的文件類別為 `Loading`；method body 已確認它讀取 Flash parameters、載入 config／MD5、呼叫 `LoginSelectList.ashx`，並依 Item／IsFirst 分流到 RegisterLuncher 或 `DDT_Loading.swf`。 |
 | Loader 原始碼 | 缺失 | SWF 內嵌來源路徑指出 `Loading.as`、`DDT_Loading.as`、`NormalLuncher.as`；目前 repo 找不到這三個檔案，只有部分編譯後 SWF 與 `Source Flash/src` 類別。 |
-| 三個入口 SWF 的關係 | 部分確認／仍有未知 | `Loading.swf` 是 Nuxt 預設入口；`DDT_Loading.swf` 的內嵌符號包含核心 DDT 啟動器線索。`Launcher.swf` 與這條鏈的關係仍未知。 |
+| 三個入口 SWF 的關係 | 部分確認／仍有未知 | `Loading.swf` 是外層登入／設定載入器；`DDT_Loading.swf` 是其主要遊戲啟動目標。`Launcher.swf` 與這條鏈的關係仍未知。 |
 
 ## 已追出的啟動流程
 
 1. Nuxt 的 `app/pages/game.vue` 呼叫 `/api/v1/game/launch`，取得 `swfUrl`、`configUrl`、使用者與臨時金鑰。
-2. `app/components/GameRuffle.vue` 建立 Ruffle player，載入 `swfUrl`，並傳入 `user`、`key`、`config` Flash parameters。
-3. 原版 `ddt.DDT.lunch()` 接收設定 XML 與登入參數，透過 `ConfigParaser.paras()` 解析設定。
-4. `ConfigParaser` 將 `LANGUAGE` 設為 `PathInfo.LANGUAGE`，並將資源站、Flash 站、請求路徑等設定交給 `PathManager.setup()`。
-5. `StartupResourceLoader.start()` 依序載入語言、表情與 UI 模組；完成核心模組後，再載入遊戲資料 XML。
-6. `UIModuleLoader.setup()` 選擇 ZIP 模式並載入 `xml.png`。ZIP 解壓後每個 XML 交由 `ComponentFactory.setup()` 註冊；之後按模組名稱載入對應的 SWF 資源。
-7. 核心資源完成後，`DDT.__onCoreSetupLoadComplete()` 呼叫 `StateManager.setState(StateType.LOGIN)`，進入原版 SWF 的登入狀態。
+2. `app/components/GameRuffle.vue` 建立 Ruffle player，載入預設 `Loading.swf`，並傳入 `user`、`key`、`config`。原版 Loading 另外讀取 `rid`、`enterCode)、`isGuest)；目前 Nuxt wrapper 未傳入這三個參數，實際預設行為仍須驗證。
+3. 外層 `Loading.swf` 的 `Loading.init` 讀取參數，載入 config XML、MD5 資源，接著依 config 的 REQUEST_PATH 呼叫 `LoginSelectList.ashx`。
+4. `LoginSelectList.ashx` 回傳 XML Result 與 Item 清單；Loading 的 ABC method body 取得 Item descendants，讀取第一筆的 `IsFirst`、`NickName)、`Sex`。
+5. 若 Item 清單為空，bytecode 的 `ifnlt` 分支進入空 NickName 的 RegisterLuncher 路徑；有 Item 時再依 `IsFirst` 判斷：`IsFirst <= 1` 進入 RegisterLuncher，`IsFirst > 1` 直接載入 `DDT_Loading.swf`。
+6. `DDT_Loading.swf` 的文件類別為 `DDT_Loading`；其內部 `NormalLuncher` 符號會解析 `ddt.DDT` 與 `StartupResourceLoader`，再進入 ActionScript 遊戲初始化流程。
+7. `ddt.DDT.lunch()` 呼叫 `ConfigParaser.paras()`；`ConfigParaser` 將語言、資源站及請求路徑交給 `PathManager.setup()`。
+8. `StartupResourceLoader.start()` 啟動語言、表情與 UI 模組載入；`UIModuleLoader.setup()` 選擇 ZIP 模式並載入 `xml.png`，再按模組設定載入 SWF 資源。
+9. 核心資源完成後，`DDT.__onCoreSetupLoadComplete()` 呼叫 `StateManager.setState(StateType.LOGIN)`，進入原版 SWF 的登入狀態。
 
 ## 已發現的資源路徑異常
 
@@ -97,13 +99,32 @@ SWF tag 結構已確認 `DDT_Loading` 是 `DDT_Loading.swf` 的文件類別；�
 - 二進位檔頭已直接檢查：`Loading.swf` 是 CWS version 12（檔案 188,475 bytes，宣告解壓長度 201,294）；`DDT_Loading.swf` 是 FWS version 10（1,037,625 bytes）；`Launcher.swf` 是 ZWS version 15（1,338,123 bytes）。這些是實際檔頭資料，不是依副檔名推斷。
 - 因此現有原始碼資料夾雖包含大量 AS 類別，卻缺少目前專案設定指向的 application document class。三個已提交 SWF 的文件類別與啟動關係仍需從二進位 SWF 的 ABC tag／符號及載入器引用追出；不能將 `ddt.DDT` 直接當成 document class。
 
+## LoginSelectList 與資料契約
+
+原始 C# handler `Tank.Request/LoginSelectList.ashx.cs` 讀取 username，呼叫 `PlayerBussiness.GetUserLoginList(username)`，再透過 `FlashUtils.CreateUserLoginList` 回傳 XML。Item 欄位包含 ID、UserName、NickName、Grade、Repute、Sex、WinCount、TotalCount、ConsortiaName、Rename、IsVIP、VIPLevel、ConsortiaRename、EscapeCount、IsFirst、LastDate。SWF 的 AVM2 QName index 已確認：240=Item、249=IsFirst、250=NickName、251=Sex。
+
+`GetUserLoginList` 呼叫 `SP_Users_LoginList(@UserName NVARCHAR(200))`。Player34.bak 的 raw-byte SQL 文字掃描找到 47 個 CREATE PROCEDURE 與 16 個 CREATE VIEW 定義，其中有 `V_Sys_Users_Detail`，但未找到 `SP_Users_LoginList` 的定義；這不是 SQL Server restore，procedure body 仍屬未知。V_Sys_Users_Detail 是可能來源，但尚未證實。
+
+Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSelectList.ashx` 相容路由。SWF 仍會依外部 config 的 REQUEST_PATH 呼叫該 legacy endpoint；若要完全由 Node 接手，必須補上相同 XML 契約與 IsFirst 分流所需資料。
+
 ## 下一步核查
 
-1. 解壓 `ui/vietnam/xml/xml.png`，抽取 101 個 XML 項目，先比對 ZIP 內 `loading.xml` 與獨立檔案，再全面核對每個 `source` 路徑及對應 SWF 是否存在。
-2. 對 `DDT_Loading.swf` 的 ABC method body 做指令級反組譯，還原 `Loading`、`NormalLuncher` 到 `ddt.DDT` 的確切呼叫順序；再解析壓縮的 `Loading.swf` 與 `Launcher.swf`，確認外層入口與第二階段 SWF 的關係。
-3. 追出 `DDT.lunch()` 的呼叫端及其參數來源，確認 Ruffle parameters 是否與原版載入器預期一致。
-4. 檢查 Ruffle 對實際 SWF 使用的 AVM1／AVM2、ExternalInterface、Socket、Loader、Security policy 等 API 的支援狀態，再以原版流程驗證。
-5. 不修改 SWF 遊戲內 UI 或操作；任何資源修正前，先確認原始版本意圖及可重現的失敗證據。
+1. 取得實際部署的 LoginSelectList XML，確認 Item 數量、IsFirst 值及登入分支。
+2. 解析 DDT_Loading.swf 內部 NormalLuncher 的完整 method body，並解壓 Launcher.swf（ZWS/LZMA），確認三個入口的完整關係。
+3. 比對 85 個 Vietnam 候選模組的 SWF 版本、文件類別／ABC 符號與 XML 設定；確認等價性前不修正原始 xml.png。
+4. 根據 C# handler 與資料庫證據，還原 SP_Users_LoginList 的完整查詢欄位及條件，再決定 Node／SQLite 相容路由。
+5. 以原版 SWF + Ruffle 做瀏覽器 smoke test：載入 Loading、取得 LoginSelectList、走 IsFirst>1 路徑、載入 DDT_Loading、進入大廳。
+6. 不修改 SWF 遊戲內 UI 或操作；任何資源修正只可先在 Nuxt 部署副本進行，並保留回滾。
+
+## Loader method-level disassembly (2027-01-01)
+
+- 新增 `scripts/audit-swf-loader-flow.py`，使用 Python 標準函式庫解壓並反組譯 Loading.swf 的 AVM2 ABC methods；工具改編自公開 DDTank 逆向研究，檔案內保留 MIT attribution。CI workflow 已加入此唯讀稽核步驟。
+- 反組譯確認 Loading.swf 的 document class 是 Loading；其 init 讀取 user/key/rid/enterCode/isGuest/config，載入 config 與 MD5，接著呼叫 LoginSelectList.ashx。
+- __onloadSelectListComplete 取得 Item 清單。空清單走 RegisterLuncher 空暱稱分支；有 Item 時讀取 IsFirst。指令序列為 getproperty IsFirst、pushbyte 1、lessequals、iffalse；因此 IsFirst <= 1 走 RegisterLuncher，IsFirst > 1 跳往 DDT_Loading.swf。另將 NickName、Sex 讀入 RegisterLuncher 參數。
+- Loading.swf 內含 createLogin method，字串指向固定 test64 CreateLogin.aspx 與固定 key；在目前已追出的正常載入鏈中尚未找到呼叫點，不把它當成正常登入路徑。
+- Nuxt launch API 目前呼叫 CreateLogin bridge，之後 SWF 仍會自行呼叫 LoginSelectList.ashx。Nuxt 沒有此相容路由，因此目前仍依賴 config 的 REQUEST_PATH 指向舊服務。
+- GitHub Actions run `53006132483` 已通過 migration regression suites、Loading.swf ABC disassembly 與 Nuxt build。此為靜態稽核與建置驗證，尚未完成瀏覽器 Ruffle 實際登入。
+
 
 ## 來源檔案
 
