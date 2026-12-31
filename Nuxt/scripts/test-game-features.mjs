@@ -41,17 +41,31 @@ const databasePath = process.env.NUXT_DB_PATH
 assert.ok(databasePath, 'NUXT_DB_PATH is required to seed test inventory')
 const db = new Database(databasePath)
 const ownerId = lobby.data.data.character.id
-db.prepare(`INSERT INTO game_inventory_items (character_id, template_id, item_name, category_id, slot_id, bag_type, count, place, begin_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(ownerId, 701, '測試裝備', 1, 1, 0, 1, 0, Date.now())
+const now = Date.now()
+const insertTemplate = db.prepare(`INSERT INTO game_item_templates
+  (template_id, item_name, category_id, can_equip, need_level, bag_type, max_count, is_ring, created_at, updated_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+insertTemplate.run(701, '測試裝備', 1, 1, 1, 0, 1, 0, now, now)
+insertTemplate.run(702, '不可裝備道具', 10, 0, 1, 0, 99, 0, now, now)
+insertTemplate.run(703, '高等級裝備', 2, 1, 2, 0, 1, 0, now, now)
+insertTemplate.run(704, '過期裝備', 3, 1, 1, 0, 1, 0, now, now)
+const insertItem = db.prepare(`INSERT INTO game_inventory_items
+  (character_id, template_id, item_name, category_id, slot_id, bag_type, count, place, begin_at, valid_days, is_used)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+insertItem.run(ownerId, 701, '測試裝備', 1, 1, 0, 1, 31, now, 0, 0)
+insertItem.run(ownerId, 702, '不可裝備道具', 10, 10, 0, 1, 32, now, 0, 0)
+insertItem.run(ownerId, 703, '高等級裝備', 2, 2, 0, 1, 33, now, 0, 0)
+insertItem.run(ownerId, 704, '過期裝備', 3, 3, 0, 1, 34, now - 2 * 24 * 60 * 60 * 1000, 1, 1)
 db.close()
 
 const inventory = await request('/api/v1/inventory', { cookie: owner.cookie })
 assert.equal(inventory.response.status, 200)
-assert.equal(inventory.data?.data?.items?.length, 1, 'Load owned inventory')
-const itemId = inventory.data.data.items[0].id
+assert.equal(inventory.data?.data?.items?.length, 4, 'Load owned inventory')
+const itemId = inventory.data.data.items.find(item => item.template_id === 701).id
 const equip = await request(`/api/v1/inventory/${itemId}/equip`, { method: 'POST', body: { equipped: true }, cookie: owner.cookie })
-assert.equal(equip.response.status, 200, 'Equip an owned item')
+assert.equal(equip.response.status, 200, `Equip an owned item: ${JSON.stringify(equip.data)}`)
 assert.equal(equip.data?.data?.equipped, true)
+assert.equal(equip.data?.data?.place, 0, 'Category 1 equipment occupies legacy slot 0')
 const equippedXml = await request('/LoadUserEquip.ashx', { cookie: owner.cookie })
 assert.equal(equippedXml.response.status, 200)
 assert.match(equippedXml.raw.toString('utf8'), /<Result[^>]*Agility="10"/)
@@ -59,6 +73,23 @@ assert.match(equippedXml.raw.toString('utf8'), /<Item[^>]*IsUsed="true"[^>]*Item
 const itemsXml = await request('/LoadUserItems.ashx', { cookie: owner.cookie })
 assert.equal(itemsXml.response.status, 200)
 assert.match(itemsXml.raw.toString('utf8'), /<Item[^>]*TemplateID="701"/)
+
+const unequip = await request(`/api/v1/inventory/${itemId}/equip`, { method: 'POST', body: { equipped: false }, cookie: owner.cookie })
+assert.equal(unequip.response.status, 200, 'Unequip an owned item')
+const dbAfterUnequip = new Database(databasePath)
+const unequippedItem = dbAfterUnequip.prepare('SELECT place, is_equipped, is_used FROM game_inventory_items WHERE id = ?').get(itemId)
+dbAfterUnequip.close()
+assert.equal(unequippedItem.place, 31, 'Unequipped item returns to first free bag slot')
+assert.equal(unequippedItem.is_equipped, 0)
+assert.equal(unequippedItem.is_used, 1, 'Using a time-limited item starts its validity clock')
+
+for (const [templateId, expectedMessage] of [[702, 'non-equip'], [703, 'level'], [704, 'expired']]) {
+  const blockedItem = inventory.data.data.items.find(item => item.template_id === templateId)
+  const blocked = await request(`/api/v1/inventory/${blockedItem.id}/equip`, {
+    method: 'POST', body: { equipped: true }, cookie: owner.cookie,
+  })
+  assert.equal(blocked.response.status, 409, `Reject invalid equipment: ${expectedMessage}`)
+}
 
 const created = await request('/api/v1/guilds', { method: 'POST', body: { name: `G${suffix.slice(-5)}`, description: 'Feature test guild', openApply: false }, cookie: owner.cookie })
 assert.equal(created.response.status, 200, `Create guild: ${JSON.stringify(created.data)}`)
