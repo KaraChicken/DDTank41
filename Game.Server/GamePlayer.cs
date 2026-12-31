@@ -2295,57 +2295,57 @@ public class GamePlayer : IGamePlayer
     {
         using (PlayerBussiness playerBussiness = new PlayerBussiness())
         {
-        int money = 0;
-        string translation = LanguageMgr.GetTranslation("ChargeToUser.Title");
-        if (!playerBussiness.ChargeToUser(m_character.UserName, ref money, m_character.NickName))
-        {
-            return;
-        }
-        string translation2 = LanguageMgr.GetTranslation("ChargeToUser.Content", money);
-        if (money <= 0)
-        {
-            return;
-        }
-        OnPropertiesChange();
-        SendMailToUser(playerBussiness, translation2, translation, eMailType.Manage);
-        AddMoney(money);
-        OnMoneyCharge(money);
-        if (money >= 50000)
-        {
-            if (m_character.Sex == true)
+            int money = 0;
+            string translation = LanguageMgr.GetTranslation("ChargeToUser.Title");
+            if (!playerBussiness.ChargeToUser(m_character.UserName, ref money, m_character.NickName))
             {
-                SendMessage(LanguageMgr.GetTranslation($"Phú ông [{m_character.NickName}] đã đổi thành công {money} xu vào game. Nhanh trí inbox xin xỏ nào!!!"));
+                return;
             }
-            else
+            string translation2 = LanguageMgr.GetTranslation("ChargeToUser.Content", money);
+            if (money <= 0)
             {
-                SendMessage(LanguageMgr.GetTranslation($"Phú bà [{m_character.NickName}] đã đổi thành công {money} xu vào game. Nhanh trí inbox xin xỏ nào!!!"));
+                return;
             }
-        }
-        Out.SendMailResponse(PlayerCharacter.ID, eMailRespose.Receiver);
-        if (Extra.CheckNoviceActiveOpen(NoviceActiveType.RECHANGE_MONEY_ACTIVE))
-        {
-            Extra.UpdateEventCondition((int)NoviceActiveType.RECHANGE_MONEY_ACTIVE, money, isPlus: true, 0);
-        }
-        if (Extra.CheckNoviceActiveOpen(NoviceActiveType.RECHANGE_MONEY_ACTIVE_OFWEEK))
-        {
-            Extra.UpdateEventCondition((int)NoviceActiveType.RECHANGE_MONEY_ACTIVE_OFWEEK, money, isPlus: true, 0);
-        }
-        if (!PlayerCharacter.IsRecharged)
-        {
-            PlayerCharacter.IsRecharged = true;
-            Out.SendUpdateFirstRecharge(PlayerCharacter.IsRecharged, PlayerCharacter.IsGetAward);
-        }
-        if (Extra.Info.LeftRoutteRate > 0f)
-        {
-            int MoneyRate = (int)((float)(money * Extra.Info.LeftRoutteRate) / 100);//50000 + (50000 * 2)/100
-            if (MoneyRate > 0)
+            OnPropertiesChange();
+            SendMailToUser(playerBussiness, translation2, translation, eMailType.Manage);
+            AddMoney(money);
+            OnMoneyCharge(money);
+            if (money >= 50000)
             {
-                SendMoneyMailToUser(LanguageMgr.GetTranslation("GameServer.LeftRotterMail.Title"), LanguageMgr.GetTranslation("GameServer.LeftRotterMail.Content", MoneyRate), MoneyRate, eMailType.BuyItem);
+                if (m_character.Sex == true)
+                {
+                    SendMessage(LanguageMgr.GetTranslation($"Phú ông [{m_character.NickName}] đã đổi thành công {money} xu vào game. Nhanh trí inbox xin xỏ nào!!!"));
+                }
+                else
+                {
+                    SendMessage(LanguageMgr.GetTranslation($"Phú bà [{m_character.NickName}] đã đổi thành công {money} xu vào game. Nhanh trí inbox xin xỏ nào!!!"));
+                }
             }
-            Extra.Info.LeftRoutteRate = 0f;
-            Out.SendLeftRouleteOpen(Extra.Info);
-        }
-        this.SaveIntoDatabase();
+            Out.SendMailResponse(PlayerCharacter.ID, eMailRespose.Receiver);
+            if (Extra.CheckNoviceActiveOpen(NoviceActiveType.RECHANGE_MONEY_ACTIVE))
+            {
+                Extra.UpdateEventCondition((int)NoviceActiveType.RECHANGE_MONEY_ACTIVE, money, isPlus: true, 0);
+            }
+            if (Extra.CheckNoviceActiveOpen(NoviceActiveType.RECHANGE_MONEY_ACTIVE_OFWEEK))
+            {
+                Extra.UpdateEventCondition((int)NoviceActiveType.RECHANGE_MONEY_ACTIVE_OFWEEK, money, isPlus: true, 0);
+            }
+            if (!PlayerCharacter.IsRecharged)
+            {
+                PlayerCharacter.IsRecharged = true;
+                Out.SendUpdateFirstRecharge(PlayerCharacter.IsRecharged, PlayerCharacter.IsGetAward);
+            }
+            if (Extra.Info.LeftRoutteRate > 0f)
+            {
+                int MoneyRate = (int)((float)(money * Extra.Info.LeftRoutteRate) / 100);//50000 + (50000 * 2)/100
+                if (MoneyRate > 0)
+                {
+                    SendMoneyMailToUser(LanguageMgr.GetTranslation("GameServer.LeftRotterMail.Title"), LanguageMgr.GetTranslation("GameServer.LeftRotterMail.Content", MoneyRate), MoneyRate, eMailType.BuyItem);
+                }
+                Extra.Info.LeftRoutteRate = 0f;
+                Out.SendLeftRouleteOpen(Extra.Info);
+            }
+            this.SaveIntoDatabase();
         }
     }
 
@@ -2938,94 +2938,94 @@ public class GamePlayer : IGamePlayer
         bool result = false;
         using (PlayerBussiness playerBussiness = new PlayerBussiness())
         {
-        PlayerInfo userSingleByUserID = playerBussiness.GetUserSingleByUserID(m_character.ID);
-        if (userSingleByUserID == null)
-        {
-            Out.SendKitoff(LanguageMgr.GetTranslation("UserLoginHandler.Forbid"));
-            Client.Disconnect();
-            result = false;
-        }
-        else
-        {
-            this.TimeCheckHack = (long)(DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1))).TotalSeconds;
-            m_character = userSingleByUserID;
-            m_battle.LoadFromDatabase();
-            m_battle.UpdateLeagueGrade();
-            m_character.Texp = playerBussiness.GetUserTexpInfoSingle(m_character.ID);
-            if (m_character.Texp.IsValidadteTexp())
+            PlayerInfo userSingleByUserID = playerBussiness.GetUserSingleByUserID(m_character.ID);
+            if (userSingleByUserID == null)
             {
-                m_character.Texp.texpCount = 0;
+                Out.SendKitoff(LanguageMgr.GetTranslation("UserLoginHandler.Forbid"));
+                Client.Disconnect();
+                result = false;
             }
-            int[] updatedSlots = new int[3]
+            else
             {
-                0,
-                1,
-                2
-            };
-            Out.SendUpdateInventorySlot(FightBag, updatedSlots);
-            UpdateWeaklessGuildProgress();
-            UpdateItemForUser(1);
-            ChecVipkExpireDay();
-            UpdateLevel();
-            UpdatePet(m_petBag.GetPetIsEquip());
-            if (m_character.CheckNewDay())
-            {
-                this.QuestInventory.Restart();
-                this.QuestInventory.LoadFromDatabase(this.PlayerCharacter.ID);
-                OnPlayerLogin();
-                m_character.NewDay = DateTime.Now;
-                m_character.BoxGetDate = DateTime.Now;
-                //m_character.damageScores = 0;
-                m_character.Score = 0;
-                m_battle.Reset();
-                m_extra.Info.MinHotSpring = 60;
-                m_extra.Info.LastFreeTimeHotSpring = DateTime.Now;
-                m_extra.Info.FreeSendMailCount = 0;
-                m_extra.Info.LeftRoutteCount = GameProperties.LeftRouterMaxDay;
-                m_extra.Info.LeftRoutteRate = 0f;
-                Extra.ResetNoviceEvent(NoviceActiveType.RECHANGE_MONEY_ACTIVE);
-                Extra.ResetNoviceEvent(NoviceActiveType.USE_MONEY_ACTIVE);
-                if (DateTime.Now.DayOfWeek == DayOfWeek.Monday)
+                this.TimeCheckHack = (long)(DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1))).TotalSeconds;
+                m_character = userSingleByUserID;
+                m_battle.LoadFromDatabase();
+                m_battle.UpdateLeagueGrade();
+                m_character.Texp = playerBussiness.GetUserTexpInfoSingle(m_character.ID);
+                if (m_character.Texp.IsValidadteTexp())
                 {
-                    Extra.ResetNoviceEvent(NoviceActiveType.RECHANGE_MONEY_ACTIVE_OFWEEK);
-                    Extra.ResetNoviceEvent(NoviceActiveType.USE_MONEY_ACTIVE_OFWEEK);
+                    m_character.Texp.texpCount = 0;
                 }
-                m_character.MaxBuyHonor = 0;
-                Farm.ResetFarmProp();
-                AccumulativeUpdate();
-                this.ChangeDailyExpVip();
-            }
-            if (this.m_character.Grade > 19)
-            {
-                this.LoadGemStone(playerBussiness);
-            }
-            m_pvepermissions = (string.IsNullOrEmpty(m_character.PvePermission) ? InitPvePermission() : m_character.PvePermission.ToCharArray());
-            //Console.WriteLine(ConverterPvePermission(m_pvepermissions));
-            m_fightlabpermissions = (string.IsNullOrEmpty(m_character.FightLabPermission) ? InitFightLabPermission() : m_character.FightLabPermission.ToCharArray());
-            this.LoadPvePermission();
-            //Console.WriteLine(ConverterPvePermission(m_pvepermissions));
-            this._friends = new Dictionary<int, int>();
-            this._friends = playerBussiness.GetFriendsIDAll(m_character.ID);
-            ViFarms = new List<int>();
-            this.m_character.State = 1;
-            this.ClearStoreBag();
-            this.ClearCaddyBag();
+                int[] updatedSlots = new int[3]
+                {
+                    0,
+                    1,
+                    2
+                };
+                Out.SendUpdateInventorySlot(FightBag, updatedSlots);
+                UpdateWeaklessGuildProgress();
+                UpdateItemForUser(1);
+                ChecVipkExpireDay();
+                UpdateLevel();
+                UpdatePet(m_petBag.GetPetIsEquip());
+                if (m_character.CheckNewDay())
+                {
+                    this.QuestInventory.Restart();
+                    this.QuestInventory.LoadFromDatabase(this.PlayerCharacter.ID);
+                    OnPlayerLogin();
+                    m_character.NewDay = DateTime.Now;
+                    m_character.BoxGetDate = DateTime.Now;
+                    //m_character.damageScores = 0;
+                    m_character.Score = 0;
+                    m_battle.Reset();
+                    m_extra.Info.MinHotSpring = 60;
+                    m_extra.Info.LastFreeTimeHotSpring = DateTime.Now;
+                    m_extra.Info.FreeSendMailCount = 0;
+                    m_extra.Info.LeftRoutteCount = GameProperties.LeftRouterMaxDay;
+                    m_extra.Info.LeftRoutteRate = 0f;
+                    Extra.ResetNoviceEvent(NoviceActiveType.RECHANGE_MONEY_ACTIVE);
+                    Extra.ResetNoviceEvent(NoviceActiveType.USE_MONEY_ACTIVE);
+                    if (DateTime.Now.DayOfWeek == DayOfWeek.Monday)
+                    {
+                        Extra.ResetNoviceEvent(NoviceActiveType.RECHANGE_MONEY_ACTIVE_OFWEEK);
+                        Extra.ResetNoviceEvent(NoviceActiveType.USE_MONEY_ACTIVE_OFWEEK);
+                    }
+                    m_character.MaxBuyHonor = 0;
+                    Farm.ResetFarmProp();
+                    AccumulativeUpdate();
+                    this.ChangeDailyExpVip();
+                }
+                if (this.m_character.Grade > 19)
+                {
+                    this.LoadGemStone(playerBussiness);
+                }
+                m_pvepermissions = (string.IsNullOrEmpty(m_character.PvePermission) ? InitPvePermission() : m_character.PvePermission.ToCharArray());
+                //Console.WriteLine(ConverterPvePermission(m_pvepermissions));
+                m_fightlabpermissions = (string.IsNullOrEmpty(m_character.FightLabPermission) ? InitFightLabPermission() : m_character.FightLabPermission.ToCharArray());
+                this.LoadPvePermission();
+                //Console.WriteLine(ConverterPvePermission(m_pvepermissions));
+                this._friends = new Dictionary<int, int>();
+                this._friends = playerBussiness.GetFriendsIDAll(m_character.ID);
+                ViFarms = new List<int>();
+                this.m_character.State = 1;
+                this.ClearStoreBag();
+                this.ClearCaddyBag();
 
-            PlayerCharacter.VIPNextLevelDaysNeeded = GetVIPNextLevelDaysNeeded(PlayerCharacter.VIPLevel, PlayerCharacter.VIPExp);
-            if (m_character.totemId > TotemMgr.MaxTotem())
-            {
-                m_character.totemId = TotemMgr.MaxTotem();
+                PlayerCharacter.VIPNextLevelDaysNeeded = GetVIPNextLevelDaysNeeded(PlayerCharacter.VIPLevel, PlayerCharacter.VIPExp);
+                if (m_character.totemId > TotemMgr.MaxTotem())
+                {
+                    m_character.totemId = TotemMgr.MaxTotem();
+                }
+                playerBussiness.UpdateUserTexpInfo(m_character.Texp);
+                playerBussiness.UpdatePlayer(m_character);
+                playerBussiness.UpdateUserMatchInfo(MatchInfo);
+                this.LoadMedals();
+                this.LoadRepute();//bjnboo
+                this.SaveIntoDatabase();
+                this.SavePlayerInfo();
+                result = true;
             }
-            playerBussiness.UpdateUserTexpInfo(m_character.Texp);
-            playerBussiness.UpdatePlayer(m_character);
-            playerBussiness.UpdateUserMatchInfo(MatchInfo);
-            this.LoadMedals();
-            this.LoadRepute();//bjnboo
-            this.SaveIntoDatabase();
-            this.SavePlayerInfo();
-            result = true;
-        }
-        return result;
+            return result;
         }
     }
 
@@ -3254,33 +3254,33 @@ public class GamePlayer : IGamePlayer
     {
         using (PlayerBussiness playerBussiness = new PlayerBussiness())
         {
-        MarryApplyInfo[] playerMarryApply = playerBussiness.GetPlayerMarryApply(PlayerCharacter.ID);
-        if (playerMarryApply == null)
-        {
-            return;
-        }
-        MarryApplyInfo[] array = playerMarryApply;
-        MarryApplyInfo[] array2 = array;
-        MarryApplyInfo[] array3 = array2;
-        foreach (MarryApplyInfo marryApplyInfo in array3)
-        {
-            switch (marryApplyInfo.ApplyType)
+            MarryApplyInfo[] playerMarryApply = playerBussiness.GetPlayerMarryApply(PlayerCharacter.ID);
+            if (playerMarryApply == null)
             {
-                case 1:
-                    Out.SendPlayerMarryApply(this, marryApplyInfo.ApplyUserID, marryApplyInfo.ApplyUserName, marryApplyInfo.LoveProclamation, marryApplyInfo.ID);
-                    break;
-                case 2:
-                    Out.SendMarryApplyReply(this, marryApplyInfo.ApplyUserID, marryApplyInfo.ApplyUserName, marryApplyInfo.ApplyResult, isApplicant: true, marryApplyInfo.ID);
-                    if (!marryApplyInfo.ApplyResult)
-                    {
-                        Out.SendMailResponse(PlayerCharacter.ID, eMailRespose.Receiver);
-                    }
-                    break;
-                case 3:
-                    Out.SendPlayerDivorceApply(this, result: true, isProposer: false);
-                    break;
+                return;
             }
-        }
+            MarryApplyInfo[] array = playerMarryApply;
+            MarryApplyInfo[] array2 = array;
+            MarryApplyInfo[] array3 = array2;
+            foreach (MarryApplyInfo marryApplyInfo in array3)
+            {
+                switch (marryApplyInfo.ApplyType)
+                {
+                    case 1:
+                        Out.SendPlayerMarryApply(this, marryApplyInfo.ApplyUserID, marryApplyInfo.ApplyUserName, marryApplyInfo.LoveProclamation, marryApplyInfo.ID);
+                        break;
+                    case 2:
+                        Out.SendMarryApplyReply(this, marryApplyInfo.ApplyUserID, marryApplyInfo.ApplyUserName, marryApplyInfo.ApplyResult, isApplicant: true, marryApplyInfo.ID);
+                        if (!marryApplyInfo.ApplyResult)
+                        {
+                            Out.SendMailResponse(PlayerCharacter.ID, eMailRespose.Receiver);
+                        }
+                        break;
+                    case 3:
+                        Out.SendPlayerDivorceApply(this, result: true, isProposer: false);
+                        break;
+                }
+            }
         }
     }
 
@@ -3288,14 +3288,14 @@ public class GamePlayer : IGamePlayer
     {
         using (PlayerBussiness playerBussiness = new PlayerBussiness())
         {
-        MarryProp marryProp = playerBussiness.GetMarryProp(PlayerCharacter.ID);
-        PlayerCharacter.IsMarried = marryProp.IsMarried;
-        PlayerCharacter.SpouseID = marryProp.SpouseID;
-        PlayerCharacter.SpouseName = marryProp.SpouseName;
-        PlayerCharacter.IsCreatedMarryRoom = marryProp.IsCreatedMarryRoom;
-        PlayerCharacter.SelfMarryRoomID = marryProp.SelfMarryRoomID;
-        PlayerCharacter.IsGotRing = marryProp.IsGotRing;
-        Out.SendMarryProp(this, marryProp);
+            MarryProp marryProp = playerBussiness.GetMarryProp(PlayerCharacter.ID);
+            PlayerCharacter.IsMarried = marryProp.IsMarried;
+            PlayerCharacter.SpouseID = marryProp.SpouseID;
+            PlayerCharacter.SpouseName = marryProp.SpouseName;
+            PlayerCharacter.IsCreatedMarryRoom = marryProp.IsCreatedMarryRoom;
+            PlayerCharacter.SelfMarryRoomID = marryProp.SelfMarryRoomID;
+            PlayerCharacter.IsGotRing = marryProp.IsGotRing;
+            Out.SendMarryProp(this, marryProp);
         }
     }
 
@@ -4249,35 +4249,35 @@ public class GamePlayer : IGamePlayer
         {
             using (PlayerBussiness playerBussiness = new PlayerBussiness())
             {
-                userLabyrinthInfo = playerBussiness.GetSingleLabyrinth(PlayerCharacter.ID);
-            if (userLabyrinthInfo == null)
-            {
-                userLabyrinthInfo = new UserLabyrinthInfo();
-                userLabyrinthInfo.UserID = PlayerCharacter.ID;
-                userLabyrinthInfo.sType = sType;
-                userLabyrinthInfo.myProgress = 0;
-                userLabyrinthInfo.myRanking = 0;
-                userLabyrinthInfo.completeChallenge = true;
-                userLabyrinthInfo.isDoubleAward = false;
-                userLabyrinthInfo.currentFloor = 1;
-                userLabyrinthInfo.accumulateExp = 0;
-                userLabyrinthInfo.remainTime = 0;
-                userLabyrinthInfo.currentRemainTime = 0;
-                userLabyrinthInfo.cleanOutAllTime = 0;
-                userLabyrinthInfo.cleanOutGold = 50;
-                userLabyrinthInfo.tryAgainComplete = true;
-                userLabyrinthInfo.isInGame = false;
-                userLabyrinthInfo.isCleanOut = false;
-                userLabyrinthInfo.serverMultiplyingPower = false;
-                userLabyrinthInfo.LastDate = DateTime.Now;
-                userLabyrinthInfo.ProcessAward = InitProcessAward();
-                playerBussiness.AddUserLabyrinth(userLabyrinthInfo);
-            }
-            else
-            {
-                ProcessLabyrinthAward = userLabyrinthInfo.ProcessAward;
-                userLabyrinthInfo.sType = sType;
-            }
+                    userLabyrinthInfo = playerBussiness.GetSingleLabyrinth(PlayerCharacter.ID);
+                if (userLabyrinthInfo == null)
+                {
+                    userLabyrinthInfo = new UserLabyrinthInfo();
+                    userLabyrinthInfo.UserID = PlayerCharacter.ID;
+                    userLabyrinthInfo.sType = sType;
+                    userLabyrinthInfo.myProgress = 0;
+                    userLabyrinthInfo.myRanking = 0;
+                    userLabyrinthInfo.completeChallenge = true;
+                    userLabyrinthInfo.isDoubleAward = false;
+                    userLabyrinthInfo.currentFloor = 1;
+                    userLabyrinthInfo.accumulateExp = 0;
+                    userLabyrinthInfo.remainTime = 0;
+                    userLabyrinthInfo.currentRemainTime = 0;
+                    userLabyrinthInfo.cleanOutAllTime = 0;
+                    userLabyrinthInfo.cleanOutGold = 50;
+                    userLabyrinthInfo.tryAgainComplete = true;
+                    userLabyrinthInfo.isInGame = false;
+                    userLabyrinthInfo.isCleanOut = false;
+                    userLabyrinthInfo.serverMultiplyingPower = false;
+                    userLabyrinthInfo.LastDate = DateTime.Now;
+                    userLabyrinthInfo.ProcessAward = InitProcessAward();
+                    playerBussiness.AddUserLabyrinth(userLabyrinthInfo);
+                }
+                else
+                {
+                    ProcessLabyrinthAward = userLabyrinthInfo.ProcessAward;
+                    userLabyrinthInfo.sType = sType;
+                }
             }
         }
         return Labyrinth;
@@ -4695,24 +4695,24 @@ public class GamePlayer : IGamePlayer
     {
         using (PlayerBussiness pb = new PlayerBussiness())
         {
-        List<ItemInfo> list = new List<ItemInfo>();
-        foreach (ItemInfo item in items)
-        {
-            if (item.Template.MaxCount == 1)
+            List<ItemInfo> list = new List<ItemInfo>();
+            foreach (ItemInfo item in items)
             {
-                for (int i = 0; i < item.Count; i++)
+                if (item.Template.MaxCount == 1)
                 {
-                    ItemInfo itemInfo = ItemInfo.CloneFromTemplate(item.Template, item);
-                    itemInfo.Count = 1;
-                    list.Add(itemInfo);
+                    for (int i = 0; i < item.Count; i++)
+                    {
+                        ItemInfo itemInfo = ItemInfo.CloneFromTemplate(item.Template, item);
+                        itemInfo.Count = 1;
+                        list.Add(itemInfo);
+                    }
+                }
+                else
+                {
+                    list.Add(item);
                 }
             }
-            else
-            {
-                list.Add(item);
-            }
-        }
-        return SendItemsToMail(list, content, title, type, pb);
+            return SendItemsToMail(list, content, title, type, pb);
         }
     }
 
@@ -4892,7 +4892,7 @@ public class GamePlayer : IGamePlayer
     {
         using (PlayerBussiness pb = new PlayerBussiness())
         {
-        return SendItemToMail(item, pb, content, title, type);
+            return SendItemToMail(item, pb, content, title, type);
         }
     }
 
@@ -4975,7 +4975,7 @@ public class GamePlayer : IGamePlayer
     {
         using (PlayerBussiness pb = new PlayerBussiness())
         {
-        return SendMoneyMailToUser(pb, content, title, money, type);
+            return SendMoneyMailToUser(pb, content, title, money, type);
         }
     }
 
@@ -5122,13 +5122,13 @@ public class GamePlayer : IGamePlayer
     {
         using (ProduceBussiness produceBussiness = new ProduceBussiness())
         {
-        QuestInfo[] aLlQuest = produceBussiness.GetALlQuest();
-        QuestInfo[] array = aLlQuest;
-        QuestInfo[] array2 = array;
-        foreach (QuestInfo info in array2)
-        {
-            QuestInventory.AddQuest(info, out var _);
-        }
+            QuestInfo[] aLlQuest = produceBussiness.GetALlQuest();
+            QuestInfo[] array = aLlQuest;
+            QuestInfo[] array2 = array;
+            foreach (QuestInfo info in array2)
+            {
+                QuestInventory.AddQuest(info, out var _);
+            }
         }
     }
 
