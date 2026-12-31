@@ -228,6 +228,9 @@ for _ in range(script_count):
 # Method bodies
 body_count, pos = read_u30(abc_data, pos)
 print(f"Body count: {body_count}")
+for multiname_index, multiname_value in enumerate(multinames):
+    if any(term.lower() in multiname_value.lower() for term in ['IsFirst', 'NickName', 'Sex', 'Item', 'Result']):
+        print(f"Multiname[{multiname_index}] = {multiname_value}")
 def read_s24(code, index):
     value = code[index] | (code[index + 1] << 8) | (code[index + 2] << 16)
     if value & 0x800000:
@@ -310,7 +313,13 @@ def disassemble_method(code):
             description = f"hasnext2 {first}, {second}"
         elif op in range(0x0C, 0x1B):
             displacement, cp = read_s24(code, cp)
-            description = f"branch {displacement}"
+            branch_names = {
+                0x0C: "ifnlt", 0x0D: "ifnle", 0x0E: "ifngt", 0x0F: "ifnge",
+                0x10: "jump", 0x11: "iftrue", 0x12: "iffalse", 0x13: "ifeq",
+                0x14: "ifne", 0x15: "iflt", 0x16: "ifle", 0x17: "ifgt",
+                0x18: "ifge", 0x19: "ifstricteq", 0x1A: "ifstrictne"
+            }
+            description = f"{branch_names[op]} {displacement}"
         elif op == 0x1B:
             default, cp = read_s24(code, cp)
             case_count, cp = read_u30(code, cp)
