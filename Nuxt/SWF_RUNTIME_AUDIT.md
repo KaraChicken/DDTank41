@@ -16,7 +16,8 @@
 | Nuxt/Ruffle 傳參方式 | 已確認（程式碼層） | `GameRuffle.vue` 將 `user`、`key`、`config` 放入 Ruffle 的 `parameters`，並載入 API 回傳的 `swfUrl`。尚未證明實際執行成功。 |
 | Ruffle 完整相容性 | 未知 | 尚未以實際 SWF 執行並完成啟動、登入、進入大廳及遊戲場景驗證。 |
 | SWF 二進位格式 | 已確認 | `Loading.swf` 為 CWS、SWF version 12；`DDT_Loading.swf` 為 FWS、version 10；`Launcher.swf` 為 ZWS、version 15。三者不是同一份檔案的不同命名。 |
-| Nuxt 預設入口 | 已確認（設定預設值） | `launch.post.ts` 在未設定 `gameSwfUrl` 時，回傳 `/flash/Loading.swf`；若部署設定覆寫 `gameSwfUrl`，實際入口會不同。 |
+| Nuxt 預設入口 | 已確認（設定預設值） | `launch.post.ts` 在未設定 `gameSwfUrl` 時，回傳 baseURL 下的 `/flash/Loading.swf`；若部署設定覆寫 `gameSwfUrl`，實際入口會不同。 |
+| Nuxt SWF 資產發佈 | 已補上建置步驟（尚待執行驗證） | 原先 Git tree 沒有 `Nuxt/public/flash/`，但 API 預設指向該路徑。新增 `scripts/copy-flash-assets.mjs`，並掛入 `predev`、`predev:codespaces`、`prebuild`、`pregenerate`，將原始 Flash 資產複製到 Nuxt public。腳本排除含 localhost 的根 `config.xml` 及 `.bak`。尚未在完整 checkout 執行 build 驗證。 |
 | 三個入口 SWF 的關係 | 未知 | 三個檔案的格式與版本已確認，但尚未解析 ABC／符號及實際載入鏈，不能推定彼此關係。 |
 
 ## 已追出的啟動流程
@@ -39,6 +40,13 @@
 - `ui/vietnam/xml/xml.png` 已直接讀取二進位檔頭並解析 ZIP 中央目錄：它是 ZIP 格式，含 101 個項目，且確實包含 `loading.xml`。
 
 因此，獨立 XML 的路徑不一致不是可以忽略的孤立檔案：執行時 ZIP 也含有同名 `loading.xml`。但 ZIP 內部 `loading.xml` 的解壓內容尚未讀取，不能宣稱 ZIP 內也指向 Spain。下一步要解壓並比較 ZIP 內的設定與獨立 XML，再核對對應 SWF。
+
+## Nuxt 靜態資產入口缺口與修正
+
+- 原始檢查時，Git tree 沒有 `Nuxt/public/flash/`，但 `launch.post.ts` 的預設 URL 是 baseURL 下的 `flash/Loading.swf`，所以預設路徑當時沒有對應靜態檔案。
+- 已新增 `Nuxt/scripts/copy-flash-assets.mjs`，並將其掛入 `predev`、`predev:codespaces`、`prebuild`、`pregenerate`，在開發、build、generate 前將 `Source Flash/FlashSV1/` 複製到 `Nuxt/public/flash/`。
+- 腳本排除根目錄 `config.xml`、`config.xml.bak` 及 `.bak` 檔案，避免把帶有 localhost 的舊設定當成正式遊戲設定。正式設定仍須由 `NUXT_GAME_CONFIG_URL` 提供。
+- 變更已提交，但尚未在完整工作目錄執行 `npm run build`／`npm run generate`；因此目前狀態是「程式碼已補，執行驗證待做」，不是已證明部署成功。
 
 ## 編譯入口缺口
 
