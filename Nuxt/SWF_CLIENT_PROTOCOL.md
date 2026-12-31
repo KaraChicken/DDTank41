@@ -64,3 +64,48 @@ The following sender implementations are confirmed in `Source Flash/src/ddt/mana
 **Compatibility implication:** opcode 49's two bag identifiers are bytes, not 32-bit integers; the two slot indices and count are 32-bit integers; the final flag is a serialized Boolean. The sender's default count is 1 and default all-move flag is false. The equip-view query's Boolean polarity is easy to invert accidentally: true selects player ID; false selects nickname. The guild command's subcommand and argument are both 32-bit integers on the request side.
 
 These are sender-level source facts. UI call sites that determine the actual bag constants/slot values, the initial post-login inventory load request sequence, and the pending-application list query/response remain untraced. Do not treat sender signatures alone as complete feature parity.
+
+
+## Initial server-side inventory load: confirmed lifecycle, client packet still unresolved
+
+Source trace across `Game.Server/GamePlayer.cs`, `Game.Server/GameUtils/PlayerInventory.cs`, and `PlayerEquipInventory.cs` establishes this sequence:
+
+1. `UserLoginHandler.HandlePacket` validates/decrypts the login packet and creates `GamePlayer`; it does not itself load bag rows or serialize an inventory response.
+2. `GamePlayer.LoadFromDatabase()` reloads the player record, sends the three `FightBag` slots via `Out.SendUpdateInventorySlot(FightBag, [0,1,2])`, then calls `UpdateItemForUser(1)`.
+3. `UpdateItemForUser` loads, in order, battle, equipment, prop, guild, bank, store, card, quest, achievement, event-live, buffer, rank, extra, pet, farm, player-active and avatar-collection state.
+4. `PlayerInventory.LoadFromDatabase()` reads rows using `PlayerBussiness.GetUserBagByType(playerId, BagType)` and places each `ItemInfo` into the in-memory bag. `PlayerEquipInventory.LoadFromDatabase()` wraps the base load in `BeginChanges/CommitChanges`.
+5. After successful load, `GamePlayer.Login()` sends `SendLoginSuccess`, public-player data, guild progress, consortia/pet processing, date/time, daily awards, and other initialization messages. Equipment property recalculation occurs later in that login sequence.
+
+Bag constructors observed in `GamePlayer` (capacity, bag type, begin slot):
+
+| Bag | Capacity | Bag type | Begin slot | Persistence |
+|---|---:|---:|---:|---|
+| PropBag | 96 | 1 | 0 | database |
+| ConsortiaBag | 100 | 11 | 0 | database |
+| BankBag | 198 | 51 | 0 | database |
+| StoreBag | 20 | 12 | 0 | database |
+| FightBag | 3 | 3 | 0 | in-memory |
+| TempBag | 60 | 4 | 0 | in-memory |
+| CaddyBag | 30 | 5 | 0 | in-memory |
+| FarmBag | 30 | 13 | 0 | database |
+| Vegetable | 30 | 14 | 0 | database |
+| Food | 30 | 34 | 0 | database |
+| PetEgg | 30 | 35 | 0 | database |
+| CardBag | 100 | 5 | — | database |
+| PetBag | 20 | 8 | 0 | database |
+
+The equipment bag is a separate `PlayerEquipInventory`; its constructor/capacity and its client synchronization serializer still require a focused trace. The bag load routines above populate server memory and do not, by themselves, prove how the SWF receives the full inventory snapshot. Do not implement a guessed REST or binary snapshot until the outbound packet path and SWF receiver/parser are identified.
+
+### Confirmed numeric opcode constants
+
+- `ePackageType.CHANGE_PLACE_GOODS = 49`.
+- `ePackageType.ITEM_EQUIP = 74`.
+- `ePackageType.CONSORTIA_CMD = 129`.
+- `ConsortiaPackageType.CONSORTIA_TRYIN = 0`, `CONSORTIA_TRYIN_PASS = 4`, `CONSORTIA_TRYIN_DEL = 5`.
+
+### Remaining trace work
+
+- Find the actual SWF receiver/parser for the inventory snapshot and correlate it with the server's outbound `SendUpdateInventorySlot` and related bag/item packet methods.
+- Trace `PlayerEquipInventory` capacity, item slot mapping, property recalculation and every outbound change packet.
+- Enumerate all `ConsortiaPackageType` subcommands and their SWF senders/handlers to locate the pending-application list request and response serializer.
+- Find the SWF UI call sites for the already-confirmed sender methods; sender methods alone do not establish bag constant meanings or UI behavior.
