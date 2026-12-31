@@ -105,7 +105,7 @@ function inspectSwf(relativePath) {
 
   const documentClass = symbolClasses.find((symbol) => symbol.characterId === 0)?.className || null
   const evidenceTerms = ['DDT_Loading.swf', 'config.xml', 'md5.xml', 'LoginSelectList.ashx', 'CreateLogin.aspx', 'NormalLuncher', 'ddt.DDT', 'StartupResourceLoader']
-  const stringEvidence = [...swf.toString('latin1').matchAll(/[\\x20-\\x7e]{5,}/g)]
+  const stringEvidence = [...swf.toString('latin1').matchAll(/[\x20-\x7e]{5,}/g)]
     .map((match) => match[0])
     .filter((value) => evidenceTerms.some((term) => value.includes(term)))
     .slice(0, 80)
