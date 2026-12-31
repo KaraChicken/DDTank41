@@ -580,3 +580,10 @@
 - 登入明文日期改為日曆日期驗證，拒絕例如 2 月 31 日的無效日期。
 - 擴充登入協定測試，涵蓋 opcode、封包截斷、特殊 clientType、密文切分與日期邊界。
 - 此次完成的是可驗證的 LOGIN 外層解析；RSA 私鑰解密、SQLite 帳號驗證、玩家角色載入及登入後封包序列仍未完成，不能宣稱 SWF 已可登入。
+
+
+## 2026-12-31 — LOGIN 解碼錯誤封裝與回歸修正
+
+- CI 首輪測試發現 Node.js 原生 TextDecoder 在 fatal UTF-8 模式遇到非法位元組時會拋出 TypeError，與協定層統一的 LegacyLoginPayloadError 契約不一致。
+- 已將解碼例外轉換為 LegacyLoginPayloadError，讓 TCP 層可一致處理格式錯誤；另補上 2 月 29 日（非閏年）日期邊界測試。
+- 本次修正以失敗 CI 的實際堆疊為依據，不更動正常登入資料格式。

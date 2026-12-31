@@ -73,7 +73,12 @@ export function decodeLegacyLoginPlaintext(plaintext: Buffer): LegacyLoginCreden
     throw new LegacyLoginPayloadError('Legacy login client date is invalid.')
   }
 
-  const credentials = new TextDecoder('utf-8', { fatal: true }).decode(plaintext.subarray(15))
+  let credentials: string
+  try {
+    credentials = new TextDecoder('utf-8', { fatal: true }).decode(plaintext.subarray(15))
+  } catch {
+    throw new LegacyLoginPayloadError('Legacy login credentials are not valid UTF-8.')
+  }
   const separator = credentials.indexOf(',')
   if (separator <= 0 || separator === credentials.length - 1 || credentials.indexOf(',', separator + 1) !== -1) {
     throw new LegacyLoginPayloadError('Legacy login credentials must contain exactly one account separator.')

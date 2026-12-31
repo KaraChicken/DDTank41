@@ -34,6 +34,7 @@ for (const invalid of [
   Buffer.concat([prefix, key, Buffer.from('account,')]),
   Buffer.concat([prefix, key, Buffer.from('account,password,extra')]),
   Buffer.concat([Buffer.from([0x07, 0xea, 2, 31, 0, 0, 0]), key, credentials]),
+  Buffer.concat([Buffer.from([0x07, 0xea, 2, 29, 0, 0, 0]), key, credentials]),
   Buffer.concat([prefix, key, Buffer.from([0xff, 0xfe])]),
 ]) {
   assert.throws(() => decodeLegacyLoginPlaintext(invalid), LegacyLoginPayloadError)
