@@ -9,6 +9,9 @@ export const migration: Migration = {
   version: '0006_item_templates',
   up(db) {
     db.exec(`
+      ALTER TABLE game_inventory_items
+        ADD COLUMN is_used INTEGER NOT NULL DEFAULT 0 CHECK (is_used IN (0, 1));
+
       CREATE TABLE game_item_templates (
         template_id INTEGER PRIMARY KEY,
         item_name TEXT NOT NULL,
