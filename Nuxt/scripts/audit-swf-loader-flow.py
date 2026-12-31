@@ -9,7 +9,12 @@
 # furnished to do so, subject to the following conditions:
 # The above copyright notice and this permission notice shall be included in all
 # copies or substantial portions of the Software.
-# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN IT.
 #
 # This probe only disassembles the original Loading.swf; it does not modify it.
 
@@ -111,13 +116,22 @@ for _ in range(1, multiname_count):
         name, pos = read_u30(abc_data, pos)
         ns_set, pos = read_u30(abc_data, pos)
         multinames.append(f"{strings[name]}")
-    elif kind in (0x1B, 0x1C): # MultinameA
+    elif kind in (0x0F, 0x10): # RTQName, RTQNameA
         name, pos = read_u30(abc_data, pos)
+        multinames.append(strings[name] if name < len(strings) else f"name_{name}")
+    elif kind in (0x11, 0x12): # RTQNameL, RTQNameLA
+        multinames.append("*")
+    elif kind in (0x1B, 0x1C): # MultinameL, MultinameLA
         ns_set, pos = read_u30(abc_data, pos)
-        multinames.append(f"@{strings[name]}")
-    elif kind in (0x17,): # TypeName
-        pos += 2
-        multinames.append("TypeName")
+        multinames.append("*")
+    elif kind == 0x1D: # TypeName
+        base_name, pos = read_u30(abc_data, pos)
+        param_count, pos = read_u30(abc_data, pos)
+        params = []
+        for _ in range(param_count):
+            param, pos = read_u30(abc_data, pos)
+            params.append(param)
+        multinames.append(f"TypeName_{base_name}")
     else:
         multinames.append(f"kind_{kind}")
 
@@ -136,7 +150,7 @@ for m in range(method_count):
         opt_count, pos = read_u30(abc_data, pos)
         for _ in range(opt_count):
             _, pos = read_u30(abc_data, pos)
-            _, pos = read_u30(abc_data, pos)
+            pos += 1 # option kind is a U8
     if flags & 0x80: # HAS_PARAM_NAMES
         for _ in range(param_count):
             _, pos = read_u30(abc_data, pos)
@@ -147,8 +161,9 @@ metadata_count, pos = read_u30(abc_data, pos)
 for _ in range(metadata_count):
     _, pos = read_u30(abc_data, pos)
     item_count, pos = read_u30(abc_data, pos)
-    for _ in range(item_count):
+    for _ in range(item_count): # keys
         _, pos = read_u30(abc_data, pos)
+    for _ in range(item_count): # values
         _, pos = read_u30(abc_data, pos)
 
 # Traits helper
