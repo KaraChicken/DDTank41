@@ -67,12 +67,12 @@ SWF tag 結構已確認 `DDT_Loading` 是 `DDT_Loading.swf` 的文件類別；�
 已解壓並逐項 CRC32 驗證 `ui/vietnam/xml/xml.png`，不是只檢查同名獨立 XML：
 
 - ZIP 共 101 個項目，其中 96 個正式 XML、5 個 `.bak` 備份。
-- 96 個正式 XML 共 96 個 `source` 引用：`ui/spain/` 82 個、`ui/vietnam/` 13 個、`ui/zh_cn/` 1 個。
-- 目前 `FlashSV1` 沒有 `ui/spain/` 或 `ui/zh_cn/` 目錄；精確路徑只有 9 個存在，另有 87 個引用在此資產樹中找不到。
-- 其中 80 個缺失路徑的檔名可在 `ui/vietnam/swf/` 找到，但這只是可供人工核對的候選映射，不能直接假定不同語系／版本的 SWF 一定等價。
-- 另有 7 個引用無法在對應的 Vietnam SWF 目錄找到候選檔案；涉及 `gameiii.swf`、`inviteFriends.swf`、`loading.swf`、`lottery.swf`。根目錄另有 `Loading.swf`，但不能未經驗證就把它當成 `ui/.../loading.swf` 模組替代品。
+- 96 個正式 XML 共 96 個 `source` 引用：`ui/spain/` 83 個、`ui/vietnam/` 12 個、`ui/zh_cn/` 1 個。
+- 目前 `FlashSV1` 沒有 `ui/spain/` 或 `ui/zh_cn/` 目錄；精確路徑只有 7 個存在，另有 89 個引用在此資產樹中找不到。
+- 其中 85 個缺失路徑可依不分大小寫的檔名，在 `ui/vietnam/swf/` 找到候選檔案；這只是候選映射，不能直接假定不同語系／版本的 SWF 一定等價。
+- 另有 4 個引用沒有可用的 Vietnam 同名候選：`gameiii.swf`、`inviteFriends.swf`、`loading.swf`、`lottery.swf`。根目錄另有 `Loading.swf`，但它是獨立入口 SWF，不能當作 `ui/.../loading.swf` 的替代品。根目錄另有 `Loading.swf`，但不能未經驗證就把它當成 `ui/.../loading.swf` 模組替代品。
 
-新增 `scripts/audit-flash-ui-assets.mjs`，使用 Node 內建 zlib 解壓 ZIP、驗證每個 entry 的 CRC32，逐項比對 `source` 路徑；`npm run audit:flash-assets` 可單獨執行，`npm run test:migration` 也會輸出此報告。預設只報告，不修改 XML 或 SWF；加 `--strict` 才會因缺失引用回傳失敗。尚未修正路徑，避免在未確認模組等價性前改動遊戲資源設定。
+新增 `scripts/audit-flash-ui-assets.mjs`，使用 Node 內建 zlib 解壓 ZIP、驗證每個 entry 的 CRC32，逐項比對 `source` 路徑；`npm run audit:flash-assets` 可單獨執行，`npm run test:migration` 也會輸出此報告。報告會從 `UIModuleTypes.as` 與 `StartupResourceLoader.as` 自動提取啟動模組及延後載入模組：17 個啟動模組、10 個延後模組目前都指向不存在的精確路徑，但都能找到同名（忽略大小寫）的 Vietnam 候選檔。預設只報告，不修改 XML 或 SWF；加 `--strict` 才會因缺失引用回傳失敗。尚未修正路徑，避免在未確認模組等價性前改動遊戲資源設定。
 
 ## Ruffle 與 SWF 格式核對
 
