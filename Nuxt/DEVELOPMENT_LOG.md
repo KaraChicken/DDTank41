@@ -558,6 +558,16 @@
 ## 2026-12-31 — SWF client request decoder implementation
 
 - Added `server/protocol/clientRequests.ts` to decode the confirmed SWF request payloads for inventory move (opcode 49), equipment removal (47), equipment-list lookup (74), and guild application commands (outer opcode 129; subcommands 0, 4 and 5).
-- Decoders use the SWF ByteArray big-endian integer/string-length representation and reject truncated payloads, invalid boolean bytes, negative item counts and unexpected trailing bytes.
+- Decoders use the SWF ByteArray big-endian integer/string-length representation and reject truncated payloads, unsupported guild subcommands and unexpected trailing bytes. Boolean decoding matches Flash `ByteArray.readBoolean` (any non-zero byte is true); signed negative item counts are preserved for the original C# handler's disconnect policy.
 - Added executable decoder regression tests and included them in `npm run test:migration`.
 - This is the first executable Node-side protocol layer, not a complete game-service replacement: request dispatch, legacy business rules, SQL transaction parity, response serialization and live SWF interoperability remain to be implemented and verified.
+
+
+## 2026-12-31 — CI compatibility fixes and inventory wire-schema expansion
+
+- The first regression run caught Node 22 `--experimental-strip-types` rejecting TypeScript constructor parameter properties. Replaced the parameter property with a normal typed field assignment.
+- A subsequent test run caught a literal escaped newline in the test file; corrected it and re-ran the complete CI workflow.
+- Confirmed the migration regression suite and Nuxt build passed on commit `5e8f8c760076775bf6cc74b6faa08704f6fd2679`; static output was also published successfully to `dist`.
+- Cross-checked `AbstractPacketLib.SendUpdateInventorySlot` and `SendUserEquip` against `ItemInfo`. The existing SQLite inventory schema lacked multiple fields that the original SWF packet serializers emit: judge flag, strengthen experience/time, hole 5/6 level and experience, gold-equipment reference and validity window, latent-energy values, plus template picture/refinery level.
+- Added migration `0007_inventory_wire_fields` to persist those fields without dropping or rewriting existing inventory rows. Added upgrade assertions for defaults and preservation; the new migration's CI run is pending.
+- Remaining hard blocker before claiming game-protocol parity: the new decoders are not yet connected to a production game TCP dispatcher, and the character/gemstone/texp data required by the opcode 74 equipment response still needs schema and serializer coverage. The next implementation should wire authenticated TCP sessions and actual packet handlers, not expand website UI.
