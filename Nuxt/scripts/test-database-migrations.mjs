@@ -33,6 +33,7 @@ try {
     '0004_legacy_account_links',
     '0005_center_runtime_config',
     '0006_item_templates',
+    '0007_inventory_wire_fields',
   ])
 
   runMigrations(db)
@@ -220,10 +221,28 @@ try {
   `).run(character.lastInsertRowid, 701, 'existing-item', 1, 0, 31, now)
 
   runMigrations(upgradeV5Db)
-  const migratedItem = upgradeV5Db.prepare('SELECT item_name, is_used FROM game_inventory_items WHERE id = ?').get(item.lastInsertRowid)
+  const migratedItem = upgradeV5Db.prepare(`SELECT item_name, is_used, is_judge, strengthen_exp,
+    strengthen_times, hole5_level, hole5_exp, hole6_level, hole6_exp,
+    gold_valid_days, gold_begin_at, latent_energy_current, latent_energy_new,
+    latent_energy_end_at FROM game_inventory_items WHERE id = ?`).get(item.lastInsertRowid)
   assert.equal(migratedItem.item_name, 'existing-item', 'v5 upgrade must preserve existing inventory rows')
   assert.equal(migratedItem.is_used, 0, 'Existing items start with unused validity state')
+  assert.equal(migratedItem.is_judge, 0)
+  assert.equal(migratedItem.strengthen_exp, 0)
+  assert.equal(migratedItem.strengthen_times, 0)
+  assert.equal(migratedItem.hole5_level, 0)
+  assert.equal(migratedItem.hole5_exp, 0)
+  assert.equal(migratedItem.hole6_level, 0)
+  assert.equal(migratedItem.hole6_exp, 0)
+  assert.equal(migratedItem.gold_valid_days, 0)
+  assert.equal(migratedItem.gold_begin_at, 0)
+  assert.equal(migratedItem.latent_energy_current, '')
+  assert.equal(migratedItem.latent_energy_new, '')
+  assert.equal(migratedItem.latent_energy_end_at, 0)
   assert.ok(upgradeV5Db.prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?').get('table', 'game_item_templates'))
+  const templateColumns = new Set(upgradeV5Db.pragma('table_info(game_item_templates)').map(column => column.name))
+  assert.ok(templateColumns.has('pic'), 'Item template must store the SWF display picture')
+  assert.ok(templateColumns.has('refinery_level'), 'Item template must store refinery level')
   assert.deepEqual(upgradeV5Db.pragma('foreign_key_check'), [])
 } finally {
   upgradeV5Db.close()
@@ -299,7 +318,7 @@ try {
 console.log('PASS: fresh SQLite migration sequence')
 console.log('PASS: migration rerun idempotency')
 console.log('PASS: v3-to-current upgrade preserves existing accounts and characters')
-console.log('PASS: v5-to-v6 upgrade preserves inventory and adds item-use state')
+console.log('PASS: v5-to-current upgrade preserves inventory and adds all SWF inventory wire fields')
 console.log('PASS: foreign-key and CHECK constraints')
 console.log('PASS: verified legacy account identity uniqueness and ownership constraints')
 console.log('PASS: failed migration DDL and version rollback')
