@@ -35,14 +35,16 @@ namespace Game.Logic
         private static Dictionary<int, MissionInfo> LoadFromDatabase()
         {
 			Dictionary<int, MissionInfo> dictionary = new Dictionary<int, MissionInfo>();
-			using ProduceBussiness bussiness = new ProduceBussiness();
-			MissionInfo[] allMissionInfo = bussiness.GetAllMissionInfo();
-			MissionInfo[] array = allMissionInfo;
-			foreach (MissionInfo info in array)
+			using (ProduceBussiness bussiness = new ProduceBussiness())
 			{
-				if (!dictionary.ContainsKey(info.Id))
+				MissionInfo[] allMissionInfo = bussiness.GetAllMissionInfo();
+				MissionInfo[] array = allMissionInfo;
+				foreach (MissionInfo info in array)
 				{
-					dictionary.Add(info.Id, info);
+					if (!dictionary.ContainsKey(info.Id))
+					{
+						dictionary.Add(info.Id, info);
+					}
 				}
 			}
 			return dictionary;
