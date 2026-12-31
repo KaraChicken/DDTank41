@@ -7,6 +7,8 @@ import { runMigrations } from '../server/db/migrate.ts'
 import { migration as initialMigration } from '../server/db/migrations/0001_initial.ts'
 import { migration as accountsMigration } from '../server/db/migrations/0002_accounts.ts'
 import { migration as gameplayMigration } from '../server/db/migrations/0003_lobby_guild_inventory.ts'
+import { migration as legacyAccountLinksMigration } from '../server/db/migrations/0004_legacy_account_links.ts'
+import { migration as centerRuntimeConfigMigration } from '../server/db/migrations/0005_center_runtime_config.ts'
 
 function createDatabase() {
   const db = new Database(':memory:')
@@ -182,6 +184,51 @@ try {
   upgradeDb.close()
 }
 
+// Upgrade an existing v5 database and preserve inventory rows while adding item-use state.
+const upgradeV5Db = createDatabase()
+try {
+  upgradeV5Db.exec(`
+    CREATE TABLE schema_migrations (
+      version TEXT PRIMARY KEY,
+      applied_at INTEGER NOT NULL
+    ) STRICT;
+  `)
+  for (const item of [
+    initialMigration,
+    accountsMigration,
+    gameplayMigration,
+    legacyAccountLinksMigration,
+    centerRuntimeConfigMigration,
+  ]) {
+    item.up(upgradeV5Db)
+    upgradeV5Db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(item.version, Date.now())
+  }
+
+  const now = Date.now()
+  const account = upgradeV5Db.prepare(`
+    INSERT INTO account_users
+      (username, username_normalized, email, email_normalized, password_hash, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('v5_user', 'v5_user', 'v5@example.test', 'v5@example.test', 'existing-hash', now, now)
+  const character = upgradeV5Db.prepare(`
+    INSERT INTO game_characters (account_id, nickname, created_at, updated_at)
+    VALUES (?, ?, ?, ?)
+  `).run(account.lastInsertRowid, 'v5_character', now, now)
+  const item = upgradeV5Db.prepare(`
+    INSERT INTO game_inventory_items (character_id, template_id, item_name, category_id, bag_type, place, begin_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(character.lastInsertRowid, 701, 'existing-item', 1, 0, 31, now)
+
+  runMigrations(upgradeV5Db)
+  const migratedItem = upgradeV5Db.prepare('SELECT item_name, is_used FROM game_inventory_items WHERE id = ?').get(item.lastInsertRowid)
+  assert.equal(migratedItem.item_name, 'existing-item', 'v5 upgrade must preserve existing inventory rows')
+  assert.equal(migratedItem.is_used, 0, 'Existing items start with unused validity state')
+  assert.ok(upgradeV5Db.prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?').get('table', 'game_item_templates'))
+  assert.deepEqual(upgradeV5Db.pragma('foreign_key_check'), [])
+} finally {
+  upgradeV5Db.close()
+}
+
 // Exercise a file-backed SQLite backup and restore round-trip.
 const backupDirectory = mkdtempSync(join(tmpdir(), 'ddtank-sqlite-backup-'))
 let backupSource
@@ -252,6 +299,7 @@ try {
 console.log('PASS: fresh SQLite migration sequence')
 console.log('PASS: migration rerun idempotency')
 console.log('PASS: v3-to-current upgrade preserves existing accounts and characters')
+console.log('PASS: v5-to-v6 upgrade preserves inventory and adds item-use state')
 console.log('PASS: foreign-key and CHECK constraints')
 console.log('PASS: verified legacy account identity uniqueness and ownership constraints')
 console.log('PASS: failed migration DDL and version rollback')
