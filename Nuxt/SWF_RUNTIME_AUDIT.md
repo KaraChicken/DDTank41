@@ -27,7 +27,7 @@
 ## 已追出的啟動流程
 
 1. Nuxt 的 `app/pages/game.vue` 呼叫 `/api/v1/game/launch`，取得 `swfUrl`、`configUrl`、使用者與臨時金鑰。
-2. `app/components/GameRuffle.vue` 建立 Ruffle player，載入預設 `Loading.swf`，並傳入 `user`、`key`、`config`。原版 Loading 另外讀取 `rid`、`enterCode)、`isGuest)；目前 Nuxt wrapper 未傳入這三個參數，實際預設行為仍須驗證。
+2. `app/components/GameRuffle.vue` 建立 Ruffle player，載入預設 `Loading.swf`，並傳入 `user`、`key`、`config`。原版 Loading 另外讀取 `rid`、`enterCode`、`isGuest`；目前 Nuxt wrapper 未傳入這三個參數，實際預設行為仍須驗證。
 3. 外層 `Loading.swf` 的 `Loading.init` 讀取參數，載入 config XML、MD5 資源，接著依 config 的 REQUEST_PATH 呼叫 `LoginSelectList.ashx`。
 4. `LoginSelectList.ashx` 回傳 XML Result 與 Item 清單；Loading 的 ABC method body 取得 Item descendants，讀取第一筆的 `IsFirst`、`NickName)、`Sex`。
 5. 若 Item 清單為空，bytecode 的 `ifnlt` 分支進入空 NickName 的 RegisterLuncher 路徑；有 Item 時再依 `IsFirst` 判斷：`IsFirst <= 1` 進入 RegisterLuncher，`IsFirst > 1` 直接載入 `DDT_Loading.swf`。
