@@ -48,4 +48,4 @@ The SWF loaded by Ruffle remains the only game client and the source of all in-g
 
 The current guild and inventory REST endpoints are backend prototypes only. They are not considered migrated SWF functionality until the original SWF caller, request payload, response/XML shape, session requirements, and side effects have been traced and reproduced. Keep these server-side prototypes isolated; do not add Nuxt pages that call them as a second game client.
 
-For each game feature, migration acceptance requires a trace from the SWF sender / HTTP caller through the legacy handler and data operations to the replacement Node handler, followed by compatibility tests against the original SWF contract. A generic JSON API test or Nuxt build is not sufficient.
+For each game feature, migration acceptance requires a trace from the SWF sender / HTTP caller through the legacy handler and data operations to the replacement Node handler, followed by compatibility tests against the original SWF contract. The first source-backed inventory/equipment and guild-application mappings are recorded in `../SWF_CLIENT_PROTOCOL.md`. A generic JSON API test or Nuxt build is not sufficient.
