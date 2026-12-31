@@ -48,8 +48,10 @@ namespace Bussiness.Managers
 
         public static AccumulAtiveLoginAwardInfo[] LoadAccumulAtiveLoginAwardDb()
         {
-			using ProduceBussiness db = new ProduceBussiness();
+			using (ProduceBussiness db = new ProduceBussiness())
+			{
 			return db.GetAccumulAtiveLoginAwardInfos();
+			}
         }
 
         public static Dictionary<int, List<AccumulAtiveLoginAwardInfo>> LoadAccumulAtiveLoginAwards(AccumulAtiveLoginAwardInfo[] AccumulAtiveLoginAwards)

@@ -174,8 +174,10 @@ namespace Bussiness.Managers
 
         public static EventAwardInfo[] LoadEventAwardDb()
         {
-			using ProduceBussiness bussiness = new ProduceBussiness();
+			using (ProduceBussiness bussiness = new ProduceBussiness())
+			{
 			return bussiness.GetEventAwardInfos();
+			}
         }
 
         public static Dictionary<int, List<EventAwardInfo>> LoadEventAwards(EventAwardInfo[] EventAwards)

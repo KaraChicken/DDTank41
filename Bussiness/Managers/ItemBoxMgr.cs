@@ -48,8 +48,10 @@ namespace Bussiness.Managers
 
         public static ItemBoxInfo[] LoadItemBoxDb()
         {
-            using ProduceBussiness db = new ProduceBussiness();
+            using (ProduceBussiness db = new ProduceBussiness())
+            {
             return db.GetItemBoxInfos();
+            }
         }
 
         public static Dictionary<int, List<ItemBoxInfo>> LoadItemBoxs(ItemBoxInfo[] itemBoxs)

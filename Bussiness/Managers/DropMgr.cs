@@ -49,14 +49,17 @@ namespace Bussiness.Managers
 
 		public static List<DropCondiction> LoadDropConditionDb()
 		{
-			using ProduceBussiness bussiness = new ProduceBussiness();
+			using (ProduceBussiness bussiness = new ProduceBussiness())
+			{
 			return bussiness.GetAllDropCondictions()?.ToList();
+			}
 		}
 
 		public static Dictionary<int, List<DropItem>> LoadDropItemDb()
 		{
 			Dictionary<int, List<DropItem>> dictionary = new Dictionary<int, List<DropItem>>();
-			using ProduceBussiness bussiness = new ProduceBussiness();
+			using (ProduceBussiness bussiness = new ProduceBussiness())
+			{
 			DropItem[] allDropItems = bussiness.GetAllDropItems();
 			foreach (DropCondiction info in m_dropcondiction)
 			{
@@ -64,6 +67,7 @@ namespace Bussiness.Managers
 				dictionary.Add(info.DropId, source.ToList());
 			}
 			return dictionary;
+			}
 		}
 
 		public static bool ReLoad()

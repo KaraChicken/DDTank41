@@ -47,8 +47,10 @@ namespace Bussiness.Managers
 
         public static NewTitleInfo[] LoadNewTitleDb()
         {
-			using ProduceBussiness pb = new ProduceBussiness();
+			using (ProduceBussiness pb = new ProduceBussiness())
+			{
 			return pb.GetAllNewTitle();
+			}
         }
 
         public static Dictionary<int, NewTitleInfo> LoadNewTitles(NewTitleInfo[] NewTitle)

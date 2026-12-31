@@ -17,9 +17,11 @@ namespace Game.Base
 			{
 				info.Directory.Create();
 			}
-			using StreamReader reader = new StreamReader(GetResourceStream(resourceName, assembly));
-			using StreamWriter writer = new StreamWriter(File.Create(fileName));
-			writer.Write(reader.ReadToEnd());
+			using (StreamReader reader = new StreamReader(GetResourceStream(resourceName, assembly)))
+			using (StreamWriter writer = new StreamWriter(File.Create(fileName)))
+			{
+				writer.Write(reader.ReadToEnd());
+			}
         }
 
         public static Stream GetResourceStream(string fileName, Assembly assem)

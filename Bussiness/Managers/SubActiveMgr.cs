@@ -75,7 +75,8 @@ namespace Bussiness.Managers
         public static Dictionary<int, SubActiveConditionInfo> LoadSubActiveConditionDb(Dictionary<int, List<SubActiveInfo>> conditions)
         {
 			Dictionary<int, SubActiveConditionInfo> dictionary = new Dictionary<int, SubActiveConditionInfo>();
-			using ProduceBussiness bussiness = new ProduceBussiness();
+			using (ProduceBussiness bussiness = new ProduceBussiness())
+			{
 			foreach (int num in conditions.Keys)
 			{
 				SubActiveConditionInfo[] allSubActiveCondition = bussiness.GetAllSubActiveCondition(num);
@@ -89,12 +90,14 @@ namespace Bussiness.Managers
 				}
 			}
 			return dictionary;
+			}
         }
 
         public static Dictionary<int, List<SubActiveInfo>> LoadSubActiveDb()
         {
 			Dictionary<int, List<SubActiveInfo>> dictionary = new Dictionary<int, List<SubActiveInfo>>();
-			using ProduceBussiness bussiness = new ProduceBussiness();
+			using (ProduceBussiness bussiness = new ProduceBussiness())
+			{
 			SubActiveInfo[] allSubActive = bussiness.GetAllSubActive();
 			SubActiveInfo[] array = allSubActive;
 			foreach (SubActiveInfo info in array)
@@ -111,6 +114,7 @@ namespace Bussiness.Managers
 				}
 			}
 			return dictionary;
+			}
         }
 
         public static bool ReLoad()

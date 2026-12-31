@@ -136,27 +136,34 @@ namespace Bussiness.Interface
 			{
 				requestStream.Write(bytes, 0, bytes.Length);
 			}
-			using WebResponse response = httpWebRequest.GetResponse();
+			using (WebResponse response = httpWebRequest.GetResponse())
+			{
 			int count = response.GetResponseStream().Read(numArray, 0, numArray.Length);
 			return Encoding.UTF8.GetString(numArray, 0, count);
+			}
         }
 
         public static BaseInterface CreateInterface()
         {
-			return GetInterName switch
+			switch (GetInterName)
 			{
-				"qunying" => new QYInterface(), 
-				"sevenroad" => new SRInterface(), 
-				"duowan" => new DWInterface(), 
-				_ => null, 
-			};
+				case "qunying":
+					return new QYInterface();
+				case "sevenroad":
+					return new SRInterface();
+				case "duowan":
+					return new DWInterface();
+				default:
+					return null;
+			}
         }
 
         public virtual PlayerInfo CreateLogin(string name, string password, int zoneId, ref string message, ref int isFirst, string IP, ref bool isError, bool firstValidate, ref bool isActive, string site, string nickname)
         {
 			try
 			{
-				using PlayerBussiness playerBussiness = new PlayerBussiness();
+				using (PlayerBussiness playerBussiness = new PlayerBussiness())
+				{
 				bool isExist = true;
 				DateTime now = DateTime.Now;
 				PlayerInfo player = playerBussiness.LoginGame(name, ref isFirst, ref isExist, ref isError, firstValidate, ref now, nickname);
@@ -171,9 +178,11 @@ namespace Bussiness.Interface
 					else
 					{
 						isActive = true;
-						using CenterServiceClient centerServiceClient2 = new CenterServiceClient();
+						using (CenterServiceClient centerServiceClient2 = new CenterServiceClient())
+						{
 						centerServiceClient2.ActivePlayer(isActive: true);
 						log.Error("centerServiceClient2.ActivePlayer");
+						}
 					}
 				}
 				else
@@ -183,10 +192,13 @@ namespace Bussiness.Interface
 						message = LanguageMgr.GetTranslation("ManageBussiness.Forbid1", now.Year, now.Month, now.Day, now.Hour, now.Minute);
 						return null;
 					}
-					using CenterServiceClient centerServiceClient = new CenterServiceClient();
+					using (CenterServiceClient centerServiceClient = new CenterServiceClient())
+					{
 					centerServiceClient.CreatePlayer(player.ID, name, password, isFirst == 0);
+					}
 				}
 				return player;
+				}
 			}
 			catch (Exception ex)
 			{
@@ -199,7 +211,8 @@ namespace Bussiness.Interface
         {
 			try
 			{
-				using CenterServiceClient centerServiceClient = new CenterServiceClient();
+				using (CenterServiceClient centerServiceClient = new CenterServiceClient())
+				{
 				int userID = 0;
 				if (centerServiceClient.ValidateLoginAndGetID(name, pass, zoneId, ref userID, ref isFirst))
 				{
@@ -208,6 +221,7 @@ namespace Bussiness.Interface
 						ID = userID,
 						UserName = name
 					};
+				}
 				}
 			}
 			catch (Exception ex)

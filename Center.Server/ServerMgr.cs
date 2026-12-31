@@ -87,10 +87,12 @@ namespace Center.Server
         {
 			try
 			{
-				using ServiceBussiness bussiness = new ServiceBussiness();
+				using (ServiceBussiness bussiness = new ServiceBussiness())
+				{
 				foreach (ServerInfo info in _list.Values)
 				{
 					bussiness.UpdateService(info);
+				}
 				}
 			}
 			catch (Exception exception)

@@ -23,7 +23,8 @@ namespace Bussiness.Managers
         public static bool CanBuy(int shopID, int consortiaShopLevel, ref bool isBinds, int cousortiaID, int playerRiches)
         {
             bool flag = false;
-            using ConsortiaBussiness consortiaBussiness = new ConsortiaBussiness();
+            using (ConsortiaBussiness consortiaBussiness = new ConsortiaBussiness())
+            {
             switch (shopID)
             {
                 case 1:
@@ -132,6 +133,7 @@ namespace Bussiness.Managers
                     return flag;
                 default:
                     return flag;
+            }
             }
         }
 
@@ -335,7 +337,8 @@ namespace Bussiness.Managers
         private static Dictionary<int, ShopItemInfo> LoadFromDatabase()
         {
             Dictionary<int, ShopItemInfo> dictionary = new Dictionary<int, ShopItemInfo>();
-            using ProduceBussiness bussiness = new ProduceBussiness();
+            using (ProduceBussiness bussiness = new ProduceBussiness())
+            {
             ShopItemInfo[] aLllShop = bussiness.GetALllShop();
             ShopItemInfo[] array = aLllShop;
             foreach (ShopItemInfo info in array)
@@ -346,12 +349,14 @@ namespace Bussiness.Managers
                 }
             }
             return dictionary;
+            }
         }
 
         private static Dictionary<int, ShopGoodsShowListInfo> LoadShopGoodsCanBuyFromDatabase()
         {
             Dictionary<int, ShopGoodsShowListInfo> dictionary = new Dictionary<int, ShopGoodsShowListInfo>();
-            using ProduceBussiness bussiness = new ProduceBussiness();
+            using (ProduceBussiness bussiness = new ProduceBussiness())
+            {
             ShopGoodsShowListInfo[] allShopGoodsShowList = bussiness.GetAllShopGoodsShowList();
             ShopGoodsShowListInfo[] array = allShopGoodsShowList;
             foreach (ShopGoodsShowListInfo info in array)
@@ -362,12 +367,14 @@ namespace Bussiness.Managers
                 }
             }
             return dictionary;
+            }
         }
 
         private static Dictionary<int, ShopGoodsShowListInfo> LoadShowListFromDatabase()
         {
             Dictionary<int, ShopGoodsShowListInfo> dictionary = new Dictionary<int, ShopGoodsShowListInfo>();
-            using ProduceBussiness bussiness = new ProduceBussiness();
+            using (ProduceBussiness bussiness = new ProduceBussiness())
+            {
             ShopGoodsShowListInfo[] allShopGoodsShowList = bussiness.GetAllShopGoodsShowList();
             ShopGoodsShowListInfo[] array = allShopGoodsShowList;
             foreach (ShopGoodsShowListInfo info in array)
@@ -378,6 +385,7 @@ namespace Bussiness.Managers
                 }
             }
             return dictionary;
+            }
         }
 
         public static bool ReLoad()
