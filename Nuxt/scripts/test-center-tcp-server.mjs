@@ -22,7 +22,7 @@ const serverDefinition = {
   total: 100,
 }
 const errors = []
-const { server, registry } = createCenterTcpServer({
+const { server, registry, players } = createCenterTcpServer({
   host: '127.0.0.1',
   port: 0,
   servers: [serverDefinition],
@@ -55,6 +55,15 @@ function waitForPacket(socket, expectedCode) {
       }
     })
   })
+}
+
+function sendPacket(socket, packet) {
+  socket.write(new GamePacketStreamCodec().encode({
+    clientId: 0,
+    parameter1: 0,
+    parameter2: 0,
+    ...packet,
+  }))
 }
 
 function connect(port) {
@@ -108,6 +117,16 @@ try {
   assert.equal(snapshot.state, 2)
   assert.equal(registry.get(4)?.state, 2)
 
+  players.createPlayer({ id: 101, name: 'player-101', password: 'test-password', isFirst: false })
+  const loginResponsePromise = waitForPacket(peer, 3)
+  const loginPayload = Buffer.alloc(4)
+  loginPayload.writeInt32BE(101, 0)
+  sendPacket(peer, { code: 3, payload: loginPayload })
+  const loginResponse = await loginResponsePromise
+  assert.equal(loginResponse.payload.readInt32BE(0), 101)
+  assert.equal(loginResponse.payload.readUInt8(4), 1, 'A known player should be allowed to begin login.')
+  assert.equal(players.getPlayer(101)?.currentServerId, 4)
+
   const pingPayload = Buffer.alloc(4)
   pingPayload.writeInt32BE(51)
   peer.write(new GamePacketStreamCodec().encode({
@@ -120,6 +139,29 @@ try {
   await delay(30)
   assert.equal(registry.get(4)?.online, 51)
   assert.equal(registry.get(4)?.state, 4)
+
+  const onlinePayload = Buffer.alloc(12)
+  onlinePayload.writeInt32BE(1, 0)
+  onlinePayload.writeInt32BE(101, 4)
+  onlinePayload.writeInt32BE(0, 8)
+  sendPacket(peer, { code: 5, payload: onlinePayload })
+  const onlineQueryPromise = waitForPacket(peer, 6)
+  const playerQueryPayload = Buffer.alloc(4)
+  playerQueryPayload.writeInt32BE(101, 0)
+  sendPacket(peer, { code: 6, payload: playerQueryPayload })
+  const onlineQuery = await onlineQueryPromise
+  assert.equal(onlineQuery.clientId, 101)
+  assert.equal(onlineQuery.payload.readUInt8(0), 1, 'Online presence must be queryable after packet 5.')
+  assert.equal(players.getPlayer(101)?.state, 2)
+
+  const offlinePayload = Buffer.from(onlinePayload)
+  sendPacket(peer, { code: 4, payload: offlinePayload })
+  const offlineQueryPromise = waitForPacket(peer, 6)
+  sendPacket(peer, { code: 6, payload: playerQueryPayload })
+  const offlineQuery = await offlineQueryPromise
+  assert.equal(offlineQuery.clientId, 101)
+  assert.equal(offlineQuery.payload.readUInt8(0), 0, 'Offline presence must be queryable after packet 4.')
+  assert.equal(players.getPlayer(101)?.currentServerId, null)
 
   duplicate = await connect(address.port)
   duplicate.write(new GamePacketStreamCodec().encode(handshakePacket()))
@@ -152,6 +194,7 @@ try {
 
   console.log('PASS: Center TCP HMAC handshake over fragmented frames')
   console.log('PASS: authenticated heartbeat updates Center load state')
+  console.log('PASS: Center player login approval and online/offline presence queries')
   console.log('PASS: duplicate, tampered and unauthenticated peers are rejected')
   console.log('PASS: disconnect resets registry state')
 } finally {
