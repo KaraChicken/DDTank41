@@ -1,3 +1,4 @@
+import { readObjectBody } from '../../../../../../utils/requestBody'
 import { getAuthenticatedAccount } from '../../../../../../utils/auth'
 import { getDatabase } from '../../../../../../db/connection'
 
@@ -14,7 +15,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '公會或角色編號無效。' })
   }
 
-  const body = await readBody<ReviewBody>(event)
+  const body = await readObjectBody<ReviewBody>(event, '審核資料格式無效。')
   if (typeof body.approve !== 'boolean') {
     throw createError({ statusCode: 400, statusMessage: '審核狀態無效。' })
   }
