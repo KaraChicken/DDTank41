@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const account = findAccountByIdentifier(identifier)
-  if (!account || !verifyPassword(password, account.password_hash)) {
+  if (!account || !(await verifyPassword(password, account.password_hash))) {
     throw createError({ statusCode: 401, statusMessage: '帳號或密碼錯誤。' })
   }
 
