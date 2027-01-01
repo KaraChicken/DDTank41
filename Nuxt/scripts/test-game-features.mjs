@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { inflateSync } from 'node:zlib'
 
@@ -76,6 +77,27 @@ assert.equal(revokedProfile.data?.data?.account, null, 'Logout revokes the persi
 const lobby = await request('/api/v1/lobby', { cookie: owner.cookie })
 assert.equal(lobby.response.status, 200, 'Load authenticated lobby')
 assert.equal(lobby.data?.data?.character?.nickname, owner.username, 'Registration provisions a game character')
+
+// Verify the legacy MD5 login handshake, no-store response and HMAC socket ticket.
+const anonymousLaunch = await request('/api/v1/game/launch', { method: 'POST' })
+assert.equal(anonymousLaunch.response.status, 401, 'Game launch requires an authenticated account')
+const launch = await request('/api/v1/game/launch', { method: 'POST', cookie: owner.cookie })
+assert.equal(launch.response.status, 200, `Create a game launch credential: ${JSON.stringify(launch.data)}`)
+assert.match(launch.response.headers.get('cache-control') || '', /no-store/, 'Game launch credentials must not be cached')
+const launchData = launch.data?.data
+assert.equal(launchData?.user, owner.username.toLowerCase())
+assert.match(launchData?.key || '', /^[0-9A-F-]{36}$/, 'Return the legacy uppercase temporary password')
+assert.equal(launchData?.swfUrl, 'http://127.0.0.1:3000/flash/Loading.swf')
+assert.equal(launchData?.configUrl, 'http://127.0.0.1:4001/config.xml')
+assert.equal(launchData?.socketProxy?.length, 1)
+const proxyUrl = new URL(launchData.socketProxy[0].proxyUrl)
+assert.equal(proxyUrl.pathname, '/ws/ci-echo')
+const ticketExpiry = Number(proxyUrl.searchParams.get('expires'))
+assert.ok(ticketExpiry > Math.floor(Date.now() / 1000), 'Socket ticket must not already be expired')
+const expectedTicket = createHmac('sha256', 'ci-socket-proxy-secret')
+  .update(`ci-echo.${ticketExpiry}`)
+  .digest('base64url')
+assert.equal(proxyUrl.searchParams.get('signature'), expectedTicket, 'Socket ticket must use the configured HMAC secret')
 
 // Exercise the exact legacy SWF URL and prove that its lookup is bound to the browser session.
 const loginList = await request(`/Request/LoginSelectList.ashx?username=${encodeURIComponent(owner.username)}`, { cookie: owner.cookie })
