@@ -24,10 +24,19 @@ export class CenterWorldEventRegistry {
   private readonly ranks = new Map<string, CenterWorldBossRank>()
 
   updateRank(damage: number, honor: number, name: string): void {
+    for (const [field, value] of [['damage', damage], ['honor', honor]] as const) {
+      if (!Number.isInteger(value) || value < -2_147_483_648 || value > 2_147_483_647) {
+        throw new RangeError(`World Boss ${field} must be a signed 32-bit integer.`)
+      }
+    }
+    if (typeof name !== 'string') throw new TypeError('World Boss rank names must be strings.')
+
     const existing = this.ranks.get(name)
     if (existing) {
-      existing.damage += damage
-      existing.honor += honor
+      // The original Center.Server stores these totals in C# Int32 fields;
+      // preserve its unchecked signed 32-bit wraparound semantics.
+      existing.damage = (existing.damage + damage) | 0
+      existing.honor = (existing.honor + honor) | 0
       return
     }
     this.ranks.set(name, {
@@ -63,6 +72,9 @@ export class CenterWorldEventRegistry {
   }
 
   getTopRanks(limit = 10): CenterWorldBossRank[] {
+    if (!Number.isSafeInteger(limit) || limit < 0) {
+      throw new RangeError('World Boss rank limit must be a non-negative safe integer.')
+    }
     return [...this.ranks.values()]
       .sort((left, right) => right.damage - left.damage)
       .slice(0, limit)
