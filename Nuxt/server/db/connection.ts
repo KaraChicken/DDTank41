@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { mkdirSync } from 'node:fs'
 import { dirname, isAbsolute, resolve } from 'node:path'
-import { runMigrations } from './migrate'
+import { runMigrations } from './migrate.ts'
 
 let connection: Database.Database | undefined
 
