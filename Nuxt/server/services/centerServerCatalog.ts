@@ -24,6 +24,33 @@ function fieldName(name: string): string {
   return name.length > 0 ? name[0]!.toLowerCase() + name.slice(1) : name
 }
 
+function validateLegacyCenterServer(server: LegacyCenterServer, index: number): LegacyCenterServer {
+  const label = `Center server entry ${index}`
+  if (!Number.isSafeInteger(server.id) || server.id <= 0) {
+    throw new Error(`${label} has an invalid ID.`)
+  }
+  if (typeof server.name !== 'string' || !server.name.trim() || server.name.length > 128) {
+    throw new Error(`${label} has an invalid name.`)
+  }
+  if (typeof server.ip !== 'string' || !server.ip.trim() || server.ip.length > 255) {
+    throw new Error(`${label} has an invalid IP address.`)
+  }
+  if (!Number.isSafeInteger(server.port) || server.port < 70 || server.port > 65_604) {
+    throw new Error(`${label} has an invalid Center port; expected a game port offset by 69.`)
+  }
+  if (!Number.isSafeInteger(server.lowestLevel) || server.lowestLevel < 0
+    || !Number.isSafeInteger(server.mustLevel) || server.mustLevel < 0) {
+    throw new Error(`${label} has invalid level limits.`)
+  }
+  if (!Number.isSafeInteger(server.online) || server.online < 0) {
+    throw new Error(`${label} has an invalid online player count.`)
+  }
+  if (!Number.isSafeInteger(server.state)) {
+    throw new Error(`${label} has an invalid state.`)
+  }
+  return server
+}
+
 export function parseCenterServerList(xml: string): LegacyCenterServer[] {
   const servers: LegacyCenterServer[] = []
   let current: Partial<LegacyCenterServer> | null = null
@@ -56,7 +83,7 @@ export function parseCenterServerList(xml: string): LegacyCenterServer[] {
         current[activeField] = value
       } else {
         const numericValue = Number(value)
-        if (!Number.isInteger(numericValue)) {
+        if (!Number.isSafeInteger(numericValue)) {
           throw new Error(`CenterService returned a non-integer ${activeField}.`)
         }
         current[activeField] = numericValue
@@ -82,7 +109,7 @@ export function parseCenterServerList(xml: string): LegacyCenterServer[] {
   if (!xml.includes('GetServerListResponse')) {
     throw new Error('CenterService returned an unexpected SOAP response.')
   }
-  return servers
+  return servers.map(validateLegacyCenterServer)
 }
 
 export async function getLiveCenterServerList(endpoint: string): Promise<LegacyCenterServer[]> {
@@ -136,7 +163,16 @@ export async function getNodeCenterServerList(endpoint: string): Promise<LegacyC
     ) {
       throw new Error(`Node Center catalog entry ${index} has invalid fields.`)
     }
-    return value as unknown as LegacyCenterServer
+    return validateLegacyCenterServer({
+      id: value.id as number,
+      ip: value.ip,
+      lowestLevel: value.lowestLevel as number,
+      mustLevel: value.mustLevel as number,
+      name: value.name,
+      online: value.online as number,
+      port: value.port as number,
+      state: value.state as number,
+    }, index)
   })
 }
 
