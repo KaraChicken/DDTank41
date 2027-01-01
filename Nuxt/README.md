@@ -13,7 +13,7 @@
 | 遊戲服務 | Center、Fighting、Road、Game 的部分 Node/TypeScript runtime 與測試 | 四大服務完整移植及新舊 parity |
 | Flash 資源 | 建置時複製原始資產、路徑／SWF 結構稽核、部分缺失資源重建 | 所有模組在 Ruffle 中顯示與互動正常 |
 
-最新分支提交的 GitHub Actions regression workflow 已成功；這代表該次 CI 覆蓋的自動化檢查通過，不等於真實服務互通或瀏覽器遊戲流程驗收。
+程式碼基準 commit `37421a72d9fb42d4661714838a9b415d16f888a9` 的 GitHub Actions regression workflow 已成功；本輪後續提交只整理文件，沒有修改程式碼。CI 通過不等於真實服務互通或瀏覽器遊戲流程驗收。
 
 ## 本機開發
 
