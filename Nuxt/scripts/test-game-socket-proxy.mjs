@@ -8,7 +8,7 @@ import { WebSocket } from 'ws'
 const targetPort = 39501
 const proxyPort = 39502
 const targetId = 'ci-echo'
-const secret = 'ci-socket-proxy-secret'
+const secret = 'ci-socket-proxy-secret-with-at-least-32-bytes'
 const origin = 'http://127.0.0.1:3000'
 
 const echoServer = net.createServer((socket) => {
