@@ -29,9 +29,20 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '兩次輸入的密碼不一致。' })
   }
 
-  const now = Date.now()
   const db = getDatabase()
   try {
+    const usernameNormalized = username.toLowerCase()
+    const emailNormalized = email.toLowerCase()
+    const existingAccount = db.prepare(`
+      SELECT 1 FROM account_users
+      WHERE username_normalized = ? OR email_normalized = ?
+    `).get(usernameNormalized, emailNormalized)
+    if (existingAccount) {
+      throw createError({ statusCode: 409, statusMessage: '帳號或電子郵件已經被使用。' })
+    }
+
+    const passwordHash = await hashPassword(password)
+    const now = Date.now()
     const accountId = db.transaction(() => {
       const result = db.prepare(`
         INSERT INTO account_users (
@@ -40,10 +51,10 @@ export default defineEventHandler(async (event) => {
         ) VALUES (?, ?, ?, ?, ?, ?, ?)
       `).run(
         username,
-        username.toLowerCase(),
+        usernameNormalized,
         email,
-        email.toLowerCase(),
-        hashPassword(password),
+        emailNormalized,
+        passwordHash,
         now,
         now,
       )
