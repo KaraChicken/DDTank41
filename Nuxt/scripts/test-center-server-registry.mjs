@@ -14,7 +14,10 @@ assert.equal(getCenterServerState(51, 100), 4, 'More than half capacity becomes 
 assert.equal(getCenterServerState(100, 100), 5, 'Full capacity becomes state 5.')
 assert.equal(getCenterServerState(0, 0), 5, 'Preserve the source behavior for zero configured capacity.')
 assert.throws(() => getCenterServerState(-1, 100), RangeError)
+assert.throws(() => getCenterServerState(2_147_483_648, 100), RangeError)
 assert.throws(() => getCenterServerState(1, -1), RangeError)
+assert.throws(() => getCenterServerState(1, 2_147_483_648), RangeError)
+assert.throws(() => new CenterServerRegistry([{ id: 2_147_483_648, name: 'Invalid', ip: '127.0.0.1', port: 9500, lowestLevel: 1, mustLevel: 10, total: 100 }]), TypeError)
 
 const registry = new CenterServerRegistry([{
   id: 4,
