@@ -59,5 +59,7 @@ jobs:
         run: npm run test:migration
       - name: Disassemble original Loading SWF methods
         run: python3 scripts/audit-swf-loader-flow.py
+      - name: Decompress and inspect original Launcher SWF (ZWS/LZMA)
+        run: python3 scripts/audit-swf-loader-flow.py Launcher.swf
       - name: Build Nuxt application
         run: npm run build
