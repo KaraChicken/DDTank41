@@ -129,10 +129,13 @@ try {
           clearTimeout(loadTimeout)
         }
       }, { url: baseUrl + '/swf/' + encodeURIComponent(target.path), timeoutMs: perFileTimeoutMs })
-      await page.waitForTimeout(100)
-      if (pageErrors.length) {
+      await page.waitForTimeout(250)
+      if (pageErrors.length || consoleErrors.length) {
         status = 'loaded-with-runtime-errors'
-        error = pageErrors.join(' | ')
+        error = [
+          ...pageErrors.map(message => `page: ${message}`),
+          ...consoleErrors.map(message => `console: ${message}`),
+        ].join(' | ')
       }
     } catch (caught) {
       status = 'failed'
