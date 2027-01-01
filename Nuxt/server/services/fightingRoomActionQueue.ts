@@ -30,7 +30,11 @@ export class FightingRoomActionQueue {
       try {
         action()
       } catch (error) {
-        onError(error instanceof Error ? error : new Error(String(error)))
+        try {
+          onError(error instanceof Error ? error : new Error(String(error)))
+        } catch {
+          // Diagnostic callbacks must not stop the rest of the queued batch.
+        }
       }
     }
 
