@@ -69,7 +69,7 @@ def define_bitmap(cid: int, w: int, h: int, kind: str) -> bytes:
 def define_movieclip(cid: int, child_bitmap_id: int) -> bytes:
     # Place the gold reward-available artwork inside a real MovieClip symbol.
     # MATRIX: no scale, no rotation, zero translation.
-    place = bytes((0x06,)) + u16(1) + u16(child_bitmap_id) + b"\\x00"
+    place = bytes((0x06,)) + u16(1) + u16(child_bitmap_id) + b"\x00"
     timeline = tag(26, place) + tag(1) + tag(0)  # PlaceObject2, ShowFrame, End
     return tag(39, u16(cid) + u16(1) + timeline)  # DefineSprite
 
@@ -98,7 +98,7 @@ def main() -> None:
 
     export_payload = bytearray(u16(len(exports)))
     for cid, name in exports:
-        export_payload += u16(cid) + name.encode("utf-8") + b"\\x00"
+        export_payload += u16(cid) + name.encode("utf-8") + b"\x00"
     tags.append(tag(56, bytes(export_payload)))  # ExportAssets
     tags.extend((tag(1), tag(0)))  # root ShowFrame, End
 
@@ -109,9 +109,9 @@ def main() -> None:
 
     data = OUT.read_bytes()
     assert data[:3] == b"FWS" and struct.unpack("<I", data[4:8])[0] == len(data)
-    assert b"inviteFriends.inviteFriendsMainBg\\x00" in data
-    assert b"inviteFriendsMainView.rewardBntMc\\x00" in data
-    assert any(t.startswith(u16((39 << 6) | 8)) for t in tags)
+    assert b"inviteFriends.inviteFriendsMainBg\x00" in data
+    assert b"inviteFriendsMainView.rewardBntMc\x00" in data
+    assert any((struct.unpack("<H", t[:2])[0] >> 6) == 39 for t in tags)
     print(f"Built {OUT} ({len(data)} bytes; {len(exports)} exports; rewardBntMc is a MovieClip)")
 
 
