@@ -79,6 +79,8 @@ assert.throws(() => new CenterMacroDropRegistry([{ id: 0, time: 1, count: 1 }]),
 assert.throws(() => new CenterMacroDropRegistry([{ id: 1, time: 1, count: 2_147_483_648 }]), TypeError)
 assert.throws(() => macroDrops.consume(new Map([[1, -1]])), RangeError)
 assert.throws(() => macroDrops.consume(new Map([[1, 2_147_483_648]])), RangeError)
+assert.throws(() => macroDrops.consume(new Map([[1, 5], [2, -1]])), RangeError)
+assert.equal(macroDrops.getCount(1), 17, 'Invalid MacroDrop batches must not partially consume counts')
 
 const validCatalogServer = {
   id: 4,
