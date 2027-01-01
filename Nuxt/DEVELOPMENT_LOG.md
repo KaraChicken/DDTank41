@@ -647,3 +647,11 @@
 - 確認 `CreateLogin.aspx.cs` 驗證後呼叫 `PlayerManager.Add`；Loading.swf 後續仍會呼叫 `LoginSelectList.ashx`。舊 handler 最後輸出 Result XML envelope；無符合玩家資料時回傳 `value="false"`，成功時回傳 PlayerInfo 對應 Item。
 - 確認 Nuxt 尚無 `LoginSelectList.ashx` 相容路由。原始 repo config 的 REQUEST_PATH 是 localhost 舊服務路徑；Nuxt 不會將該檔當正式設定發佈，實際設定由必填的 `NUXT_GAME_CONFIG_URL` 提供。部署設定尚未讀取或端到端驗證。
 - `GameRuffle.vue` 尚未傳入 `rid`、`enterCode`、`isGuest`。因正確來源與缺省語義尚未確認，沒有填入臆測值。這三個參數與 LoginSelectList Node 相容路由仍是原版 SWF 登入鏈的未完成項目。
+
+
+## 2027-01-01 — LoginSelectList 第一階段 Node route
+
+- 新增 `server/routes/LoginSelectList.ashx.ts`，以 SQLite 帳號／角色資料回傳舊版 Result/Item XML，並提供 XML attribute escaping。
+- 新增 `server/utils/legacyLoginList.ts`，單元測試覆蓋正常 Item、特殊字元跳脫、空角色與日期格式。
+- 角色清單目前可回傳已存在的 Nuxt 角色；缺少的舊版統計／VIP 欄位暫回傳 0／false，`IsFirst=2` 是已存在角色可進入 DDT_Loading 的暫定推論。這不是完整舊資料遷移，限制已寫入 SWF_RUNTIME_AUDIT.md。
+- 未驗證的舊版 stored procedure 副作用未被臆測或複製。下一階段需將缺少的 PlayerInfo 欄位補入模型，並以實際舊 SQL procedure／資料校正。
