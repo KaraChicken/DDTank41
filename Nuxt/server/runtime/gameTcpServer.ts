@@ -18,6 +18,15 @@ export interface GameTcpServerOptions {
   onClientError?: (error: Error, socket: Socket) => void
 }
 
+function reportClientError(error: unknown, socket: Socket, handler?: (error: Error, socket: Socket) => void): void {
+  const normalized = error instanceof Error ? error : new Error(String(error))
+  try {
+    handler?.(normalized, socket)
+  } catch {
+    // Diagnostics must not turn a client error into an uncaught server exception.
+  }
+}
+
 /**
  * Shared TCP lifecycle for the legacy DDTank packet protocol. Service-specific
  * authentication, packet dispatch, and game state remain supplied by onPacket.
@@ -37,8 +46,7 @@ export function createGameTcpServer(options: GameTcpServerOptions): Server {
       try {
         codec.push(chunk)
       } catch (error) {
-        const normalized = error instanceof Error ? error : new Error(String(error))
-        options.onClientError?.(normalized, socket)
+        reportClientError(error, socket, options.onClientError)
         socket.destroy()
         return
       }
@@ -56,13 +64,12 @@ export function createGameTcpServer(options: GameTcpServerOptions): Server {
           if (!socket.destroyed) socket.resume()
         })
         .catch((error: unknown) => {
-          const normalized = error instanceof Error ? error : new Error(String(error))
-          options.onClientError?.(normalized, socket)
+          reportClientError(error, socket, options.onClientError)
           socket.destroy()
         })
     })
 
-    socket.on('error', (error) => options.onClientError?.(error, socket))
+    socket.on('error', error => reportClientError(error, socket, options.onClientError))
   })
 
   server.listen(options.port, options.host)
