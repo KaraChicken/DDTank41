@@ -156,3 +156,13 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - `Source Flash/FlashSV1/ui/vietnam/xml/xml.png`
 - `Nuxt/app/pages/game.vue`
 - `Nuxt/app/components/GameRuffle.vue`
+
+
+## LoginSelectList Node 相容路由（2027-01-01）
+
+- 已新增 `server/routes/LoginSelectList.ashx.ts`，對應原版 `REQUEST_PATH + LoginSelectList.ashx` 路徑。以 `username` 查詢 SQLite 的 `account_users`、`game_characters`，並左連結公會名稱；回傳原版 `Result` XML envelope 與 Item attribute 名稱。
+- Item 的日期使用 `YYYY-MM-DDTHH:mm:ss`，對應 SWF `DateUtils.decodeDated()` 所需格式。XML attribute value 會做 XML escaping。
+- 已知 SQLite 欄位目前只有角色 ID、帳號名稱、暱稱、Grade、Sex 及公會關聯；Repute、WinCount、TotalCount、Rename、VIP、EscapeCount 等欄位尚未在現行 schema 建模，因此目前輸出 0／false。這些是相容暫值，不是已還原的真實角色狀態。
+- `IsFirst=2` 是根據目前 Nuxt migration 已建立角色、且 SWF bytecode 在 IsFirst > 1 時進入 DDT_Loading.swf 的推論值。尚未從本版 SQL procedure／角色建立流程確認其完整語義；目前僅適用已存在的 Nuxt game_characters，不代表已實作 SWF 角色建立流程。
+- 原版 handler 讀取 password 但未驗證或使用，故本路由也沒有把 password 當成驗證依據；此行為保留了原 handler 的觀察結果，但同時代表端點仍可依 username 查詢角色資料。正式部署前應在完整登入 session flow 中補上伺服器端 launch ticket 綁定，而不是只靠此 legacy endpoint。
+- 本路由是對現有 SQLite 模型的第一階段橋接；它沒有重現未知的 `SP_Users_LoginList` 可能副作用。外部版本的同名程序有額外 UPDATE 行為，不能視為本版證據。
