@@ -24,16 +24,24 @@ interface ItemTemplateRow {
   is_ring: number
 }
 
+function findFirstEmptyEquipSlot(
+  db: ReturnType<typeof getDatabase>,
+  characterId: number,
+  slots: readonly number[],
+): number | null {
+  const placeholders = slots.map(() => '?').join(', ')
+  const occupied = new Set((db.prepare(`SELECT place FROM game_inventory_items
+    WHERE character_id = ? AND bag_type = 0 AND place IN (${placeholders})`)
+    .all(characterId, ...slots) as Array<{ place: number }>).map(row => row.place))
+  return slots.find(slot => !occupied.has(slot)) ?? null
+}
+
 function resolveEquipSlot(categoryId: number, db: ReturnType<typeof getDatabase>, characterId: number): number | null {
   if (categoryId === 8 || categoryId === 28) {
-    const firstSlot = db.prepare('SELECT 1 FROM game_inventory_items WHERE character_id = ? AND bag_type = 0 AND place = 7')
-      .get(characterId)
-    return firstSlot ? 8 : 7
+    return findFirstEmptyEquipSlot(db, characterId, [7, 8])
   }
   if (categoryId === 9 || categoryId === 29) {
-    const firstSlot = db.prepare('SELECT 1 FROM game_inventory_items WHERE character_id = ? AND bag_type = 0 AND place = 9')
-      .get(characterId)
-    return firstSlot ? 10 : 9
+    return findFirstEmptyEquipSlot(db, characterId, [9, 10])
   }
   if (categoryId >= 1 && categoryId <= 7) return categoryId - 1
   if (categoryId >= 13 && categoryId <= 17) return categoryId - 2
@@ -122,7 +130,7 @@ export default defineEventHandler(async (event) => {
 
     const targetPlace = resolveEquipSlot(template.category_id, db, characterId)
     if (targetPlace === null) {
-      throw createError({ statusCode: 409, statusMessage: '此道具類型的裝備欄位尚未完成移植。' })
+      throw createError({ statusCode: 409, statusMessage: '此道具類型沒有可用的裝備欄位，或尚未支援此類型。' })
     }
 
     const displaced = db.prepare(`SELECT id FROM game_inventory_items
