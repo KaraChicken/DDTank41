@@ -48,5 +48,17 @@
     "nuxt": "^4.7.1",
     "typescript": "^5.8.0",
     "vue-tsc": "^3.4.5"
+  },
+  "overrides": {
+    "@vercel/nft": {
+      "glob": "^15.0.21"
+    },
+    "archiver": {
+      "readdir-glob": "^4.0.1"
+    },
+    "minimatch": "^11.0.33",
+    "@mapbox/node-pre-gyp": {
+      "tar": "^8.2.4"
+    }
   }
 }
