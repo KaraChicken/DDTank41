@@ -61,6 +61,11 @@ assert.throws(
   /at least 32/,
   'Reject weak configured peer secrets.',
 )
+assert.throws(
+  () => createCenterPeerAuthenticator([{ serverId: 2_147_483_648, serverName: 'Road-4', secret }]),
+  /positive signed Int32/,
+  'Reject Center peer IDs that cannot fit the legacy packet protocol.',
+)
 
 console.log('PASS: Center peer HMAC identity and timestamp validation')
 console.log('PASS: Center peer nonce replay rejection and bounded replay cache')
