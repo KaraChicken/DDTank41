@@ -63,7 +63,11 @@ const server = createServer((_request, response) => {
   response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
   response.end('Not found')
 })
-const webSockets = new WebSocketServer({ noServer: true, perMessageDeflate: false })
+const webSockets = new WebSocketServer({
+  noServer: true,
+  perMessageDeflate: false,
+  maxPayload: 16 * 1024 * 1024,
+})
 
 server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
   let requestUrl: URL
@@ -96,6 +100,9 @@ server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) =>
   webSockets.handleUpgrade(request, socket, head, (webSocket) => {
     const tcpSocket = net.createConnection({ host: target.host, port: target.port })
     tcpSocket.setNoDelay(true)
+    tcpSocket.setTimeout(10000)
+    tcpSocket.once('connect', () => tcpSocket.setTimeout(0))
+    tcpSocket.once('timeout', () => tcpSocket.destroy(new Error('TCP connection timed out')))
 
     webSocket.on('message', (data) => {
       if (!tcpSocket.destroyed && tcpSocket.writable) tcpSocket.write(data)
