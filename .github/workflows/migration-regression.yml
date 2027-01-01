@@ -69,7 +69,7 @@ jobs:
       - name: Install headless browser for Ruffle load tests
         run: |
           npm install --no-save --package-lock=false playwright
-          npx playwright install --with-deps chromium
+          npx playwright install chromium --only-shell
       - name: Load every unique Flash SWF in Ruffle
         env:
           RUFFLE_FILE_TIMEOUT_MS: 15000
