@@ -22,6 +22,7 @@ const server = createGameTcpServer({
   onClientError: error => {
     errors.push(error.message)
     resolveClientError?.()
+    throw new Error('diagnostic callback failure')
   },
 })
 
