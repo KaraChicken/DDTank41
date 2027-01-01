@@ -64,7 +64,7 @@ jobs:
           NUXT_GAME_CONFIG_URL: http://127.0.0.1:4001/config.xml
           NUXT_GAME_SWF_URL: http://127.0.0.1:3000/flash/Loading.swf
           NUXT_GAME_SOCKET_PROXY_PUBLIC_URL: ws://127.0.0.1:39502
-          NUXT_GAME_SOCKET_PROXY_SECRET: ci-socket-proxy-secret
+          NUXT_GAME_SOCKET_PROXY_SECRET: ci-socket-proxy-secret-with-at-least-32-bytes
           NUXT_GAME_SOCKET_TARGETS: '[{"id":"ci-echo","host":"127.0.0.1","port":39501}]'
           MOCK_GAME_LOGIN_PORT: "4001"
         run: |
