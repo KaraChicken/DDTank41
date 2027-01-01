@@ -1,0 +1,59 @@
+name: Rebuild inviteFriends SWF
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [DDT-For-JS]
+    paths:
+      - "tools/swf/invite_friends/build_invite_friends.py"
+      - ".github/workflows/rebuild-invite-friends-swf.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: DDT-For-JS
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build SWF asset library
+        run: python tools/swf/invite_friends/build_invite_friends.py
+      - name: Validate SWF header and exported symbols
+        run: |
+          python - <<'PY'
+          import struct
+          from pathlib import Path
+          p = Path("Source Flash/FlashSV1/ui/spain/swf/inviteFriends.swf")
+          b = p.read_bytes()
+          assert b[:3] == b"FWS", "not an uncompressed SWF"
+          assert b[3] >= 9, "unexpected SWF version"
+          assert struct.unpack("<I", b[4:8])[0] == len(b), "length mismatch"
+          for symbol in (
+              b"inviteFriends.inviteFriendsMainBg",
+              b"inviteFriends.inviteFriendsMainView.clip",
+              b"inviteFriends.inviteFriendsMainView.fb",
+              b"inviteFriendsMainView.rewardBnt",
+              b"inviteFriendsMainView.rewardBntOk",
+              b"inviteFriendsMainView.okBnt",
+              b"inviteFriendsMainView.okBnt2",
+          ):
+              assert symbol + b"\\0" in b, f"missing export: {symbol!r}"
+          print(f"Validated {p}: {len(b)} bytes")
+          PY
+      - name: Commit rebuilt SWF
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "Source Flash/FlashSV1/ui/spain/swf/inviteFriends.swf"
+          if git diff --cached --quiet; then
+            echo "SWF is already up to date."
+          else
+            git commit -m "Build inviteFriends SWF asset library"
+            git push origin HEAD:DDT-For-JS
+          fi
