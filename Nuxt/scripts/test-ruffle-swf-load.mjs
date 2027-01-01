@@ -117,10 +117,17 @@ try {
       await page.evaluate(async ({ url, timeoutMs }) => {
         const element = document.querySelector('ruffle-player')
         if (!element) throw new Error('Ruffle player element was not created')
-        await Promise.race([
-          element.ruffle().load({ url, autoplay: 'off', allowScriptAccess: false }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Load timeout after ' + timeoutMs + 'ms')), timeoutMs)),
-        ])
+        let loadTimeout
+        try {
+          await Promise.race([
+            element.ruffle().load({ url, autoplay: 'off', allowScriptAccess: false }),
+            new Promise((_, reject) => {
+              loadTimeout = setTimeout(() => reject(new Error('Load timeout after ' + timeoutMs + 'ms')), timeoutMs)
+            }),
+          ])
+        } finally {
+          clearTimeout(loadTimeout)
+        }
       }, { url: baseUrl + '/swf/' + encodeURIComponent(target.path), timeoutMs: perFileTimeoutMs })
       await page.waitForTimeout(100)
       if (pageErrors.length) {
