@@ -55,7 +55,6 @@ jobs:
         env:
           NUXT_DB_PATH: ${{ runner.temp }}/ddtank-feature-test.sqlite
           FEATURE_TEST_BASE_URL: http://127.0.0.1:3000
-          NUXT_COMPAT_TEST_BASE_URL: http://127.0.0.1:3000
           NUXT_APP_BASE_URL: /
         run: npm run test:migration
       - name: Disassemble original Loading SWF methods
