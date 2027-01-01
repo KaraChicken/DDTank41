@@ -19,17 +19,49 @@
 # This probe only disassembles the original Loading.swf; it does not modify it.
 
 import zlib
+import lzma
 import struct
+import sys
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-SWF_PATH = REPOSITORY_ROOT / 'Source Flash' / 'FlashSV1' / 'Loading.swf'
+SWF_NAME = sys.argv[1] if len(sys.argv) > 1 else 'Loading.swf'
+SWF_PATH = REPOSITORY_ROOT / 'Source Flash' / 'FlashSV1' / SWF_NAME
 print(f"Inspecting {SWF_PATH.relative_to(REPOSITORY_ROOT)}")
 
 with SWF_PATH.open('rb') as f:
     data = f.read()
 
-body = zlib.decompress(data[8:])
+signature = data[:3]
+if signature == b'CWS':
+    body = zlib.decompress(data[8:])
+elif signature == b'FWS':
+    body = data[8:]
+elif signature == b'ZWS':
+    if len(data) < 17:
+        raise SystemExit('Invalid ZWS header: missing LZMA properties')
+    properties = data[12:17]
+    property_byte = properties[0]
+    if property_byte >= 9 * 5 * 5:
+        raise SystemExit('Invalid ZWS LZMA property byte')
+    lc = property_byte % 9
+    remainder = property_byte // 9
+    lp = remainder % 5
+    pb = remainder // 5
+    dictionary_size = struct.unpack('<I', properties[1:5])[0]
+    filters = [{
+        'id': lzma.FILTER_LZMA1,
+        'dict_size': max(dictionary_size, 4096),
+        'lc': lc,
+        'lp': lp,
+        'pb': pb,
+    }]
+    expected_body_length = struct.unpack('<I', data[4:8])[0] - 8
+    body = lzma.decompress(data[17:], format=lzma.FORMAT_RAW, filters=filters)
+    if len(body) != expected_body_length:
+        raise SystemExit(f'ZWS length mismatch: expected {expected_body_length}, got {len(body)}')
+else:
+    raise SystemExit(f'Unsupported SWF signature: {signature!r}')
 
 p = 0
 nbits = body[0] >> 3
@@ -51,7 +83,7 @@ while p < len(body) - 2:
         abc_blocks.append(tag_data)
 
 if not abc_blocks:
-    raise SystemExit('No DoABC block found in Loading.swf')
+    raise SystemExit(f'No DoABC block found in {SWF_NAME}; SWF container decompression succeeded.')
 abc = abc_blocks[0]
 name_end = abc.find(b'\x00', 4)
 abc_data = abc[name_end+1:]
