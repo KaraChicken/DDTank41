@@ -174,3 +174,15 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - Added Nuxt alias route `server/routes/Request/LoginSelectList.ashx.ts`, re-exporting the shared root handler. Both paths therefore use the same SQLite query, XML serializer, and authenticated-session guard; no duplicate implementation or divergent behavior.
 - Deployment must set the external config's `REQUEST_PATH` to the Nuxt same-origin `/DDTank41/Request/` (or the actual configured app base path plus `/Request/`). The original localhost value is development-only and must not be used by browser clients.
 - This fixes the path mismatch in the Node route surface. It does not yet prove Ruffle sends the Nuxt session cookie on the SWF's HTTP request; that remains a browser interoperability test.
+
+
+## Ruffle HTTP credentials 與 launch response 安全性（2027-01-01）
+
+- 檢查 `server/utils/auth.ts`：Nuxt session cookie 為 HttpOnly、Path=/、SameSite=Lax；HTTPS 部署才設 Secure。角色清單 Node route 以此 cookie 驗證登入帳號。
+- 檢查 Ruffle JS API 文件：`credentialAllowList` 文件明確指出，SWF 請求預設使用 Fetch 的 `same-origin` credentials；載入頁面的同源 origin 自動允許 Cookie。只有跨來源 origin 才需額外加入 allow list，而且跨來源請求仍須符合 CORS 與 Cookie SameSite 規則。
+- 因此，在 `/game`、SWF、外部遊戲 config 的 `REQUEST_PATH` 均指向同一 scheme/host/port 時，現有 session cookie 設定具備瀏覽器傳送條件；若 REQUEST_PATH 指向另一個 origin，現有 SameSite=Lax session 不構成可用的跨站認證方案。部署設定必須維持 Nuxt 同源，不能只新增 credentialAllowList 就宣稱可跨站。
+- 這是根據 Ruffle API 文件與程式設定得出的傳送條件，不是實際瀏覽器封包擷取；仍需 Ruffle 0.8.0 實機確認。
+- 發現 launch API 回傳短效遊戲登入憑證，但原回應沒有明確禁止快取。已在 `server/api/v1/game/launch.post.ts` 加入 `Cache-Control: no-store, private, max-age=0` 與 `Pragma: no-cache`。
+- 原始 `CreateLogin.aspx.cs` 會將解密出的帳號與密碼都 Trim 並 ToLower，再呼叫 `PlayerManager.Add`；Nuxt 目前以小寫 temporaryPassword 產生 MD5 憑證，並將 Ruffle 的 key 轉大寫。這兩處大小寫轉換的端到端相容性仍須以實際 SWF TCP LOGIN 流程驗證，不能只由 CreateLogin 回應 0 推論成功。
+- `rid`、`enterCode`、`isGuest`：Loading.swf 確實讀取這三個 Flash parameters，但目前 repo 中尚未找到可靠的 launch 值來源或預設語義；維持不傳假值，待追出原始啟動頁／呼叫端。
+- 參考：Ruffle URLLoadOptions / credentialAllowList： https://ruffle.rs/js-docs/master/interfaces/Config.URLLoadOptions.html；MDN Fetch credentials：https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#including_credentials
