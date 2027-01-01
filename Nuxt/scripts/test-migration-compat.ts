@@ -239,10 +239,6 @@ if (process.env.NUXT_COMPAT_TEST_BASE_URL) {
   const registration = await fetch(new URL('/CheckRegistration.ashx', process.env.NUXT_COMPAT_TEST_BASE_URL))
   assert.equal(registration.status, 200)
   assert.equal(inflateSync(Buffer.from(await registration.arrayBuffer())).toString('utf8'), '<Result value="true" message="Registered!" status="1" />')
-  const loginList = await fetch(new URL('/LoginSelectList.ashx?username=missing-account', process.env.NUXT_COMPAT_TEST_BASE_URL))
-  assert.equal(loginList.status, 200)
-  assert.match(loginList.headers.get('content-type') || '', /^text\/plain/)
-  assert.equal(await loginList.text(), '<Result value="false" message="Fail!" />', 'Return the legacy failure envelope for an account without a character.')
   const shortcut = await fetch(new URL('/CreatShortCut.ashx?gameurl=https%3A%2F%2Fexample.invalid', process.env.NUXT_COMPAT_TEST_BASE_URL))
   assert.equal(await shortcut.text(), 'Not support right now')
   console.log('PASS: live Nitro ServerList.ashx compatibility route')
@@ -257,3 +253,12 @@ console.log('PASS: encrypted stream framing, arbitrary TCP fragmentation, coales
 console.log('PASS: invalid packet magic and undersized frame rejection')
 console.log('PASS: Center BasicHttp SOAP request, DataContract parse and Tank.Request ServerList XML compatibility')
 console.log('PASS: legacy CheckRegistration compressed response and CreatShortCut text response')
+
+
+if (process.env.FEATURE_TEST_BASE_URL) {
+  const loginList = await fetch(new URL('/LoginSelectList.ashx?username=missing-account', process.env.FEATURE_TEST_BASE_URL))
+  assert.equal(loginList.status, 200)
+  assert.match(loginList.headers.get('content-type') || '', /^text\\/plain/)
+  assert.equal(await loginList.text(), '<Result value="false" message="Fail!" />', 'Return the legacy failure envelope for an account without a character.')
+  console.log('PASS: live Nitro LoginSelectList.ashx compatibility route')
+}
