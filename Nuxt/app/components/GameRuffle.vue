@@ -46,26 +46,36 @@ const props = defineProps<Props>()
 const mountPoint = ref<HTMLElement | null>(null)
 const errorMessage = ref('')
 let player: RufflePlayerElement | null = null
+let ruffleScriptPromise: Promise<void> | null = null
 
 function loadRuffleScript(): Promise<void> {
   if (window.RufflePlayer) return Promise.resolve()
+  if (ruffleScriptPromise) return ruffleScriptPromise
 
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[data-ddtank-ruffle]')
-    if (existing) {
-      existing.addEventListener('load', () => resolve(), { once: true })
-      existing.addEventListener('error', () => reject(new Error('Ruffle 載入失敗。')), { once: true })
-      return
-    }
-
+  ruffleScriptPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script')
     script.src = 'https://unpkg.com/@ruffle-rs/ruffle@0.8.0'
     script.async = true
     script.dataset.ddtankRuffle = 'true'
-    script.onload = () => resolve()
-    script.onerror = () => reject(new Error('無法載入 Ruffle 播放器。'))
+    script.onload = () => {
+      if (window.RufflePlayer) {
+        resolve()
+      } else {
+        script.remove()
+        reject(new Error('Ruffle 腳本已載入，但播放器初始化失敗。'))
+      }
+    }
+    script.onerror = () => {
+      script.remove()
+      reject(new Error('無法載入 Ruffle 播放器。'))
+    }
     document.head.appendChild(script)
+  }).catch((error: unknown) => {
+    ruffleScriptPromise = null
+    throw error
   })
+
+  return ruffleScriptPromise
 }
 
 onMounted(async () => {
