@@ -4,7 +4,7 @@ import { createLegacyGuildMemberXml, createLegacyResultXml } from '../utils/game
 
 function parsePositiveInteger(value: unknown, fallback: number, field: string, maximum: number): number {
   if (value === undefined) return fallback
-  const parsed = typeof value === 'string' && /^\\d+$/.test(value) ? Number(value) : Number.NaN
+  const parsed = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : Number.NaN
   if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > maximum) {
     throw createError({ statusCode: 400, statusMessage: `${field}參數無效。` })
   }
