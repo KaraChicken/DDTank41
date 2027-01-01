@@ -5,10 +5,10 @@ Nuxt 負責會員登入與遊戲入口；原版遊戲仍由 `Source Flash/FlashS
 ## 遊戲入口流程
 
 1. 會員透過 Nuxt 登入，伺服器驗證 SQLite 會員 Session。
-2. `POST /api/v1/game/launch` 產生一次性的 GUID 臨時密碼，使用舊系統 `CreateLogin.aspx` 所需的六段簽章格式呼叫遊戲登入服務。
-3. 遊戲登入服務接受後，Nuxt 將 `user`、臨時 `key`、遊戲設定 XML URL 及 Ruffle socket proxy 清單交給瀏覽器。
-4. Ruffle 載入 `Loading.swf`。SWF 自行執行角色清單、角色建立（暱稱／性別）、HTTP 登入及 TCP 遊戲登入流程。
-5. Ruffle 的 `socketProxy` 將瀏覽器 WebSocket 轉送至允許清單中的遊戲 TCP 主機。
+2. 在 `NUXT_GAME_LAUNCH_ENABLED=true` 且真實設定齊備時，`POST /api/v1/game/launch` 產生一次性 GUID 臨時密碼，依舊系統 `CreateLogin.aspx` 的六段簽章格式呼叫登入服務。
+3. 登入服務接受後，Nuxt 才會將 `user`、臨時 `key`、遊戲設定 XML URL 及 Ruffle socket proxy 清單交給瀏覽器。CI 使用 mock endpoint；不代表已接通真實登入服務。
+4. Ruffle 載入 `Loading.swf`。SWF 自行執行角色清單、角色建立（暱稱／性別）、HTTP 登入及 TCP 遊戲登入流程；完整真實流程尚未驗收。
+5. Ruffle 的 `socketProxy` 將瀏覽器 WebSocket 轉送至允許清單中的遊戲 TCP 主機；proxy 與遊戲 TCP target 必須在部署環境可達。
 
 ## 伺服器環境變數
 
