@@ -212,7 +212,7 @@ assert.equal(
 assert.equal(createLoginSelectListXml([]), '<Result value="false" message="Fail!" />')
 assert.equal(createLoginSelectListXml([{
   id: 18, username: 'empty', nickname: '', grade: 1, sex: 0, guild_name: null,
-}]), '<Result value="false" message="Fail!" />')
+}]), '<Result value="true" message="Success!" />', 'Keep legacy success envelope when rows exist but all nicknames are empty.')
 
 const registrationResponse = inflateSync(createCheckRegistrationPayload())
 assert.equal(registrationResponse.toString('utf8'), '<Result value="true" message="Registered!" status="1" />', 'Match CheckRegistration legacy zlib payload.')
