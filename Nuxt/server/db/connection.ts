@@ -20,12 +20,13 @@ export function getDatabase(): Database.Database {
 export function openDatabase(configuredPath: string): Database.Database {
   if (!configuredPath) throw new Error('A SQLite database path is required.')
 
-  if (process.env.NODE_ENV === 'production' && !isAbsolute(configuredPath)) {
-    throw new Error('NUXT_DB_PATH must be an absolute path in production')
+  const isInMemory = configuredPath === ':memory:'
+  if (process.env.NODE_ENV === 'production' && (isInMemory || !isAbsolute(configuredPath))) {
+    throw new Error('NUXT_DB_PATH must be an absolute file path in production')
   }
 
-  const databasePath = resolve(configuredPath)
-  mkdirSync(dirname(databasePath), { recursive: true })
+  const databasePath = isInMemory ? ':memory:' : resolve(configuredPath)
+  if (!isInMemory) mkdirSync(dirname(databasePath), { recursive: true })
 
   const db = new Database(databasePath)
   db.pragma('foreign_keys = ON')
