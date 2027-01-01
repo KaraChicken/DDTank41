@@ -195,3 +195,11 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - 這與 Nuxt `launch.post.ts` 的橋接順序一致：產生 GUID 臨時密碼、小寫密碼參與 MD5、CreateLogin 回應必須為 `0`、傳給 SWF 的 key 轉大寫。此處已由原始 C# 網站入口確認，不再只是格式推論。
 - 舊版 `LoginGame.aspx.cs` 明確附加的 Flash query parameters 只有 `user` 與 `key`；沒有附加 `rid`、`enterCode`、`isGuest`。Loading.swf 讀取這三個欄位不代表它們是一般登入必要值；目前 Nuxt 不傳這三欄，反而符合舊網站入口已知行為。其他特殊入口是否會設定它們仍未知。
 - 舊版 FlashUrl 的實際 appSettings 值未由此程式碼檔證實；因此 config 是否由 FlashUrl 自帶 query、或 SWF 自行解析預設值，仍需查部署設定。
+
+
+## LoginSelectList XML 欄位型別修正（2027-01-01）
+
+- 逐行比對 `Road.Flash/Road.Flash/FlashUtils.cs` 的 `CreateUserLoginList(PlayerInfo)` 與 Node `legacyLoginList.ts`，發現 Node 曾將 `Sex` 寫成 `player.sex === 1`，輸出 `true/false`；原版直接輸出 `PlayerInfo.Sex` 整數。
+- 已修正為輸出原始數字 `player.sex`，不再把 0/1 轉成布林字串。
+- 新增 `scripts/test-legacy-login-list.mjs`，驗證 Sex 數值型別、XML attribute escaping、Item 成功 envelope、空暱稱及空清單失敗 envelope、IsFirst 與日期格式；並加入 `npm run test:migration`。
+- 這是靜態原始碼比對所確認的相容性缺陷修正；需等待最新 GitHub Actions 結果確認測試執行成功。
