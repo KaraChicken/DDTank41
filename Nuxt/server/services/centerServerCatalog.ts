@@ -156,7 +156,7 @@ export async function getNodeCenterServerList(endpoint: string): Promise<LegacyC
   const payload: unknown = await response.json()
   if (!Array.isArray(payload)) throw new Error('Node Center catalog must return a JSON array.')
 
-  return payload.map((entry, index) => {
+  const servers = payload.map((entry, index) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       throw new Error(`Node Center catalog entry ${index} must be an object.`)
     }
