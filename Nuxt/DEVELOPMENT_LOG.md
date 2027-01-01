@@ -704,3 +704,10 @@
 - 擴充 `test-game-features.mjs`，使用實際 Nuxt test server、註冊帳號與 session cookie 呼叫原版 SWF 使用的 `/Request/LoginSelectList.ashx`。
 - 驗證同帳號登入 session 能取得 legacy XML Item、Sex 維持 C# bool 輸出；另一帳號 username 不得透過同一 session 列舉角色；未登入請求必須回傳失敗 envelope 且不洩漏 Item。
 - 此測試覆蓋真實 HTTP 路由、Request 子路徑 alias、SQLite 查詢與 session guard；仍不等同於 Ruffle 內部 URLLoader 的瀏覽器 Cookie 實測。
+
+
+## 2027-01-01 — LoginSelectList 空暱稱分支相容修正
+
+- 依原始 C# handler 的控制流程確認：SQL 結果 0 列才回傳失敗；若結果有列但所有 NickName 都是空字串，雖然不輸出 Item，仍設定 Result value=true。
+- Node serializer 已修正為區分零列與空暱稱列，並比照 XElement 輸出空成功 Result 的 self-closing XML。
+- 單元測試補上「空暱稱列成功但沒有 Item」及「零列失敗」兩個不同案例。
