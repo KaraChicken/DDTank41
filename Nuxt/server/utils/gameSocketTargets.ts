@@ -8,7 +8,7 @@ export interface GameSocketTarget {
 
 function isValidHost(host: string): boolean {
   if (isIP(host) !== 0) return true
-  if (host.length === 0 || host.length > 253) return false
+  if (host.length === 0 || host.length > 253 || /^[0-9.]+$/.test(host)) return false
 
   return host.split('.').every((label) => (
     label.length >= 1
