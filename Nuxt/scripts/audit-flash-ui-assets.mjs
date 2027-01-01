@@ -5,7 +5,9 @@ import { inflateRawSync } from 'node:zlib'
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
 const repositoryRoot = resolve(scriptDirectory, '..', '..')
-const flashRoot = resolve(repositoryRoot, 'Source Flash', 'FlashSV1')
+const sourceFlashRoot = resolve(repositoryRoot, 'Source Flash', 'FlashSV1')
+const runtimeFlashRoot = resolve(scriptDirectory, '..', 'public', 'flash')
+const flashRoot = existsSync(runtimeFlashRoot) ? runtimeFlashRoot : sourceFlashRoot
 const archivePath = join(flashRoot, 'ui', 'vietnam', 'xml', 'xml.png')
 const archive = readFileSync(archivePath)
 const vietnamSwfDirectory = join(flashRoot, 'ui', 'vietnam', 'swf')
