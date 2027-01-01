@@ -34,7 +34,7 @@ function canonicalPayload(handshake: Omit<CenterPeerHandshake, 'signature'>): st
 }
 
 function assertCredential(credential: CenterPeerCredential): void {
-  if (!Number.isSafeInteger(credential.serverId) || credential.serverId <= 0) {
+  if (!Number.isSafeInteger(credential.serverId) || credential.serverId <= 0 || credential.serverId > 2_147_483_647) {
     throw new TypeError('Center peer serverId must be a positive safe integer.')
   }
   if (typeof credential.serverName !== 'string' || !credential.serverName.trim() || credential.serverName.length > 128) {
@@ -92,6 +92,7 @@ export function createCenterPeerAuthenticator(
       if (
         !Number.isSafeInteger(handshake.serverId)
         || handshake.serverId <= 0
+        || handshake.serverId > 2_147_483_647
         || typeof handshake.serverName !== 'string'
         || !handshake.serverName.trim()
         || handshake.serverName.length > 128
