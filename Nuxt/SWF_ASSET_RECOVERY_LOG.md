@@ -57,3 +57,16 @@
 - 已確認稽核目前只在 `ui/vietnam/swf` 以 basename 找候選，沒有遍歷整個倉庫，也沒有跨倉庫自動搜尋／複製。因此現有報告的 unresolved 數字不能當作全倉庫、全 GitHub 搜尋後的最終缺檔數。
 - 已找到多個其他 DDTank 倉庫具有相同 XML source 路徑的搜尋線索；尚未確認它們是否提供可直接使用的 SWF 二進位檔。
 - 本次沒有複製任何資源；下一輪應先擴大目前倉庫的全目錄搜尋，再針對剩餘缺項搜尋其他倉庫。
+
+
+## 2027-01-01 — 按使用者指定順序完成同名檔優先修正
+
+本次重新核對分支 `DDT-For-JS` 的完整 Git tree，修正先前資源補齊紀錄中的候選判定：
+
+- `ui/spain/swf/gameiii.swf`、`loading.swf`、`lottery.swf` 在原倉庫其實都有同名檔，位於 `ui/vietnam/swf/`。因此依「本倉庫優先」規則，已將這三個本地檔案複製到 XML 指定的 Spain 路徑，取代先前誤選的外部版本候選。
+- 三個複製來源的 Git blob SHA 分別為 `304d5a57789f108c24c266a45e5f177faef97ff3`、`31ec3a01488617712b236669aba5a4a2dea0605a`、`05d043565bbdd0518c7d0488acbaca6950425569`。目的路徑現在應與來源 blob SHA 完全一致。
+- 曾找到的外部同名檔保留在 `Nuxt/FLASH_ASSET_SOURCES.md` 作為未採用候選，不覆蓋本倉庫版本。
+- `inviteFriends.swf` 仍是唯一未找到的同名二進位檔；已檢查目前倉庫及多個 DDTank41 fork／相關倉庫，沒有找到可確認的同名 SWF，只有 XML 引用。
+- CI run `53093291223`（commit `042e3a6be646313ed634e90e06acbbb0638b55bc`）已通過 migration regression、Loading.swf ABC disassembly、Launcher.swf ZWS/LZMA inspection 及 Nuxt build。該次 runtime asset audit 結果為 96 個引用中 95 個精確路徑存在、1 個缺失（inviteFriends）；資產 staging 輸出 339 個檔案。這不等於已完成 Ruffle 實機登入／遊戲驗證。
+
+此節更新取代本文件前段「四個 UI SWF 均缺少同版資產」的舊判定；該舊數字已過時。

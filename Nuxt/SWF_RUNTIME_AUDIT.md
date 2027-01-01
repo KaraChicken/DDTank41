@@ -239,3 +239,16 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - **85 個不是缺檔**：本倉庫已有 Vietnam 同名候選，待做版本與模組相容性比對。
 - **外部 6600/Turkey 同名檔不視為可用替代品**，除非後續完成二進位及依賴相容性驗證。
 - 本次只更新研究日誌，未將未驗證的異版 SWF 複製進正式資產目錄。
+
+
+## Same-name UI SWF recovery result (2027-01-01)
+
+最新 CI audit 在實際 staging 後檢查 `ui/vietnam/xml/xml.png` 的 96 個 active XML source references：
+
+- 95 個引用路徑存在，1 個仍缺：`ui/spain/swf/inviteFriends.swf`。
+- 已按「本倉庫先、其他倉庫後」原則，將本倉庫 Vietnam 目錄內同名的 `gameiii.swf`、`loading.swf)、`lottery.swf` 複製到 XML 指定的 Spain 目錄；另有其他同名語系路徑副本。
+- 外部同名候選雖已找到，但本倉庫存在同名檔的項目不採用外部版本。異版候選與來源雜湊見 `Nuxt/FLASH_ASSET_SOURCES.md`。
+- `inviteFriends.swf` 已查本倉庫與多個 DDTank 4.1／相關公開倉庫，仍未找到同名二進位檔；不以 `invite.swf` 或其他不同檔名模組代替。
+- CI run `53093291223` 的 migration tests、Loading.swf method disassembly、Launcher.swf decompression/inspection 與 Nuxt production build 均成功。Ruffle 瀏覽器端載入、登入、大廳及戰鬥流程尚未驗證。
+
+本次結果更新並取代前述「85 個候選、4 個 unresolved」的舊資產統計。
