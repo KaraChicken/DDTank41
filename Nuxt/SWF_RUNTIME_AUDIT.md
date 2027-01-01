@@ -126,6 +126,18 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - GitHub Actions run `53006132483` 已通過 migration regression suites、Loading.swf ABC disassembly 與 Nuxt build。此為靜態稽核與建置驗證，尚未完成瀏覽器 Ruffle 實際登入。
 
 
+
+## Nuxt launch bridge 與舊端點逐行核對（2027-01-01）
+
+- `GameRuffle.vue` 目前只傳 `user`、`key`、`config` 三個 Flash parameters；原版 `Loading.init` 另讀取 `rid`、`enterCode`、`isGuest`。目前沒有來源證據可為這三個欄位填入正確值，因此尚未擅自補入假值；需再追查正常入口產生方式及 SWF 對缺省值的處理。
+- `Source Flash/FlashSV1/config.xml` 的 `REQUEST_PATH` 是 `http://127.0.0.1/Request/`。這份是原始開發設定，不是 Nuxt 的正式設定；資產 staging 明確排除根目錄 config.xml，Nuxt launch 依賴 `NUXT_GAME_CONFIG_URL` 指向外部設定。若部署設定仍使用此 localhost 值，瀏覽器會把 LoginSelectList 請求送往錯誤主機。
+- `ConfigParaser.paras()` 將 `REQUEST_PATH` 寫入 `PathInfo.REQUEST_PATH`，所以它是 SWF 後續請求的實際路徑來源，不是單純展示設定。
+- `CreateLogin.aspx.cs` 將 `content` 交給 `BaseInterface.UnEncryptLogin`。舊端驗證格式為六段 `username|password|srv|login|timestamp|md5`，簽章計算是 `md5(username + password + timestamp + LoginKey)`。Nuxt `launch.post.ts` 目前產生相同六段格式與相同 MD5 輸入順序，並要求舊端回應 `0`；此處在格式層與 C# 實作一致。這只證明 CreateLogin 憑證橋接格式一致，不代表整體登入已完成。
+- `CreateLogin.aspx.cs` 驗證成功後呼叫 `PlayerManager.Add(name, password)`。接著原版 SWF 仍需呼叫 `LoginSelectList.ashx`；該 handler 讀取 username，雖然也讀取 password，但沒有把 password 傳入 `GetUserLoginList`。
+- `LoginSelectList.ashx.cs` 在無角色或發生錯誤時仍會經 finally 輸出 `Result`，並設定 `value="false"`、`message="Fail!"`；有符合非空 NickName 的玩家資料時才加入 Item 並設定成功。Node 相容路由必須保留此 XML envelope、欄位與錯誤分支，不能只回傳 JSON 或空字串。
+- Nuxt 目前沒有 `LoginSelectList.ashx` 路由；唯一已存在的 legacy `.ashx` route 是 `ServerList.ashx.ts`。因此即使 CreateLogin 憑證橋接成功，Loading.swf 後續角色清單請求仍未由 Node 接手。
+- `gameConfigUrl` 是 runtime config 必填值，程式沒有預設回退到 repo 內的 localhost config。正式部署需提供可由瀏覽器存取、且 REQUEST_PATH 已設定為實際 Request host/path 的遊戲設定檔；目前尚未驗證部署值。
+
 ## 來源檔案
 
 - `Source Flash/.actionScriptProperties`
