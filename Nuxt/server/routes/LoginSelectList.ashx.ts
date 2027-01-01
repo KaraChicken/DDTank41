@@ -1,4 +1,5 @@
 import { getDatabase } from '../db/connection'
+import { getAuthenticatedAccount } from '../utils/auth'
 import { createLoginSelectListXml, type LoginListRow } from '../utils/legacyLoginList'
 
 export default defineEventHandler((event) => {
@@ -6,6 +7,14 @@ export default defineEventHandler((event) => {
   const query = getQuery(event)
   const username = typeof query.username === 'string' ? query.username.trim().toLowerCase() : ''
   if (!username) return '<Result value="false" message="Fail!" />'
+
+  // The legacy SWF endpoint accepts a username but does not validate a password.
+  // Bind the lookup to the active Nuxt session so the endpoint cannot enumerate
+  // another account's characters by changing the username query parameter.
+  const account = getAuthenticatedAccount(event)
+  if (!account || account.username.trim().toLowerCase() !== username) {
+    return '<Result value="false" message="Fail!" />'
+  }
 
   const rows = getDatabase().prepare(`
     SELECT
