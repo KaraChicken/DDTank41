@@ -60,6 +60,25 @@ try {
     .digest('base64url')
   const url = `ws://127.0.0.1:${proxyPort}/ws/${targetId}?expires=${expires}&signature=${signature}`
 
+  async function assertUpgradeRejected(candidateUrl, candidateOrigin) {
+    const candidate = new WebSocket(candidateUrl, { headers: { Origin: candidateOrigin } })
+    const outcome = await new Promise((resolve) => {
+      candidate.once('open', () => {
+        candidate.close()
+        resolve('open')
+      })
+      candidate.once('unexpected-response', (_request, response) => {
+        response.resume()
+        resolve(response.statusCode)
+      })
+      candidate.once('error', () => resolve('error'))
+    })
+    assert.notEqual(outcome, 'open', 'Invalid proxy credentials or origins must not upgrade')
+  }
+
+  await assertUpgradeRejected(url, 'https://untrusted.example')
+  await assertUpgradeRejected(url.replace(signature, 'invalid-signature'), origin)
+
   webSocket = new WebSocket(url, { headers: { Origin: origin } })
   await new Promise((resolve, reject) => {
     webSocket.once('open', resolve)
