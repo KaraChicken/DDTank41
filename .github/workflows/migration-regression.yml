@@ -12,6 +12,7 @@ on:
     branches: [DDT-For-JS]
     paths:
       - "Nuxt/**"
+      - "Source Flash/FlashSV1/**"
       - ".github/workflows/migration-regression.yml"
 
 permissions:
