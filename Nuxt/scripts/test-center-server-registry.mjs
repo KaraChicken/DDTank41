@@ -6,6 +6,7 @@ import {
 } from '../server/services/centerServerRegistry.ts'
 import { getNodeCenterServerList, parseCenterServerList } from '../server/services/centerServerCatalog.ts'
 import { CenterWorldEventRegistry } from '../server/services/centerWorldEventRegistry.ts'
+import { CenterMacroDropRegistry } from '../server/services/centerMacroDropRegistry.ts'
 
 assert.equal(getCenterServerState(0, 100), 2)
 assert.equal(getCenterServerState(50, 100), 2, 'Exactly half capacity remains state 2.')
@@ -71,6 +72,14 @@ assert.throws(() => worldEvents.updateRank(2_147_483_648, 0, 'invalid'), RangeEr
 assert.throws(() => worldEvents.getTopRanks(-1), RangeError)
 assert.deepEqual(worldEvents.getTopRanks(0), [])
 
+const macroDrops = new CenterMacroDropRegistry([{ id: 1, time: 12, count: 20 }])
+macroDrops.consume(new Map([[1, 3]]))
+assert.equal(macroDrops.getCount(1), 17)
+assert.throws(() => new CenterMacroDropRegistry([{ id: 0, time: 1, count: 1 }]), TypeError)
+assert.throws(() => new CenterMacroDropRegistry([{ id: 1, time: 1, count: 2_147_483_648 }]), TypeError)
+assert.throws(() => macroDrops.consume(new Map([[1, -1]])), RangeError)
+assert.throws(() => macroDrops.consume(new Map([[1, 2_147_483_648]])), RangeError)
+
 const validCatalogServer = {
   id: 4,
   name: 'Road-4',
@@ -128,3 +137,4 @@ console.log('PASS: Center peer register/ping/disconnect lifecycle')
 console.log('PASS: Center registry snapshots and unknown-server handling')
 console.log('PASS: WCF and Node Center catalog field validation')
 console.log('PASS: World Boss signed Int32 score arithmetic and rank limits')
+console.log('PASS: MacroDrop Int32 configuration and consumption validation')
