@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runMigrations } from '../server/db/migrate.ts'
+import { openDatabase } from '../server/db/connection.ts'
 import { migration as initialMigration } from '../server/db/migrations/0001_initial.ts'
 import { migration as accountsMigration } from '../server/db/migrations/0002_accounts.ts'
 import { migration as gameplayMigration } from '../server/db/migrations/0003_lobby_guild_inventory.ts'
@@ -21,6 +22,44 @@ function createDatabase() {
 function migrationVersions(db) {
   return db.prepare('SELECT version FROM schema_migrations ORDER BY version').all()
     .map(row => row.version)
+}
+
+// In-memory databases must remain in memory and still receive all migrations.
+if (process.env.NODE_ENV !== 'production') {
+  const memoryDb = openDatabase(':memory:')
+  try {
+    assert.deepEqual(migrationVersions(memoryDb), [
+      '0001_initial',
+      '0002_accounts',
+      '0003_lobby_guild_inventory',
+      '0004_legacy_account_links',
+      '0005_center_runtime_config',
+      '0006_item_templates',
+      '0007_inventory_wire_fields',
+      '0008_unique_equipment_slots',
+    ])
+    assert.equal(memoryDb.pragma('foreign_keys', { simple: true }), 1)
+  } finally {
+    memoryDb.close()
+  }
+}
+
+const originalNodeEnv = process.env.NODE_ENV
+try {
+  process.env.NODE_ENV = 'production'
+  assert.throws(
+    () => openDatabase(':memory:'),
+    /absolute file path in production/,
+    'Production must not use a non-persistent in-memory database',
+  )
+  assert.throws(
+    () => openDatabase('relative.sqlite'),
+    /absolute file path in production/,
+    'Production database paths must be absolute',
+  )
+} finally {
+  if (originalNodeEnv === undefined) delete process.env.NODE_ENV
+  else process.env.NODE_ENV = originalNodeEnv
 }
 
 // Fresh database: all migrations apply and register exactly once.
