@@ -655,3 +655,11 @@
 - 新增 `server/utils/legacyLoginList.ts`，單元測試覆蓋正常 Item、特殊字元跳脫、空角色與日期格式。
 - 角色清單目前可回傳已存在的 Nuxt 角色；缺少的舊版統計／VIP 欄位暫回傳 0／false，`IsFirst=2` 是已存在角色可進入 DDT_Loading 的暫定推論。這不是完整舊資料遷移，限制已寫入 SWF_RUNTIME_AUDIT.md。
 - 未驗證的舊版 stored procedure 副作用未被臆測或複製。下一階段需將缺少的 PlayerInfo 欄位補入模型，並以實際舊 SQL procedure／資料校正。
+
+
+## 2027-01-01 — LoginSelectList 帳號工作階段綁定
+
+- 原版 `LoginSelectList.ashx` 只帶 username，舊 C# handler 讀取但未驗證 password；若 Node route 直接依 username 查 SQLite，任何人都可枚舉其他帳號的角色資料。
+- 已在 `server/routes/LoginSelectList.ashx.ts` 加入現有 Nuxt session 驗證，並要求查詢 username 與已登入帳號正規化後完全一致；未登入或帳號不符時仍回傳舊版 `Result value="false"` XML envelope，避免洩漏角色資料且維持 SWF 可解析格式。
+- 此變更不修改 SWF、不更動 XML 成功回應欄位，也不將 password 或 rnd 誤當成認證資料。
+- Commit：`314a15f7a277ad38ea3332f94b1d3655f0cc62d4`。Nuxt typecheck、完整 migration regression 與 Ruffle 瀏覽器端 cookie 傳遞尚待最新 CI／實機驗證；在確認 SWF 請求確實帶有同源 session cookie 前，不標記端到端登入完成。
