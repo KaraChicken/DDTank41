@@ -210,3 +210,32 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - 重新比對 `Tank.Request/LoginSelectList.ashx.cs`：只有 `GetUserLoginList` 回傳陣列長度為 0 時才保持失敗；只要資料列數大於 0，handler 即使因每筆 NickName 都是空字串而沒有加入任何 Item，仍會設定 `flag=true`、`message=Success!`。
 - Node serializer 已依此拆開「查無資料」與「有資料列但沒有可顯示角色」：零列回傳失敗 envelope；非零列但過濾後零 Item 回傳成功且 self-closing 的空 Result envelope。
 - 單元測試已覆蓋這兩種不同分支。這個差異會影響舊 SWF 對新建角色／空暱稱帳號的註冊流程判斷。
+
+
+## Cross-repository missing-asset verification (2027-01-01)
+
+本次依使用者指定的順序核查：先查原引用路徑，再查本倉庫其他路徑，最後查其他 DDTank 倉庫。此處的「確定缺失」是指目前 DDTank 4.1 資產集合中沒有可確認同版、可直接替換的檔案；不代表全網不存在同名檔。
+
+### 目前可確認缺少同版資產的 4 個 UI SWF
+
+| XML source 引用 | 本倉庫精確路徑 | 本倉庫其他路徑 | 其他倉庫搜尋結果 | 判定 |
+|---|---|---|---|---|
+| `ui/spain/swf/gameiii.swf` | 不存在 | `ui/vietnam/swf/` 無同名候選 | 找到 DDT-6600 / ddtank-reborn 的 `ui/turkey/swf/gameiii.swf`，但屬 6600/Turkey 資產，未證明與本專案 4.1 模組同版 | **本版資產缺失；外部異版候選，不可直接複製** |
+| `ui/spain/swf/inviteFriends.swf` | 不存在 | `ui/vietnam/swf/` 無同名候選 | 搜尋到多個 DDTank 4.1 倉庫的同名 XML，但 XML 仍指向 Spain；未找到可核對的同名 SWF 二進位 | **目前可確認缺失** |
+| `ui/spain/swf/loading.swf` | 不存在 | `ui/vietnam/swf/` 無同名候選；根目錄 `Loading.swf` 是啟動載入器，不是 UI 模組 | 找到 DDT-6600 / ddtank-reborn 的 `ui/turkey/swf/loading.swf`，但屬 6600/Turkey 資產；多個 4.1 倉庫的 XML 也保留相同 Spain 引用，未找到同版二進位 | **本版資產缺失；外部異版候選，不可拿根目錄 Loading.swf 代替** |
+| `ui/spain/swf/lottery.swf` | 不存在 | `ui/vietnam/swf/` 無同名候選 | 找到 DDT-6600 的 `ui/turkey/swf/lottery.swf`，並有 6600 資產盤點；沒有證據證明它與本版 XML／AS3 類別相容 | **本版資產缺失；外部異版候選，不可直接複製** |
+
+### 其他倉庫交叉查核範圍
+
+檢查了 `pnkl1999/DDTank41`、`AloneInAbyss/ddtank-server-files-remake`、`nhhyhthnnl/ddtank-src`、`phucdz2kk4/Gunny`、`MatheusPBC/DDTank-Settlers-of-Cucumber`、`thurdev/ddtank-reborn`、`tohru48/DDT-6600` 的 repository tree，並以 GitHub code search 查詢四個檔名。前三個及其他 4.1 倉庫可找到同名 XML／啟動 Loading.swf，但沒有找到四個缺失 UI 模組的同版二進位；6600 倉庫的 Turkey 資產只作為異版參考。
+
+### 尚未列為確定缺失的 85 個引用
+
+原先 85 個 Spain/zh_cn 引用在本倉庫可找到 Vietnam 目錄下的同名 SWF 候選。它們屬於「檔案存在、路徑／語系不一致」，不是缺檔；但在比對 SWF 版本、文件類別、ABC 符號及模組設定前，不應批次覆蓋 XML 路徑。
+
+### 結論
+
+- **目前確定缺少同版可用資產：4 個**（gameiii、inviteFriends、loading、lottery）。
+- **85 個不是缺檔**：本倉庫已有 Vietnam 同名候選，待做版本與模組相容性比對。
+- **外部 6600/Turkey 同名檔不視為可用替代品**，除非後續完成二進位及依賴相容性驗證。
+- 本次只更新研究日誌，未將未驗證的異版 SWF 複製進正式資產目錄。
