@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import {
   CenterServerRegistry,
   getCenterServerState,
 } from '../server/services/centerServerRegistry.ts'
+import { getNodeCenterServerList, parseCenterServerList } from '../server/services/centerServerCatalog.ts'
 
 assert.equal(getCenterServerState(0, 100), 2)
 assert.equal(getCenterServerState(50, 100), 2, 'Exactly half capacity remains state 2.')
@@ -55,6 +57,59 @@ assert.equal(registry.registerPeer(4).state, 2, 'A disconnected server may recon
 assert.equal(registry.get(99), null)
 assert.throws(() => registry.registerPeer(99), /Unknown Center server ID/)
 
+const validCatalogServer = {
+  id: 4,
+  name: 'Road-4',
+  ip: '127.0.0.1',
+  port: 9500,
+  lowestLevel: 1,
+  mustLevel: 10,
+  online: 25,
+  state: 2,
+}
+const soapXml = `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body><GetServerListResponse><GetServerListResult><ServerData>
+    <Id>4</Id><Ip>127.0.0.1</Ip><LowestLevel>1</LowestLevel><MustLevel>10</MustLevel>
+    <Name>Road-4</Name><Online>25</Online><Port>9500</Port><State>2</State>
+  </ServerData></GetServerListResult></GetServerListResponse></soap:Body>
+</soap:Envelope>`
+assert.deepEqual(parseCenterServerList(soapXml), [validCatalogServer])
+assert.throws(
+  () => parseCenterServerList(soapXml.replace('<Online>25</Online>', '<Online>-1</Online>')),
+  /invalid online player count/,
+  'Reject negative online counts from the legacy WCF catalog',
+)
+assert.throws(
+  () => parseCenterServerList(soapXml.replace('<Port>9500</Port>', '<Port>69</Port>')),
+  /invalid Center port/,
+  'Reject ports that would become invalid after the legacy -69 offset',
+)
+
+let catalogPayload = [validCatalogServer]
+const catalogServer = createServer((_request, response) => {
+  response.writeHead(200, { 'content-type': 'application/json' })
+  response.end(JSON.stringify(catalogPayload))
+})
+await new Promise((resolve, reject) => {
+  catalogServer.once('error', reject)
+  catalogServer.listen(0, '127.0.0.1', resolve)
+})
+try {
+  const address = catalogServer.address()
+  assert.ok(address && typeof address !== 'string')
+  assert.deepEqual(await getNodeCenterServerList(`http://127.0.0.1:${address.port}/servers`), [validCatalogServer])
+  catalogPayload = [{ ...validCatalogServer, online: -1 }]
+  await assert.rejects(
+    () => getNodeCenterServerList(`http://127.0.0.1:${address.port}/servers`),
+    /invalid online player count/,
+    'Reject invalid Node Center catalog data',
+  )
+} finally {
+  await new Promise((resolve, reject) => catalogServer.close(error => error ? reject(error) : resolve()))
+}
+
 console.log('PASS: source-derived Center load-state thresholds')
 console.log('PASS: Center peer register/ping/disconnect lifecycle')
 console.log('PASS: Center registry snapshots and unknown-server handling')
+console.log('PASS: WCF and Node Center catalog field validation')
