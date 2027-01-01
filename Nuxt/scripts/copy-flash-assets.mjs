@@ -2,6 +2,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync, readF
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inflateRawSync } from 'node:zlib'
+import { inflateRawSync } from 'node:zlib'
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url))
 const repositoryRoot = resolve(scriptDirectory, '..', '..')
@@ -137,6 +138,94 @@ function materializeReferencedUiSwfs() {
 }
 
 materializeReferencedUiSwfs()
+
+
+function findZipEnd(buffer) {
+  const lowerBound = Math.max(0, buffer.length - 22 - 0xffff)
+  for (let offset = buffer.length - 22; offset >= lowerBound; offset--) {
+    if (buffer.readUInt32LE(offset) === 0x06054b50) return offset
+  }
+  throw new Error('UI XML archive has no ZIP end-of-central-directory record.')
+}
+
+function readUiXmlEntries(buffer) {
+  const endOffset = findZipEnd(buffer)
+  const entryCount = buffer.readUInt16LE(endOffset + 10)
+  let offset = buffer.readUInt32LE(endOffset + 16)
+  const entries = []
+
+  for (let index = 0; index < entryCount; index++) {
+    if (buffer.readUInt32LE(offset) !== 0x02014b50) {
+      throw new Error('Invalid UI XML ZIP central-directory entry.')
+    }
+    const method = buffer.readUInt16LE(offset + 10)
+    const compressedSize = buffer.readUInt32LE(offset + 20)
+    const nameLength = buffer.readUInt16LE(offset + 28)
+    const extraLength = buffer.readUInt16LE(offset + 30)
+    const commentLength = buffer.readUInt16LE(offset + 32)
+    const localHeaderOffset = buffer.readUInt32LE(offset + 42)
+    const name = buffer.toString('utf8', offset + 46, offset + 46 + nameLength)
+    offset += 46 + nameLength + extraLength + commentLength
+
+    if (!name.toLowerCase().endsWith('.xml')) continue
+    if (buffer.readUInt32LE(localHeaderOffset) !== 0x04034b50) {
+      throw new Error('Invalid UI XML ZIP local header for ' + name + '.')
+    }
+    const localNameLength = buffer.readUInt16LE(localHeaderOffset + 26)
+    const localExtraLength = buffer.readUInt16LE(localHeaderOffset + 28)
+    const dataOffset = localHeaderOffset + 30 + localNameLength + localExtraLength
+    const compressed = buffer.subarray(dataOffset, dataOffset + compressedSize)
+    let data
+    if (method === 0) data = compressed
+    else if (method === 8) data = inflateRawSync(compressed)
+    else throw new Error('Unsupported UI XML ZIP compression method ' + method + '.')
+    entries.push({ name, text: data.toString('utf8') })
+  }
+  return entries
+}
+
+function createUiSourceAliases() {
+  const archivePath = join(destinationDirectory, 'ui', 'vietnam', 'xml', 'xml.png')
+  const vietnamDirectory = join(destinationDirectory, 'ui', 'vietnam', 'swf')
+  const vietnamNames = new Map(
+    readdirSync(vietnamDirectory, { withFileTypes: true })
+      .filter(entry => entry.isFile() && entry.name.toLowerCase().endsWith('.swf'))
+      .map(entry => [entry.name.toLowerCase(), entry.name]),
+  )
+  const entries = readUiXmlEntries(readFileSync(archivePath))
+  const aliases = []
+  const unresolved = new Set()
+
+  for (const entry of entries) {
+    for (const match of entry.text.matchAll(/\bsource\s*=\s*["']([^"']+\.swf)["']/gi)) {
+      const source = match[1].replaceAll('\\', '/').replace(/^\/+/, '')
+      const targetPath = resolve(destinationDirectory, ...source.split('/'))
+      if (targetPath !== destinationDirectory && !targetPath.startsWith(destinationDirectory + sep)) {
+        throw new Error('Unsafe UI source path in ' + entry.name + ': ' + source)
+      }
+      if (existsSync(targetPath)) continue
+
+      const basename = source.split('/').pop().toLowerCase()
+      const actualName = vietnamNames.get(basename)
+      if (!actualName) {
+        unresolved.add(source)
+        continue
+      }
+
+      const candidate = join(vietnamDirectory, actualName)
+      mkdirSync(dirname(targetPath), { recursive: true })
+      copyFileSync(candidate, targetPath)
+      aliases.push({ source, candidate: relative(destinationDirectory, candidate).split(sep).join('/') })
+    }
+  }
+
+  console.log('Created ' + aliases.length + ' exact-path UI SWF aliases from existing Vietnamese assets.')
+  if (unresolved.size > 0) {
+    console.warn('Unresolved UI SWF resources: ' + [...unresolved].sort().join(', '))
+  }
+}
+
+createUiSourceAliases()
 
 const requiredAssets = [
   'Loading.swf',
