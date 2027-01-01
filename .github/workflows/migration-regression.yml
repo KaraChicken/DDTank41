@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: migration-regression-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   regression:
@@ -51,6 +51,8 @@ jobs:
             const counts = report.metadata?.vulnerabilities ?? {}
             console.log(JSON.stringify({ counts, advisories: Object.entries(report.vulnerabilities ?? {}).map(([name, item]) => ({ name, severity: item.severity, direct: item.isDirect, range: item.range, fixAvailable: item.fixAvailable, via: item.via.map(v => typeof v === "string" ? v : { name: v.name, title: v.title, url: v.url, range: v.range }) })) }, null, 2))
           ' "$RUNNER_TEMP/npm-audit.json"
+      - name: Enforce clean dependency audit
+        run: npm audit --audit-level=low
       - name: Start Nuxt test server
         env:
           NUXT_DB_PATH: ${{ runner.temp }}/ddtank-feature-test.sqlite
@@ -109,3 +111,30 @@ jobs:
           name: resolved-package-lock
           path: Nuxt/package-lock.json
           if-no-files-found: warn
+
+  commit-lockfile:
+    needs: regression
+    if: needs.regression.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/DDT-For-JS'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: resolved-package-lock
+          path: resolved-package-lock
+      - name: Commit the tested dependency lockfile
+        run: |
+          cp resolved-package-lock/package-lock.json Nuxt/package-lock.json
+          if git diff --quiet -- Nuxt/package-lock.json; then
+            echo "Dependency lockfile is already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Nuxt/package-lock.json
+          git commit -m "chore: lock patched npm dependencies"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
