@@ -1,74 +1,73 @@
-# DDTank 4.1 — Nuxt modernization
+# DDT-For-JS — Nuxt 專案入口
 
-This branch is the primary implementation track for the platform modernization. The Nuxt application lives in `Nuxt/`; the legacy C# projects and SWF assets remain available as compatibility evidence and runtime inputs.
+本目錄是目前主要開發中的 Nuxt 4／Node.js／TypeScript 應用。**程式碼、migration、測試與 CI 是實際狀態的依據；本文件只提供入口，不重複抄寫研究過程。**
 
-## Refactoring order
+## 目前功能範圍
 
-1. **Build the new Node.js/TypeScript runtime foundations.** Nuxt/Nitro owns HTTP APIs and the website BFF; independent Node TCP runtimes own long-lived game connections. Standardize shared TypeScript protocol, configuration, logging, and error contracts only where the new services need them. Full legacy C# syntax/runtime unification is not a prerequisite for migration.
-2. **Migrate by vertical feature slices.** For each slice, trace the legacy caller, handler, business rules, data access, authorization, and side effects; implement the Nuxt/API or TCP equivalent; then verify old/new behavior with fixtures and integration tests. Keep unmigrated C# services running as temporary compatibility providers where required.
-3. **Derive the data model from actual needs.** Use confirmed frontend/backend data flows and business rules to derive entities, fields, relationships, indexes, constraints, and transaction boundaries.
-4. **Use SQLite for new-system persistence.** Implement the derived model through versioned migrations and server-side repositories. Do not copy the legacy SQL Server schema or stored procedures without validating their actual business purpose and the new system's needs. Define one authoritative writer for each data domain while old and new services coexist.
-5. **Validate and cut over incrementally.** Test API/protocol contracts, permissions, consistency, concurrency, migration, backup/restore, and real user flows. Retire each legacy module only after its replacement reaches accepted behavior parity.
+| 區域 | 目前實作 | 尚不能宣稱 |
+|---|---|---|
+| 網站 | Nuxt 頁面、會員登入／註冊入口、研究地圖 `/map` | 完整管理後台 |
+| 帳號 | SQLite 帳號與 session、舊登入憑證橋接、LoginSelectList 相容路由及回歸測試 | 已接通正式舊端資料庫及完整帳號遷移 |
+| 遊戲入口 | `/game`、Ruffle、原版 `Loading.swf`、launch API、Socket proxy 設定 | 真實環境完整登入及可玩流程 |
+| SQLite | server-only repository、版本化 migrations、帳號／角色／公會／背包等新系統模型 | 完整舊資料庫重建或正式資料匯入 |
+| 遊戲服務 | Center、Fighting、Road、Game 的部分 Node/TypeScript runtime 與測試 | 四大服務完整移植及新舊 parity |
+| Flash 資源 | 建置時複製原始資產、路徑／SWF 結構稽核、部分缺失資源重建 | 所有模組在 Ruffle 中顯示與互動正常 |
 
-The detailed execution plan and current findings are in [MIGRATION_MAP.md](MIGRATION_MAP.md). Source-level legacy research remains authoritative only in the `AI-KNOWLEDGE` branch.
+最新分支提交的 GitHub Actions regression workflow 已成功；這代表該次 CI 覆蓋的自動化檢查通過，不等於真實服務互通或瀏覽器遊戲流程驗收。
 
-## SWF and Ruffle boundary
+## 本機開發
 
-The original SWF game is not being rewritten or refactored. Ruffle is the runtime used to load and execute the existing SWF. Nuxt provides the platform shell, pages, account/admin interfaces, and integration; the backend provides business logic and data access. The Nuxt game page now embeds Ruffle and loads the original `Loading.swf`. A server-side launch API issues the legacy temporary game credential; a separate Node WebSocket-to-TCP proxy supports the SWF's raw game socket. The SWF remains unchanged. Real service configuration and end-to-end browser verification are still required; see [GAME_RUNTIME.md](GAME_RUNTIME.md).
+需求：Node.js 22.12+、npm。
 
-## Local Nuxt development
+```bash
+cd Nuxt
+npm install
+npm run dev
+```
 
-Requirements: Node.js 22.12+ and npm.
+常用檢查：
 
-    cd Nuxt
-    npm install
-    npm run dev
+```bash
+npm run typecheck
+npm run test:migration
+npm run audit:flash-assets
+npm run audit:swf-binaries
+npm run generate
+```
 
-Generate the static site locally with `npm run generate`. The generated static output is `.output/public`.
+`npm run test:migration` 會執行目前整合的型別檢查、相容性／服務／資料庫測試及 Flash 資產稽核。個別測試可直接使用 `package.json` 中的 script。
 
-## Routes
+## 執行與部署界線
 
-- `/`: Traditional Chinese account login and registration.
-- `/game`: authenticated game page embedding the original SWF through Ruffle.
-- `/map`: componentized research atlas imported from the former map branch.
+- 開發時 Nuxt/Nitro API 與 SQLite 在 Node.js server 執行；瀏覽器不直接存取資料庫。
+- 正式環境的 `NUXT_DB_PATH` 必須指向持久化本機磁碟。現有 better-sqlite3 選擇仍需完成正式環境併發、備份還原及負載驗證。
+- `dist` 是靜態網站輸出。GitHub Pages 不會執行 Nitro API、SQLite 或 WebSocket-to-TCP proxy。
+- 遊戲正式運作需要可執行 Node.js 的後端主機、持久化資料磁碟，以及可對外提供的遊戲 socket proxy。
 
-The shared top-right navigation provides access to the research map.
+## 文件索引
 
-## GitHub Codespaces Node.js test environment
+只保留會支援實作、測試或部署的文件：
 
-See [CODESPACES.md](CODESPACES.md) for creating a Node.js 22 Codespace on `DDT-For-JS`, starting Nuxt and the optional Ruffle TCP proxy, and testing the SQLite-backed account APIs. The Codespaces configuration forwards port 3000 privately and port 3001 for the WebSocket proxy. Runtime variables are documented in [GAME_RUNTIME.md](GAME_RUNTIME.md).
+| 文件 | 用途 |
+|---|---|
+| [MIGRATION_MAP.md](MIGRATION_MAP.md) | 唯一目前狀態總覽：已實作、驗證、限制與下一步 |
+| [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) | 精簡開發摘要；細節以 commit、程式碼及測試為準 |
+| [server/README.md](server/README.md) | SQLite、migration、資料存取與限制 |
+| [GAME_RUNTIME.md](GAME_RUNTIME.md) | Ruffle、遊戲啟動參數、環境變數及部署要求 |
+| [SWF_CLIENT_PROTOCOL.md](SWF_CLIENT_PROTOCOL.md) | 已追出的 SWF request／server handler 契約 |
+| [GAME_SERVICES_MIGRATION.md](GAME_SERVICES_MIGRATION.md) | Center／Fighting／Road／Game 的 Node 移植邊界 |
+| [CENTER_TCP_LISTENER.md](CENTER_TCP_LISTENER.md) | Center Node TCP listener 的實作與測試 |
+| [LEGACY_ACCOUNT_MIGRATION.md](LEGACY_ACCOUNT_MIGRATION.md) | 舊帳號身分連結及遷移安全閘門 |
+| [SWF_RUNTIME_AUDIT.md](SWF_RUNTIME_AUDIT.md) | SWF loader、資源載入及 Ruffle 相容性證據 |
+| [SWF_ASSET_RECOVERY_LOG.md](SWF_ASSET_RECOVERY_LOG.md) / [FLASH_ASSET_SOURCES.md](FLASH_ASSET_SOURCES.md) | 缺失資源處理紀錄與來源清單 |
+| [CODESPACES.md](CODESPACES.md) | Codespaces 環境設定 |
 
-The account API and legacy temporary-ticket bridge have CI coverage using a mock login endpoint. This does not yet establish live compatibility with a deployed Membership/Player/Center.Server backend or successful Ruffle gameplay.
+`FOUR_SERVICE_INVENTORY.md`、`FOUR_SERVICE_PACKET_CONTRACTS.md` 是舊系統來源盤點／封包證據，不是目前實作狀態；只在實作對照時查閱。舊研究文件不再要求隨每次開發更新。
 
-## SQLite and server API
+## 不變的技術邊界
 
-The first server-side vertical slice uses `better-sqlite3`, versioned SQL migrations, a server-only repository, and Nitro API handlers. See [server runtime documentation](server/README.md).
-
-Set `NUXT_DB_PATH` to an absolute path on persistent local storage in production. The initial `game_servers` catalog is a bounded new-system model, not the recovered legacy game schema and not a complete game database.
-
-- `GET /api/health`
-- `GET /api/v1/servers`
-
-These endpoints require a running Nuxt/Nitro Node server. They are not available from the GitHub Pages static deployment.
-
-## Automated static deployment
-
-GitHub Actions workflow: `.github/workflows/deploy-nuxt.yml`.
-
-On pushes affecting Nuxt app or server code, Nuxt configuration, dependencies, or the workflow itself, Actions installs dependencies, runs `npm run generate`, and publishes `Nuxt/.output/public` to the `dist` branch using a fresh orphan commit created by native Git commands. Documentation-only changes do not trigger a rebuild.
-
-Configure repository Settings → Pages → Build and deployment → Deploy from a branch, then select `dist` and `/(root)`. GitHub Pages publishes the generated static frontend only.
-
-## Runtime deployment boundary
-
-The current `dist` workflow remains static-only. It does not deploy Nitro server handlers or provide a durable SQLite volume. Before the APIs can be used outside local development, select a Node.js hosting target with one persistent local disk and configure `NUXT_DB_PATH`. Do not attempt to run a shared SQLite file across multiple hosts or network filesystems.
-
-## Implementation constraints
-
-- Keep database access behind backend APIs and repositories. Browser code must never connect directly to SQLite or SQL Server.
-- Keep credentials, signing keys, and provider secrets out of Nuxt source and client bundles.
-- Choose Nuxt/Vue modules according to demonstrated requirements; prefer official Nuxt/Vue solutions where suitable, avoid duplicating built-in capabilities, and evaluate third-party modules only when needed.
-- Do not treat the existing SQLite proof of concept as a finalized data model.
-- Record implementation progress in `DEVELOPMENT_LOG.md`; keep source-level research conclusions in `AI-KNOWLEDGE`.
-
-The current application is not yet a functional replacement for the legacy game client, request handlers, or administration portal.
+1. 原版 SWF 不改寫成 Vue／Nuxt 遊戲。
+2. 瀏覽器不直接連 SQLite 或 SQL Server。
+3. 不把檔案存在、靜態掃描或 CI 綠燈等同於行為相容。
+4. 每個功能以實際 caller、契約、資料副作用和可重現測試驗收。
+5. 文件只記錄能幫助理解、維護、測試或部署的資訊；不為了累積章節而追加研究流水帳。
