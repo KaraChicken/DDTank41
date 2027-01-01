@@ -672,3 +672,13 @@
 - Updated `SWF_RUNTIME_AUDIT.md`: deployment config must point to the Nuxt same-origin `/DDTank41/Request/` (or the actual baseURL plus `/Request/`), not the source asset's localhost URL.
 - Commits: `37602f5c1fd284813d70d867002d1ba775e79edf` (route), `ebaed9e60e78d83bddb66e96c0dee3ad4368d9e9` (audit record).
 - Browser/Ruffle cookie propagation and CI validation remain unverified; do not mark the login chain complete.
+
+
+## 2027-01-01 — Ruffle Cookie 條件與遊戲憑證快取防護
+
+- 追查 `GameRuffle.vue`、`game.vue`、launch API 與 session cookie 設定。確認頁面從 Nuxt 同源 API 取得 launch 資料，Ruffle 載入同源 SWF；Loading.swf 後續依外部 config 的 REQUEST_PATH 發送 LoginSelectList。
+- 依 Ruffle JS API 文件，SWF HTTP 請求預設採 Fetch `same-origin` credentials；頁面 origin 的 Cookie 自動允許。跨來源需額外 credential allow-list，且仍受 CORS 與 SameSite=Lax 限制。因此部署必須讓 REQUEST_PATH 與 Nuxt 頁面同源；跨來源模式未實作、未驗證。
+- launch API 回傳短效遊戲憑證，已補上 `Cache-Control: no-store, private, max-age=0` 及 `Pragma: no-cache`，避免憑證被快取。Commit：`76150050e1ecd117dfb8e087778c596715a19649`。
+- 逐行核對舊 `Tank.Request/CreateLogin.aspx.cs`：舊端會將解密帳號與密碼 Trim/ToLower 後交給 PlayerManager；Nuxt 以小寫密碼計算 MD5，傳給 Ruffle 的 key 則轉大寫。此大小寫流程尚未通過 SWF TCP LOGIN 實測。
+- `rid`、`enterCode`、`isGuest` 雖由 Loading.swf 讀取，但目前找不到可證明的 Nuxt 值來源或預設語義；未加入臆測值。
+- 本次完成程式碼安全修正與靜態協定追查；瀏覽器 Ruffle Cookie 擷取及真實登入仍未驗證。
