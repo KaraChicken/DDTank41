@@ -179,6 +179,12 @@ assert.deepEqual(ringSlots, [
 
 const nullGuild = await request('/api/v1/guilds', { method: 'POST', body: null, cookie: owner.cookie })
 assert.equal(nullGuild.response.status, 400, 'Reject a null guild-creation body')
+const invalidGuildOption = await request('/api/v1/guilds', {
+  method: 'POST',
+  body: { name: `Bad${suffix.slice(-4)}`, openApply: 'false' },
+  cookie: owner.cookie,
+})
+assert.equal(invalidGuildOption.response.status, 400, 'Reject non-boolean guild application settings')
 const created = await request('/api/v1/guilds', { method: 'POST', body: { name: `G${suffix.slice(-5)}`, description: 'Feature test guild', openApply: false }, cookie: owner.cookie })
 assert.equal(created.response.status, 200, `Create guild: ${JSON.stringify(created.data)}`)
 const guildId = created.data.data.guild.id
