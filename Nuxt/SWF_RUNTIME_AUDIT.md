@@ -197,9 +197,9 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - 舊版 FlashUrl 的實際 appSettings 值未由此程式碼檔證實；因此 config 是否由 FlashUrl 自帶 query、或 SWF 自行解析預設值，仍需查部署設定。
 
 
-## LoginSelectList XML 欄位型別修正（2027-01-01）
+## LoginSelectList XML 欄位型別核對（2027-01-01）
 
-- 逐行比對 `Road.Flash/Road.Flash/FlashUtils.cs` 的 `CreateUserLoginList(PlayerInfo)` 與 Node `legacyLoginList.ts`，發現 Node 曾將 `Sex` 寫成 `player.sex === 1`，輸出 `true/false`；原版直接輸出 `PlayerInfo.Sex` 整數。
-- 已修正為輸出原始數字 `player.sex`，不再把 0/1 轉成布林字串。
-- 新增 `scripts/test-legacy-login-list.mjs`，驗證 Sex 數值型別、XML attribute escaping、Item 成功 envelope、空暱稱及空清單失敗 envelope、IsFirst 與日期格式；並加入 `npm run test:migration`。
-- 這是靜態原始碼比對所確認的相容性缺陷修正；需等待最新 GitHub Actions 結果確認測試執行成功。
+- 新增 `scripts/test-legacy-login-list.mjs`，驗證 Sex、XML attribute escaping、Item 成功 envelope、空暱稱及空清單失敗 envelope、IsFirst 與日期格式；並加入 `npm run test:migration`。
+- 進一步追查 `Bussiness/PlayerBussiness.cs` 的 `InitPlayerInfo` 後，確認 SQL 的 `Sex` 欄位被轉型為 C# `bool`；`FlashUtils.CreateUserLoginList` 再將該 bool 寫入 XAttribute，因此 XML 正確輸出 `true/false`，不是數字 0/1。
+- 曾短暫改成數字輸出，但此改動不符合 C# 型別語義，已立即回復 `player.sex === 1` 的布林序列化；測試也改為明確斷言 `Sex="false"/"true"`。
+- 這次核對沒有保留錯誤的數字型別修正；最終結果以 C# reader cast、PlayerInfo 型別及 XAttribute 輸出三段證據為準。
