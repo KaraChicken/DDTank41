@@ -35,7 +35,7 @@ function canonicalPayload(handshake: Omit<CenterPeerHandshake, 'signature'>): st
 
 function assertCredential(credential: CenterPeerCredential): void {
   if (!Number.isSafeInteger(credential.serverId) || credential.serverId <= 0 || credential.serverId > 2_147_483_647) {
-    throw new TypeError('Center peer serverId must be a positive safe integer.')
+    throw new TypeError('Center peer serverId must be a positive signed Int32.')
   }
   if (typeof credential.serverName !== 'string' || !credential.serverName.trim() || credential.serverName.length > 128) {
     throw new TypeError('Center peer serverName must contain 1 to 128 characters.')
