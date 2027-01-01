@@ -140,6 +140,8 @@ insertItem.run(ownerId, 706, '戒指二', 8, 8, 0, 1, 36, now, 0, 0)
 insertItem.run(ownerId, 707, '戒指三', 8, 8, 0, 1, 37, now, 0, 0)
 db.close()
 
+const invalidBagType = await request('/api/v1/inventory?bagType=2', { cookie: owner.cookie })
+assert.equal(invalidBagType.response.status, 400, 'Reject unsupported inventory bag types')
 const inventory = await request('/api/v1/inventory', { cookie: owner.cookie })
 assert.equal(inventory.response.status, 200)
 assert.equal(inventory.data?.data?.items?.length, 7, 'Load owned inventory and ring-slot fixtures')
@@ -210,6 +212,8 @@ assert.equal(invalidGuildOption.response.status, 400, 'Reject non-boolean guild 
 const created = await request('/api/v1/guilds', { method: 'POST', body: { name: `G${suffix.slice(-5)}`, description: 'Feature test guild', openApply: false }, cookie: owner.cookie })
 assert.equal(created.response.status, 200, `Create guild: ${JSON.stringify(created.data)}`)
 const guildId = created.data.data.guild.id
+const invalidApplicationGuildId = await request('/api/v1/guilds/not-a-number/applications', { cookie: owner.cookie })
+assert.equal(invalidApplicationGuildId.response.status, 400, 'Reject invalid guild IDs before querying applications')
 const guildList = await request('/api/v1/guilds', { cookie: applicant.cookie })
 assert.equal(guildList.data.data.guilds.length > 0, true, 'Search/list guilds')
 const application = await request(`/api/v1/guilds/${guildId}/join`, { method: 'POST', cookie: applicant.cookie })
