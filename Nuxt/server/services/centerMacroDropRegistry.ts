@@ -19,13 +19,17 @@ export class CenterMacroDropRegistry {
     for (const definition of definitions) {
       if (
         !Number.isSafeInteger(definition.id)
+        || definition.id < 1
+        || definition.id > 2_147_483_647
         || !Number.isSafeInteger(definition.time)
         || definition.time < 0
+        || definition.time > 2_147_483_647
         || !Number.isSafeInteger(definition.count)
         || definition.count < 0
+        || definition.count > 2_147_483_647
         || this.drops.has(definition.id)
       ) {
-        throw new TypeError('Center MacroDrop definitions must have unique IDs and non-negative integer time/count values.')
+        throw new TypeError('Center MacroDrop definitions must have unique positive Int32 IDs and non-negative Int32 time/count values.')
       }
       this.drops.set(definition.id, {
         id: definition.id,
@@ -38,8 +42,11 @@ export class CenterMacroDropRegistry {
 
   consume(notices: ReadonlyMap<number, number>): void {
     for (const [id, amount] of notices) {
+      if (!Number.isSafeInteger(amount) || amount < 0 || amount > 2_147_483_647) {
+        throw new RangeError('Center MacroDrop consumption amounts must be non-negative Int32 values.')
+      }
       const drop = this.drops.get(id)
-      if (drop && drop.count > 0 && Number.isSafeInteger(amount)) drop.count -= amount
+      if (drop && drop.count > 0) drop.count -= amount
     }
   }
 
