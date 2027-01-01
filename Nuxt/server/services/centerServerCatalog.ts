@@ -26,7 +26,7 @@ function fieldName(name: string): string {
 
 function validateLegacyCenterServer(server: LegacyCenterServer, index: number): LegacyCenterServer {
   const label = `Center server entry ${index}`
-  if (!Number.isSafeInteger(server.id) || server.id <= 0) {
+  if (!Number.isSafeInteger(server.id) || server.id <= 0 || server.id > 2_147_483_647) {
     throw new Error(`${label} has an invalid ID.`)
   }
   if (typeof server.name !== 'string' || !server.name.trim() || server.name.length > 128) {
@@ -38,14 +38,14 @@ function validateLegacyCenterServer(server: LegacyCenterServer, index: number): 
   if (!Number.isSafeInteger(server.port) || server.port < 70 || server.port > 65_604) {
     throw new Error(`${label} has an invalid Center port; expected a game port offset by 69.`)
   }
-  if (!Number.isSafeInteger(server.lowestLevel) || server.lowestLevel < 0
-    || !Number.isSafeInteger(server.mustLevel) || server.mustLevel < 0) {
+  if (!Number.isSafeInteger(server.lowestLevel) || server.lowestLevel < 0 || server.lowestLevel > 2_147_483_647
+    || !Number.isSafeInteger(server.mustLevel) || server.mustLevel < 0 || server.mustLevel > 2_147_483_647) {
     throw new Error(`${label} has invalid level limits.`)
   }
-  if (!Number.isSafeInteger(server.online) || server.online < 0) {
+  if (!Number.isSafeInteger(server.online) || server.online < 0 || server.online > 2_147_483_647) {
     throw new Error(`${label} has an invalid online player count.`)
   }
-  if (!Number.isSafeInteger(server.state)) {
+  if (!Number.isSafeInteger(server.state) || server.state < -2_147_483_648 || server.state > 2_147_483_647) {
     throw new Error(`${label} has an invalid state.`)
   }
   return server
