@@ -9,6 +9,8 @@ import { migration as accountsMigration } from '../server/db/migrations/0002_acc
 import { migration as gameplayMigration } from '../server/db/migrations/0003_lobby_guild_inventory.ts'
 import { migration as legacyAccountLinksMigration } from '../server/db/migrations/0004_legacy_account_links.ts'
 import { migration as centerRuntimeConfigMigration } from '../server/db/migrations/0005_center_runtime_config.ts'
+import { migration as itemTemplatesMigration } from '../server/db/migrations/0006_item_templates.ts'
+import { migration as inventoryWireFieldsMigration } from '../server/db/migrations/0007_inventory_wire_fields.ts'
 
 function createDatabase() {
   const db = new Database(':memory:')
@@ -34,6 +36,7 @@ try {
     '0005_center_runtime_config',
     '0006_item_templates',
     '0007_inventory_wire_fields',
+    '0008_unique_equipment_slots',
   ])
 
   runMigrations(db)
@@ -87,6 +90,18 @@ try {
     INSERT INTO game_characters (account_id, nickname, created_at, updated_at)
     VALUES (?, ?, ?, ?)
   `).run(account.lastInsertRowid, 'migration_character', now, now)
+
+  const insertEquippedItem = db.prepare(`
+    INSERT INTO game_inventory_items
+      (character_id, template_id, item_name, begin_at, count, bag_type, place, is_equipped)
+    VALUES (1, ?, ?, ?, 1, 0, 7, 1)
+  `)
+  insertEquippedItem.run(101, 'equipped-slot-a', now)
+  assert.throws(
+    () => insertEquippedItem.run(102, 'equipped-slot-b', now),
+    error => error.code === 'SQLITE_CONSTRAINT_UNIQUE',
+    'A character cannot equip two items in the same equipment slot',
+  )
 
   assert.throws(
     () => db.prepare(`
@@ -184,6 +199,60 @@ try {
   )
 } finally {
   gapMigrationDb.close()
+}
+
+// Refuse to create the equipment-slot index when an existing database contains duplicate equipped items.
+const duplicateEquipmentDb = createDatabase()
+try {
+  duplicateEquipmentDb.exec(`
+    CREATE TABLE schema_migrations (
+      version TEXT PRIMARY KEY,
+      applied_at INTEGER NOT NULL
+    ) STRICT;
+  `)
+  for (const item of [
+    initialMigration,
+    accountsMigration,
+    gameplayMigration,
+    legacyAccountLinksMigration,
+    centerRuntimeConfigMigration,
+    itemTemplatesMigration,
+    inventoryWireFieldsMigration,
+  ]) {
+    item.up(duplicateEquipmentDb)
+    duplicateEquipmentDb.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(item.version, Date.now())
+  }
+  const now = Date.now()
+  const account = duplicateEquipmentDb.prepare(`
+    INSERT INTO account_users
+      (username, username_normalized, email, email_normalized, password_hash, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('duplicate_slot_user', 'duplicate_slot_user', 'duplicate_slot@example.test', 'duplicate_slot@example.test', 'test-hash', now, now)
+  const character = duplicateEquipmentDb.prepare(`
+    INSERT INTO game_characters (account_id, nickname, created_at, updated_at)
+    VALUES (?, ?, ?, ?)
+  `).run(account.lastInsertRowid, 'duplicate_slot_character', now, now)
+  const insertDuplicate = duplicateEquipmentDb.prepare(`
+    INSERT INTO game_inventory_items
+      (character_id, template_id, item_name, begin_at, count, bag_type, place, is_equipped)
+    VALUES (?, ?, ?, ?, 1, 0, 7, 1)
+  `)
+  insertDuplicate.run(character.lastInsertRowid, 801, 'duplicate-slot-a', now)
+  insertDuplicate.run(character.lastInsertRowid, 802, 'duplicate-slot-b', now)
+
+  assert.throws(
+    () => runMigrations(duplicateEquipmentDb),
+    /duplicate equipped items are resolved/,
+    'Migration must report existing duplicate equipment slots instead of discarding items',
+  )
+  assert.equal(migrationVersions(duplicateEquipmentDb).includes('0008_unique_equipment_slots'), false)
+  assert.equal(
+    duplicateEquipmentDb.prepare('SELECT COUNT(*) AS count FROM game_inventory_items WHERE character_id = ?').get(character.lastInsertRowid).count,
+    2,
+    'Failed equipment migration must preserve all existing inventory items',
+  )
+} finally {
+  duplicateEquipmentDb.close()
 }
 
 // Upgrade an existing v3 database without losing account or character rows.
