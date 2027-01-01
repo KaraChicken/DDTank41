@@ -63,6 +63,8 @@ function inspectSwf(relativePath) {
   let offset = frameHeaderOffset + 4
   const tagCounts = {}
   const symbolClasses = []
+  const exportedAssets = []
+  const definedSprites = []
   const doAbcNames = []
   let fileAttributes = null
 
@@ -79,6 +81,23 @@ function inspectSwf(relativePath) {
 
     tagCounts[code] = (tagCounts[code] || 0) + 1
     if (code === 69 && length >= 4) fileAttributes = swf[offset]
+    if (code === 39 && length >= 4) {
+      definedSprites.push(swf.readUInt16LE(offset))
+    }
+    if (code === 56 && length >= 2) {
+      let cursor = offset
+      const count = swf.readUInt16LE(cursor)
+      cursor += 2
+      for (let index = 0; index < count; index++) {
+        const characterId = swf.readUInt16LE(cursor)
+        cursor += 2
+        const end = swf.indexOf(0, cursor)
+        if (end < 0 || end >= offset + length) break
+        const name = swf.toString('utf8', cursor, end)
+        cursor = end + 1
+        exportedAssets.push({ characterId, name })
+      }
+    }
     if (code === 76 && length >= 2) {
       let cursor = offset
       const count = swf.readUInt16LE(cursor)
@@ -101,6 +120,25 @@ function inspectSwf(relativePath) {
 
     offset += length
     if (code === 0) break
+  }
+
+  if (relativePath === 'ui/spain/swf/inviteFriends.swf') {
+    const required = [
+      'inviteFriends.inviteFriendsMainBg',
+      'inviteFriends.inviteFriendsMainView.clip',
+      'inviteFriends.inviteFriendsMainView.fb',
+      'inviteFriendsMainView.rewardBntMc',
+      'inviteFriendsMainView.rewardBnt',
+      'inviteFriendsMainView.rewardBntOk',
+      'inviteFriendsMainView.okBnt',
+      'inviteFriendsMainView.okBnt2',
+    ]
+    const missing = required.filter((name) => !exportedAssets.some((asset) => asset.name === name))
+    if (missing.length) throw new Error('inviteFriends.swf missing exports: ' + missing.join(', '))
+    const rewardClip = exportedAssets.find((asset) => asset.name === 'inviteFriendsMainView.rewardBntMc')
+    if (!definedSprites.includes(rewardClip.characterId)) {
+      throw new Error('inviteFriendsMainView.rewardBntMc must be a DefineSprite/MovieClip.')
+    }
   }
 
   const documentClass = symbolClasses.find((symbol) => symbol.characterId === 0)?.className || null
@@ -127,6 +165,8 @@ function inspectSwf(relativePath) {
     documentClass,
     doAbcCount: tagCounts[82] || 0,
     doAbcNames: doAbcNames.filter(Boolean),
+    exportedAssets,
+    definedSprites,
     stringEvidence,
     tagCounts,
   }
@@ -141,6 +181,7 @@ const files = [
   'ui/vietnam/swf/login.swf',
   'ui/vietnam/swf/game.swf',
   'ui/vietnam/swf/room.swf',
+  'ui/spain/swf/inviteFriends.swf',
 ]
 
 const results = files.map((file) => inspectSwf(file))
