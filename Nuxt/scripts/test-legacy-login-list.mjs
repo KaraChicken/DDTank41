@@ -34,10 +34,10 @@ assert.match(xml, /LastDate="2026-12-31T12:00:00"/)
 
 const blankNickname = createLoginSelectListXml([{ ...rows[0], nickname: '' }], now)
 assert.equal(blankNickname, '<Result value="true" message="Success!" />')
-assert.doesNotMatch(blankNickname, /<Item\\b/)
+assert.doesNotMatch(blankNickname, /<Item\b/)
 assert.equal(
   createLoginSelectListXml([], now),
   '<Result value="false" message="Fail!" />',
 )
 
-console.log('PASS: legacy LoginSelectList XML numeric Sex values, escaping and failure envelope')
+console.log('PASS: legacy LoginSelectList XML Boolean Sex values, escaping and result envelopes')
