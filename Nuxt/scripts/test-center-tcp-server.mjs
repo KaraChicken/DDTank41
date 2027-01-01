@@ -25,6 +25,7 @@ const errors = []
 const { server, registry, players } = createCenterTcpServer({
   host: '127.0.0.1',
   port: 0,
+  handshakeTimeoutMs: 100,
   servers: [serverDefinition],
   credentials: [{ serverId: 4, serverName: 'Road-4', secret }],
   onClientError: error => errors.push(error.message),
@@ -98,6 +99,7 @@ let peer
 let duplicate
 let invalid
 let unauthenticated
+let idleUnauthenticated
 try {
   await new Promise((resolve, reject) => {
     server.once('listening', resolve)
@@ -105,6 +107,15 @@ try {
   })
   const address = server.address()
   assert.ok(address && typeof address !== 'string')
+
+  idleUnauthenticated = await connect(address.port)
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Idle unauthenticated Center peer was not closed.')), 1000)
+    idleUnauthenticated.once('close', () => {
+      clearTimeout(timeout)
+      resolve()
+    })
+  })
 
   peer = await connect(address.port)
   const ackPromise = waitForPacket(peer, CENTER_PEER_HANDSHAKE_ACK_CODE)
@@ -196,11 +207,13 @@ try {
   console.log('PASS: authenticated heartbeat updates Center load state')
   console.log('PASS: Center player login approval and online/offline presence queries')
   console.log('PASS: duplicate, tampered and unauthenticated peers are rejected')
+  console.log('PASS: idle unauthenticated peers are closed at the handshake deadline')
   console.log('PASS: disconnect resets registry state')
 } finally {
   peer?.destroy()
   duplicate?.destroy()
   invalid?.destroy()
   unauthenticated?.destroy()
+  idleUnauthenticated?.destroy()
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
 }
