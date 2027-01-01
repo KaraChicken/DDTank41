@@ -37,6 +37,16 @@ jobs:
           cache: npm
           cache-dependency-path: Nuxt/package-lock.json
       - run: npm ci
+      - name: Capture dependency vulnerability report
+        if: always()
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node --input-type=commonjs -e '
+            const fs = require("node:fs")
+            const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"))
+            const counts = report.metadata?.vulnerabilities ?? {}
+            console.log(JSON.stringify({ counts, advisories: Object.entries(report.vulnerabilities ?? {}).map(([name, item]) => ({ name, severity: item.severity, direct: item.isDirect, range: item.range, fixAvailable: item.fixAvailable, via: item.via.map(v => typeof v === "string" ? v : { name: v.name, title: v.title, url: v.url, range: v.range }) })) }, null, 2))
+          ' "$RUNNER_TEMP/npm-audit.json"
       - name: Start Nuxt test server
         env:
           NUXT_DB_PATH: ${{ runner.temp }}/ddtank-feature-test.sqlite
@@ -80,4 +90,11 @@ jobs:
         with:
           name: ruffle-swf-load-report
           path: Nuxt/test-results/ruffle-swf-load-report.json
+          if-no-files-found: warn
+      - name: Upload dependency vulnerability report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: ${{ runner.temp }}/npm-audit.json
           if-no-files-found: warn
