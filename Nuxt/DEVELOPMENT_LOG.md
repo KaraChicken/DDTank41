@@ -690,3 +690,10 @@
 - 舊端收到 CreateLogin 的 `0` 後，只把 `user` 與大寫 `key` 附加到 FlashUrl。Nuxt launch API 的臨時密碼簽章及大小寫轉換與舊入口一致。
 - 因舊網站一般登入入口沒有傳 `rid`、`enterCode`、`isGuest`，Nuxt 保持不傳這三欄是有原始 C# 呼叫端依據的相容決策，不是漏做。其他特殊 launcher 入口的參數需求仍待查。
 - 尚未取得舊部署的 FlashUrl appSettings 值，不能確認 config query 的實際來源；也尚未執行真實瀏覽器 SWF/TCP 登入。
+
+
+## 2027-01-01 — LoginSelectList Sex 欄位型別回歸修正
+
+- 原始 `FlashUtils.CreateUserLoginList(PlayerInfo)` 對 `Sex` 輸出整數；Node serializer 原先錯誤地輸出布林值。已改成直接輸出 SQLite 的數字欄位。
+- 新增 `test-legacy-login-list.mjs`，涵蓋 Sex=0/1、禁止 true/false、XML 特殊字元跳脫、成功／失敗 envelope、空暱稱、IsFirst 與日期格式。
+- 將新測試納入 `npm run test:migration`。CI 尚待最新 run 完成。
