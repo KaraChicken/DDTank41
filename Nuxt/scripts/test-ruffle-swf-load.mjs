@@ -100,7 +100,7 @@ try {
   assert.equal(homeResponse?.status(), 200, 'Nuxt home page should render successfully')
   await appPage.getByRole('heading', { name: /歡迎來到 DDTank II ver5\.1/ }).waitFor()
   await appPage.getByRole('button', { name: '快速註冊' }).click()
-  await appPage.locator('#legacy-register-username').fill('abc
+  await appPage.locator('#legacy-register-username').fill('abc$')
   await appPage.locator('#legacy-register-email').fill('ui-smoke@example.test')
   await appPage.locator('#legacy-register-password').fill('ValidPass123!')
   await appPage.locator('#legacy-register-confirm').fill('ValidPass123!')
