@@ -1,5 +1,9 @@
 # 原版 SWF 啟動與資源載入追查
 
+> **目前狀態校正（DDT-For-JS HEAD 37421a72，2027-01-01）**  
+> 本文件下方早期資產稽核段落保留調查當時的歷史數字，不再代表目前 tree。後續修正已將 `gameiii.swf`、`loading.swf`、`lottery.swf` 放到 `ui/spain/swf/`；`inviteFriends.swf` 亦已由 `Nuxt/scripts/build-invite-friends-swf.mjs` 程序化重建，現有檔案位於 `Source Flash/FlashSV1/ui/spain/swf/inviteFriends.swf`（11,254 bytes，blob `5404bf386719a1f27a36f57739e4b33677351409`）。產物具 8 個必要 ExportAssets，其中 `rewardBntMc` 是 MovieClip；它不是原版美術復原。  
+> 最新 inviteFriends 建置與 migration regression CI 已通過資產結構／匯出檢查，但仍未完成 Ruffle 中的畫面、按鈕互動及實際遊戲封包驗收。請以本段及 [MIGRATION_MAP.md](MIGRATION_MAP.md) 為目前狀態；下方較早的「4 個缺失／95 of 96」數字屬歷史快照。
+
 > 研究範圍：`Source Flash/FlashSV1` 與 `Source Flash/src`。本文件只記錄原版 SWF 的啟動、資源載入與 Ruffle 整合證據；不把遊戲內 UI 或遊戲邏輯移植到 Nuxt。
 
 ## 目前結論
