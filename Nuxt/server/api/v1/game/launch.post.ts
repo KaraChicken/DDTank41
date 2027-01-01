@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
-import { getRequestURL } from 'h3'
+import { getRequestURL, setResponseHeader } from 'h3'
 import { getAuthenticatedAccount } from '../../../utils/auth'
 
 interface GameSocketTarget {
@@ -44,6 +44,10 @@ function readSocketTargets(value: unknown): GameSocketTarget[] {
 }
 
 export default defineEventHandler(async (event) => {
+  // The response contains a short-lived game credential; never allow intermediary or browser caching.
+  setResponseHeader(event, 'Cache-Control', 'no-store, private, max-age=0')
+  setResponseHeader(event, 'Pragma', 'no-cache')
+
   const account = getAuthenticatedAccount(event)
   if (!account) {
     throw createError({ statusCode: 401, statusMessage: '請先登入會員帳號。' })
