@@ -697,3 +697,10 @@
 - 新增 `test-legacy-login-list.mjs`，涵蓋 Sex 0/1 對應 XML false/true、禁止輸出數字字串、XML 特殊字元跳脫、成功／失敗 envelope、空暱稱、IsFirst 與日期格式；已納入 `npm run test:migration`。
 - 後續沿 C# 資料讀取鏈追查，確認 `InitPlayerInfo` 將 SQL Sex 轉為 bool，`CreateUserLoginList` 將 bool 寫入 XAttribute。因此原 Node `player.sex === 1` 的布林輸出才是正確相容行為。
 - 中途嘗試的數字輸出已回復；未保留錯誤修改。
+
+
+## 2027-01-01 — SWF LoginSelectList HTTP integration regression
+
+- 擴充 `test-game-features.mjs`，使用實際 Nuxt test server、註冊帳號與 session cookie 呼叫原版 SWF 使用的 `/Request/LoginSelectList.ashx`。
+- 驗證同帳號登入 session 能取得 legacy XML Item、Sex 維持 C# bool 輸出；另一帳號 username 不得透過同一 session 列舉角色；未登入請求必須回傳失敗 envelope 且不洩漏 Item。
+- 此測試覆蓋真實 HTTP 路由、Request 子路徑 alias、SQLite 查詢與 session guard；仍不等同於 Ruffle 內部 URLLoader 的瀏覽器 Cookie 實測。
