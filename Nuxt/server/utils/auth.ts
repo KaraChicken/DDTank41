@@ -60,7 +60,7 @@ export function createAccountSession(event: H3Event, accountId: number): void {
 
   setCookie(event, SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: getRequestURL(event).protocol === 'https:',
+    secure: process.env.NODE_ENV === 'production' || getRequestURL(event).protocol === 'https:',
     sameSite: 'lax',
     path: '/',
     maxAge: SESSION_TTL_SECONDS,
