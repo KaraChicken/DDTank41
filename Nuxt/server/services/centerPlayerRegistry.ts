@@ -147,7 +147,7 @@ export class CenterPlayerRegistry {
   }
 
   private assertPlayerId(playerId: number): void {
-    if (!Number.isSafeInteger(playerId) || playerId <= 0) {
+    if (!Number.isSafeInteger(playerId) || playerId <= 0 || playerId > 2_147_483_647 {
       throw new RangeError('Center player IDs must be positive safe integers.')
     }
   }
