@@ -136,6 +136,56 @@ try {
   db.close()
 }
 
+// Refuse to start an older application against a database with unknown future migrations.
+const unknownMigrationDb = createDatabase()
+try {
+  unknownMigrationDb.exec(`
+    CREATE TABLE schema_migrations (
+      version TEXT PRIMARY KEY,
+      applied_at INTEGER NOT NULL
+    ) STRICT;
+  `)
+  unknownMigrationDb.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run('9999_future', Date.now())
+  assert.throws(
+    () => runMigrations(unknownMigrationDb),
+    /unsupported by this application/,
+    'Unknown future migrations must stop application startup',
+  )
+  assert.equal(
+    unknownMigrationDb.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'account_users'").get().count,
+    0,
+    'Unknown migration detection must happen before schema changes',
+  )
+} finally {
+  unknownMigrationDb.close()
+}
+
+// Refuse migration histories with gaps instead of applying older migrations after newer ones.
+const gapMigrationDb = createDatabase()
+try {
+  gapMigrationDb.exec(`
+    CREATE TABLE schema_migrations (
+      version TEXT PRIMARY KEY,
+      applied_at INTEGER NOT NULL
+    ) STRICT;
+  `)
+  const record = gapMigrationDb.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)')
+  record.run('0001_initial', Date.now())
+  record.run('0003_lobby_guild_inventory', Date.now())
+  assert.throws(
+    () => runMigrations(gapMigrationDb),
+    /not a contiguous prefix/,
+    'Migration gaps must stop startup before applying schema changes',
+  )
+  assert.equal(
+    gapMigrationDb.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'account_users'").get().count,
+    0,
+    'Migration gap detection must happen before schema changes',
+  )
+} finally {
+  gapMigrationDb.close()
+}
+
 // Upgrade an existing v3 database without losing account or character rows.
 const upgradeDb = createDatabase()
 try {
