@@ -252,3 +252,14 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - CI run `53093291223` 的 migration tests、Loading.swf method disassembly、Launcher.swf decompression/inspection 與 Nuxt production build 均成功。Ruffle 瀏覽器端載入、登入、大廳及戰鬥流程尚未驗證。
 
 本次結果更新並取代前述「85 個候選、4 個 unresolved」的舊資產統計。
+
+
+## 2027-01-01 — 登入／遊玩阻塞點重新核對
+
+- `Nuxt/nuxt.config.ts` 將 `gameLaunchEnabled` 預設為 `false`；`.env.example` 亦明確設定 `NUXT_GAME_LAUNCH_ENABLED=false`。因此未提供部署環境覆寫時，`/api/v1/game/launch` 會在建立臨時憑證前回傳 HTTP 503「遊戲入口尚未啟用」。這是目前程式可直接確認的啟動阻塞，不是 SWF/Ruffle 載入失敗。
+- 即使開啟開關，launch route 還要求 `NUXT_GAME_LOGIN_URL`、`NUXT_GAME_LOGIN_KEY`、`NUXT_GAME_CONFIG_URL`、`NUXT_GAME_SOCKET_PROXY_PUBLIC_URL`、`NUXT_GAME_SOCKET_PROXY_SECRET`、`NUXT_GAME_SOCKET_TARGETS` 全部有效；其中登入服務必須回傳 HTTP success 且 body 精確為 `0`，否則 route 回傳 502/503。範例檔目前使用 `legacy.example.invalid` 與佔位密鑰／位址，不能作為可用部署設定。
+- 不可為了讓按鈕看似可用而把預設開關改成 true，也不可把範例網域或佔位密鑰當成真實服務。必須先接上實際舊版 CreateLogin 服務、LoginKey、同源 config.xml 及可達的 WebSocket-to-TCP proxy／遊戲 TCP target。
+- `GameRuffle.vue` 將 `socketProxy` 放在 `player.ruffle().load({...})` 的 per-movie `URLLoadOptions` 中；已核對 Ruffle 官方 API，該選項確實支援，不能把它誤判為傳參位置錯誤。
+- `inviteFriends.swf` 交叉檢查：目前 `DDT-For-JS` tree 只有 `invite.swf`（37,846 bytes），沒有同名 `inviteFriends.swf`；`pnkl1999/DDTank41`、`MatheusPBC/DDTank-Settlers-of-Cucumber`、`thanvietduc1997/ddtank41`、`tohru48/DDT-6600` 等已查 tree 亦未找到該 basename，搜尋結果仍只有 XML 引用。`invite.swf` 與 `inviteFriends.swf` 不同名，不得直接替代。
+- 最新 commit `e56cffcb34d3f64eb0c01e6715526463681b2cc2` 的 CI run `53093577811`：npm ci、Nuxt test server 啟動、typecheck 與完整 migration regression、Loading SWF method disassembly、Launcher SWF ZWS/LZMA inspection 均已成功；查詢當下 Nuxt production build 仍在執行。此 CI 不包含真實舊登入服務、可用遊戲 TCP 主機或瀏覽器 Ruffle 端到端測試。
+
