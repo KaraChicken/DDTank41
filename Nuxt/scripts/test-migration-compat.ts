@@ -258,7 +258,7 @@ console.log('PASS: legacy CheckRegistration compressed response and CreatShortCu
 if (process.env.FEATURE_TEST_BASE_URL) {
   const loginList = await fetch(new URL('/LoginSelectList.ashx?username=missing-account', process.env.FEATURE_TEST_BASE_URL))
   assert.equal(loginList.status, 200)
-  assert.match(loginList.headers.get('content-type') || '', /^text\\/plain/)
+  assert.match(loginList.headers.get('content-type') || '', /^text\/plain/)
   assert.equal(await loginList.text(), '<Result value="false" message="Fail!" />', 'Return the legacy failure envelope for an account without a character.')
   console.log('PASS: live Nitro LoginSelectList.ashx compatibility route')
 }
