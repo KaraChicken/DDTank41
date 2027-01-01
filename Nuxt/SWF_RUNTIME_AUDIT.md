@@ -203,3 +203,10 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - 進一步追查 `Bussiness/PlayerBussiness.cs` 的 `InitPlayerInfo` 後，確認 SQL 的 `Sex` 欄位被轉型為 C# `bool`；`FlashUtils.CreateUserLoginList` 再將該 bool 寫入 XAttribute，因此 XML 正確輸出 `true/false`，不是數字 0/1。
 - 曾短暫改成數字輸出，但此改動不符合 C# 型別語義，已立即回復 `player.sex === 1` 的布林序列化；測試也改為明確斷言 `Sex="false"/"true"`。
 - 這次核對沒有保留錯誤的數字型別修正；最終結果以 C# reader cast、PlayerInfo 型別及 XAttribute 輸出三段證據為準。
+
+
+## LoginSelectList 空暱稱列的結果語義（2027-01-01）
+
+- 重新比對 `Tank.Request/LoginSelectList.ashx.cs`：只有 `GetUserLoginList` 回傳陣列長度為 0 時才保持失敗；只要資料列數大於 0，handler 即使因每筆 NickName 都是空字串而沒有加入任何 Item，仍會設定 `flag=true`、`message=Success!`。
+- Node serializer 已依此拆開「查無資料」與「有資料列但沒有可顯示角色」：零列回傳失敗 envelope；非零列但過濾後零 Item 回傳成功且 self-closing 的空 Result envelope。
+- 單元測試已覆蓋這兩種不同分支。這個差異會影響舊 SWF 對新建角色／空暱稱帳號的註冊流程判斷。
