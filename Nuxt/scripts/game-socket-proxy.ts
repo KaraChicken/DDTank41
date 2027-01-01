@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import net from 'node:net'
 import { WebSocket, WebSocketServer } from 'ws'
-import { parseGameSocketTargets } from '../server/utils/gameSocketTargets'
+import { parseGameSocketTargets } from '../server/utils/gameSocketTargets.ts'
 
 interface ResolvedTarget {
   host: string
