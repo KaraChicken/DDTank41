@@ -45,6 +45,7 @@ import {
   getLiveCenterServerList,
   parseCenterServerList,
 } from '../server/services/centerServerCatalog.ts'
+import { createLoginSelectListXml } from '../server/utils/legacyLoginList.ts'
 import {
   createCheckRegistrationPayload,
   createShortcutResponse,
@@ -195,6 +196,24 @@ const servers = parseCenterServerList(soapFixture)
 assert.equal(servers.length, 2, 'Parse both WCF ServerData rows.')
 assert.equal(createLegacyServerListXml(servers), '<Result value="true" message="Success!" total="21"><Item ID="3" Name="DD &amp; Tank" IP="127.0.0.1" Port="9500" State="2" MustLevel="10" LowestLevel="1" Online="21" Remark="" /></Result>', 'Match Tank.Request ServerList filtering, port offset, total and XML shape.')
 assert.equal(createLegacyServerListFailureXml(), '<Result value="false" message="Fail!" total="0" />')
+const loginListXml = createLoginSelectListXml([{
+  id: 17,
+  username: 'tank&user',
+  nickname: 'Nick <One>',
+  grade: 3,
+  sex: 1,
+  guild_name: 'Guild "A"',
+}], new Date(2027, 0, 1, 12, 34, 56))
+assert.equal(
+  loginListXml,
+  '<Result value="true" message="Success!"><Item ID="17" UserName="tank&amp;user" NickName="Nick &lt;One&gt;" Grade="3" Repute="0" Sex="true" WinCount="0" TotalCount="0" ConsortiaName="Guild &quot;A&quot;" Rename="false" IsVIP="false" VIPLevel="0" ConsortiaRename="false" EscapeCount="0" IsFirst="2" LastDate="2026-12-31T12:34:56" /></Result>',
+  'Match LoginSelectList XML attributes, XML escaping and SWF DateUtils date format.',
+)
+assert.equal(createLoginSelectListXml([]), '<Result value="false" message="Fail!" />')
+assert.equal(createLoginSelectListXml([{
+  id: 18, username: 'empty', nickname: '', grade: 1, sex: 0, guild_name: null,
+}]), '<Result value="false" message="Fail!" />')
+
 const registrationResponse = inflateSync(createCheckRegistrationPayload())
 assert.equal(registrationResponse.toString('utf8'), '<Result value="true" message="Registered!" status="1" />', 'Match CheckRegistration legacy zlib payload.')
 assert.equal(createShortcutResponse(), 'Not support right now', 'Match CreatShortCut legacy response.')
