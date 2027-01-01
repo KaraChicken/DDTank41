@@ -37,6 +37,20 @@ const lobby = await request('/api/v1/lobby', { cookie: owner.cookie })
 assert.equal(lobby.response.status, 200, 'Load authenticated lobby')
 assert.equal(lobby.data?.data?.character?.nickname, owner.username, 'Registration provisions a game character')
 
+// Exercise the exact legacy SWF URL and prove that its lookup is bound to the browser session.
+const loginList = await request(`/Request/LoginSelectList.ashx?username=${encodeURIComponent(owner.username)}`, { cookie: owner.cookie })
+assert.equal(loginList.response.status, 200)
+assert.match(loginList.raw.toString('utf8'), /<Result value="true"/, 'SWF Request path returns a successful legacy XML envelope')
+assert.match(loginList.raw.toString('utf8'), /<Item[^>]*NickName=/, 'SWF receives the authenticated account character')
+assert.match(loginList.raw.toString('utf8'), /Sex="(?:true|false)"/, 'Sex uses the legacy C# Boolean XML representation')
+
+const mismatchedLoginList = await request(`/Request/LoginSelectList.ashx?username=${encodeURIComponent(applicant.username)}`, { cookie: owner.cookie })
+assert.match(mismatchedLoginList.raw.toString('utf8'), /<Result value="false"/, 'Session cannot enumerate another account characters')
+assert.doesNotMatch(mismatchedLoginList.raw.toString('utf8'), /<Item\b/, 'Rejected account lookup contains no character data')
+
+const anonymousLoginList = await request(`/Request/LoginSelectList.ashx?username=${encodeURIComponent(owner.username)}`)
+assert.match(anonymousLoginList.raw.toString('utf8'), /<Result value="false"/, 'Anonymous SWF request cannot enumerate characters')
+
 const databasePath = process.env.NUXT_DB_PATH
 assert.ok(databasePath, 'NUXT_DB_PATH is required to seed test inventory')
 const db = new Database(databasePath)
