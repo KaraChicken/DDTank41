@@ -43,7 +43,7 @@ jobs:
               b"inviteFriendsMainView.okBnt",
               b"inviteFriendsMainView.okBnt2",
           ):
-              assert symbol + b"\\0" in b, f"missing export: {symbol!r}"
+              assert symbol + b"\0" in b, f"missing export: {symbol!r}"
           print(f"Validated {p}: {len(b)} bytes")
           PY
       - name: Commit rebuilt SWF
