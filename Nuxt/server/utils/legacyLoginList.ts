@@ -27,8 +27,9 @@ function formatLegacyDate(date: Date): string {
 }
 
 export function createLoginSelectListXml(rows: LoginListRow[], now = new Date()): string {
+  if (rows.length === 0) return '<Result value="false" message="Fail!" />'
+
   const players = rows.filter(row => row.nickname.length > 0)
-  if (players.length === 0) return '<Result value="false" message="Fail!" />'
 
   const lastDate = formatLegacyDate(new Date(now.getTime() - 24 * 60 * 60 * 1000))
   const items = players.map((player) => {
