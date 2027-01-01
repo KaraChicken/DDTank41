@@ -17,7 +17,7 @@ const sourceDirectory = resolve(repositoryRoot, 'Source Flash', 'FlashSV1')
 const destinationDirectory = resolve(scriptDirectory, '..', 'public', 'flash')
 
 if (!existsSync(join(sourceDirectory, 'Loading.swf'))) {
-  throw new Error(`Original Flash asset directory is missing or incomplete: ${sourceDirectory}`)
+  throw new Error('Original Flash asset directory is missing or incomplete: ' + sourceDirectory)
 }
 
 mkdirSync(dirname(destinationDirectory), { recursive: true })
@@ -92,14 +92,13 @@ function materializeReferencedUiSwfs() {
   const archivePath = join(destinationDirectory, 'ui', 'vietnam', 'xml', 'xml.png')
   const references = new Set()
   for (const entry of readUiXmlEntries(readFileSync(archivePath))) {
-    for (const match of entry.text.matchAll(/\\bsource\\s*=\\s*["']([^"']+\\.swf)["']/gi)) {
-      references.add(match[1].replaceAll('\\\\', '/').replace(/^\\/+/, ''))
+    for (const match of entry.text.matchAll(/\bsource\s*=\s*["']([^"']+\.swf)["']/gi)) {
+      references.add(match[1].replaceAll('\\', '/').replace(/^\/+/, ''))
     }
   }
 
-  const allSwfs = listSwfFiles(destinationDirectory)
   const byBasename = new Map()
-  for (const path of allSwfs) {
+  for (const path of listSwfFiles(destinationDirectory)) {
     const basename = path.split('/').pop().toLowerCase()
     const matches = byBasename.get(basename) || []
     matches.push(path)
@@ -157,4 +156,4 @@ function countFiles(directory) {
   }, 0)
 }
 
-console.log(`Copied ${countFiles(destinationDirectory)} original Flash assets to Nuxt/public/flash (runtime config.xml excluded).`)
+console.log('Copied ' + countFiles(destinationDirectory) + ' original Flash assets to Nuxt/public/flash (runtime config.xml excluded).')
