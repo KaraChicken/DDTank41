@@ -663,3 +663,12 @@
 - 已在 `server/routes/LoginSelectList.ashx.ts` 加入現有 Nuxt session 驗證，並要求查詢 username 與已登入帳號正規化後完全一致；未登入或帳號不符時仍回傳舊版 `Result value="false"` XML envelope，避免洩漏角色資料且維持 SWF 可解析格式。
 - 此變更不修改 SWF、不更動 XML 成功回應欄位，也不將 password 或 rnd 誤當成認證資料。
 - Commit：`314a15f7a277ad38ea3332f94b1d3655f0cc62d4`。Nuxt typecheck、完整 migration regression 與 Ruffle 瀏覽器端 cookie 傳遞尚待最新 CI／實機驗證；在確認 SWF 請求確實帶有同源 session cookie 前，不標記端到端登入完成。
+
+
+## 2027-01-01 — SWF Request base-path alignment
+
+- Compared the SWF's configured `REQUEST_PATH` (`/Request/`) with Nuxt's route filesystem. The first compatibility handler existed at `/LoginSelectList.ashx`, which does not match the legacy URL the SWF constructs.
+- Added `server/routes/Request/LoginSelectList.ashx.ts` as a thin re-export of the existing handler, exposing the exact `/Request/LoginSelectList.ashx` path without duplicating authentication, SQL, or XML behavior.
+- Updated `SWF_RUNTIME_AUDIT.md`: deployment config must point to the Nuxt same-origin `/DDTank41/Request/` (or the actual baseURL plus `/Request/`), not the source asset's localhost URL.
+- Commits: `37602f5c1fd284813d70d867002d1ba775e79edf` (route), `ebaed9e60e78d83bddb66e96c0dee3ad4368d9e9` (audit record).
+- Browser/Ruffle cookie propagation and CI validation remain unverified; do not mark the login chain complete.
