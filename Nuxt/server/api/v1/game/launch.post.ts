@@ -20,6 +20,9 @@ export default defineEventHandler(async (event) => {
   if (!config.gameLoginUrl || !config.gameLoginKey || !config.gameConfigUrl || !config.gameSocketProxyPublicUrl || !config.gameSocketProxySecret || !config.gameSocketTargets) {
     throw createError({ statusCode: 503, statusMessage: '遊戲登入服務尚未完成設定，會員登入功能不受影響。' })
   }
+  if (Buffer.byteLength(config.gameSocketProxySecret, 'utf8') < 32) {
+    throw createError({ statusCode: 503, statusMessage: '遊戲連線代理密鑰至少需要 32 個 UTF-8 位元組。' })
+  }
 
   let targets: GameSocketTarget[]
   try {
