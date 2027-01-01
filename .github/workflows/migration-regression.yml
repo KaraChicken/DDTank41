@@ -33,13 +33,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22.12"
+          node-version: "22.22.3"
           cache: npm
           cache-dependency-path: Nuxt/package-lock.json
       - name: Resolve patched dependency versions
         run: |
           npm install --package-lock-only --ignore-scripts
-          npm audit fix --package-lock-only
+          npm audit fix
       - run: npm ci
       - name: Capture dependency vulnerability report
         if: always()
