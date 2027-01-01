@@ -1,3 +1,4 @@
+import { readObjectBody } from '../../../utils/requestBody'
 import { createAccountSession, hashPassword } from '../../../utils/auth'
 import { getDatabase } from '../../../db/connection'
 
@@ -9,7 +10,7 @@ interface RegisterBody {
 }
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody<RegisterBody>(event)
+  const body = await readObjectBody<RegisterBody>(event, '註冊資料格式無效。')
   const username = typeof body.username === 'string' ? body.username.trim() : ''
   const email = typeof body.email === 'string' ? body.email.trim() : ''
   const password = typeof body.password === 'string' ? body.password : ''
