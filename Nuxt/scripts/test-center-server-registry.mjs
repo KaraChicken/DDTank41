@@ -130,6 +130,12 @@ try {
     /invalid online player count/,
     'Reject invalid Node Center catalog data',
   )
+  catalogPayload = [validCatalogServer, validCatalogServer]
+  await assert.rejects(
+    () => getNodeCenterServerList(`http://127.0.0.1:${address.port}/servers`),
+    /duplicate server ID/,
+    'Reject duplicate Center server IDs',
+  )
 } finally {
   await new Promise((resolve, reject) => catalogServer.close(error => error ? reject(error) : resolve()))
 }
