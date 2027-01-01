@@ -186,3 +186,12 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - 原始 `CreateLogin.aspx.cs` 會將解密出的帳號與密碼都 Trim 並 ToLower，再呼叫 `PlayerManager.Add`；Nuxt 目前以小寫 temporaryPassword 產生 MD5 憑證，並將 Ruffle 的 key 轉大寫。這兩處大小寫轉換的端到端相容性仍須以實際 SWF TCP LOGIN 流程驗證，不能只由 CreateLogin 回應 0 推論成功。
 - `rid`、`enterCode`、`isGuest`：Loading.swf 確實讀取這三個 Flash parameters，但目前 repo 中尚未找到可靠的 launch 值來源或預設語義；維持不傳假值，待追出原始啟動頁／呼叫端。
 - 參考：Ruffle URLLoadOptions / credentialAllowList： https://ruffle.rs/js-docs/master/interfaces/Config.URLLoadOptions.html；MDN Fetch credentials：https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#including_credentials
+
+
+## 舊版 LoginGame.aspx 啟動參數對照（2027-01-01）
+
+- 找到舊版網站入口 `Tank.Flash/LoginGame.aspx.cs`。它先從 Session 取得 username/password，呼叫 `LoadingManager.Login` 驗證；成功後以 `Guid.NewGuid().ToString()` 產生臨時密碼。
+- 舊端以 `MD5(name + password + time + LoginKey)` 產生簽章，呼叫 CreateLogin；收到字串 `0` 後，回傳 `FlashUrl + "?user=" + name + "&key=" + password.ToUpper()`。
+- 這與 Nuxt `launch.post.ts` 的橋接順序一致：產生 GUID 臨時密碼、小寫密碼參與 MD5、CreateLogin 回應必須為 `0`、傳給 SWF 的 key 轉大寫。此處已由原始 C# 網站入口確認，不再只是格式推論。
+- 舊版 `LoginGame.aspx.cs` 明確附加的 Flash query parameters 只有 `user` 與 `key`；沒有附加 `rid`、`enterCode`、`isGuest`。Loading.swf 讀取這三個欄位不代表它們是一般登入必要值；目前 Nuxt 不傳這三欄，反而符合舊網站入口已知行為。其他特殊入口是否會設定它們仍未知。
+- 舊版 FlashUrl 的實際 appSettings 值未由此程式碼檔證實；因此 config 是否由 FlashUrl 自帶 query、或 SWF 自行解析預設值，仍需查部署設定。
