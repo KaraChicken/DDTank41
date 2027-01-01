@@ -52,7 +52,7 @@ function loadRuffleScript(): Promise<void> {
   if (window.RufflePlayer) return Promise.resolve()
   if (ruffleScriptPromise) return ruffleScriptPromise
 
-  ruffleScriptPromise = new Promise((resolve, reject) => {
+  const pending: Promise<void> = new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = 'https://unpkg.com/@ruffle-rs/ruffle@0.8.0'
     script.async = true
@@ -75,7 +75,8 @@ function loadRuffleScript(): Promise<void> {
     throw error
   })
 
-  return ruffleScriptPromise
+  ruffleScriptPromise = pending
+  return pending
 }
 
 onMounted(async () => {
