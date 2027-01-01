@@ -24,7 +24,10 @@ queue.enqueue(() => {
 queue.enqueue(() => executed.push('last'))
 
 assert.equal(queue.pendingCount, 3)
-assert.equal(queue.drain(error => errors.push(error.message)), 3)
+assert.equal(queue.drain((error) => {
+  errors.push(error.message)
+  throw new Error('diagnostic callback failure')
+}), 3, 'A throwing error reporter must not abort the current action batch')
 assert.deepEqual(executed, ['first', 'throws', 'last'], 'A failing action must not abort the current batch.')
 assert.deepEqual(errors, ['action failure'])
 assert.equal(queue.pendingCount, 1, 'Actions enqueued during drain are deferred to the next batch.')
