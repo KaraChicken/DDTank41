@@ -33,7 +33,7 @@ assert.match(xml, /IsFirst="2"/)
 assert.match(xml, /LastDate="2026-12-31T12:00:00"/)
 
 const blankNickname = createLoginSelectListXml([{ ...rows[0], nickname: '' }], now)
-assert.equal(blankNickname, '<Result value="true" message="Success!"></Result>')
+assert.equal(blankNickname, '<Result value="true" message="Success!" />')
 assert.doesNotMatch(blankNickname, /<Item\\b/)
 assert.equal(
   createLoginSelectListXml([], now),
