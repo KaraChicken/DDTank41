@@ -25,7 +25,7 @@ concurrency:
 jobs:
   regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: Nuxt
@@ -66,3 +66,18 @@ jobs:
         run: python3 scripts/audit-swf-loader-flow.py Launcher.swf
       - name: Build Nuxt application
         run: npm run build
+      - name: Install headless browser for Ruffle load tests
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Load every unique Flash SWF in Ruffle
+        env:
+          RUFFLE_FILE_TIMEOUT_MS: 15000
+        run: node scripts/test-ruffle-swf-load.mjs
+      - name: Upload Ruffle load test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ruffle-swf-load-report
+          path: Nuxt/test-results/ruffle-swf-load-report.json
+          if-no-files-found: warn
