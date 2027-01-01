@@ -1,10 +1,12 @@
 name: Migration regression suite
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [DDT-For-JS]
     paths:
       - "Nuxt/**"
+      - "Source Flash/FlashSV1/**"
       - ".github/workflows/migration-regression.yml"
   push:
     branches: [DDT-For-JS]
