@@ -54,6 +54,7 @@ const CENTER_DUPLICATE_LOGIN_MESSAGE = 'Tài khoản của bạn đã đăng nh�
 export interface CenterTcpServerOptions {
   host: string
   port: number
+  handshakeTimeoutMs?: number
   servers: readonly CenterServerDefinition[]
   credentials: readonly CenterPeerCredential[]
   aasState?: boolean
@@ -181,6 +182,10 @@ export function createCenterTcpServer(options: CenterTcpServerOptions): {
   reloadServerList: () => boolean
 } {
   assertCredentialCatalog(options.servers, options.credentials)
+  const handshakeTimeoutMs = options.handshakeTimeoutMs ?? 10_000
+  if (!Number.isSafeInteger(handshakeTimeoutMs) || handshakeTimeoutMs < 1) {
+    throw new RangeError('Center peer handshake timeout must be a positive safe integer.')
+  }
   const authenticator = createCenterPeerAuthenticator(options.credentials)
   const credentialsById = new Map(options.credentials.map(credential => [credential.serverId, credential]))
   const registry = new CenterServerRegistry(options.servers)
@@ -191,6 +196,7 @@ export function createCenterTcpServer(options: CenterTcpServerOptions): {
   let dailyAwardState = options.dailyAwardState ?? true
   let registrationCount = 0
   const authenticatedPeers = new Map<Socket, number>()
+  const handshakeTimers = new Map<Socket, ReturnType<typeof setTimeout>>()
   const sessionsByServerId = new Map<number, GameTcpSession>()
   const macroDropSyncPending = new Set<number>()
 
@@ -539,6 +545,9 @@ export function createCenterTcpServer(options: CenterTcpServerOptions): {
         }
 
         authenticatedPeers.set(socket, identity.serverId)
+        const handshakeTimer = handshakeTimers.get(socket)
+        if (handshakeTimer) clearTimeout(handshakeTimer)
+        handshakeTimers.delete(socket)
         sessionsByServerId.set(identity.serverId, session)
         const credential = credentialsById.get(identity.serverId)!
         const acknowledgement = {
@@ -609,6 +618,27 @@ export function createCenterTcpServer(options: CenterTcpServerOptions): {
       // ownership have been migrated and verified independently.
       socket.destroy()
     },
+  })
+
+  // A peer must authenticate promptly; otherwise idle sockets could consume
+  // resources indefinitely before sending the HMAC handshake.
+  server.on('connection', (socket) => {
+    const timer = setTimeout(() => {
+      if (authenticatedPeers.has(socket)) return
+      handshakeTimers.delete(socket)
+      try {
+        options.onClientError?.(new Error('Center peer handshake timed out.'), socket)
+      } catch {
+        // A diagnostic callback must not prevent the unauthenticated socket from closing.
+      }
+      socket.destroy()
+    }, handshakeTimeoutMs)
+    timer.unref()
+    handshakeTimers.set(socket, timer)
+    socket.once('close', () => {
+      clearTimeout(timer)
+      handshakeTimers.delete(socket)
+    })
   })
 
   return {
