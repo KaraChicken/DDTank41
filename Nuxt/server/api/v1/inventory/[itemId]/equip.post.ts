@@ -1,3 +1,4 @@
+import { readObjectBody } from '../../../../utils/requestBody'
 import { getAuthenticatedAccount } from '../../../../utils/auth'
 import { getDatabase } from '../../../../db/connection'
 import { requireCharacterId } from '../../../../repositories/gameplayRepository'
@@ -70,7 +71,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '道具編號無效。' })
   }
 
-  const body = await readBody<EquipBody>(event)
+  const body = await readObjectBody<EquipBody>(event, '裝備資料格式無效。')
   if (typeof body.equipped !== 'boolean') {
     throw createError({ statusCode: 400, statusMessage: '裝備狀態無效。' })
   }
