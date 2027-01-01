@@ -711,3 +711,14 @@
 - 依原始 C# handler 的控制流程確認：SQL 結果 0 列才回傳失敗；若結果有列但所有 NickName 都是空字串，雖然不輸出 Item，仍設定 Result value=true。
 - Node serializer 已修正為區分零列與空暱稱列，並比照 XElement 輸出空成功 Result 的 self-closing XML。
 - 單元測試補上「空暱稱列成功但沒有 Item」及「零列失敗」兩個不同案例。
+
+
+## 2027-01-01 — inviteFriends.swf 資源型別修正與 CI 驗證
+
+- 重新逐項核對 `ui/vietnam/xml/inviteFriends.xml`、`InviteFriendsMainView.as`、`InviteFriendItem.as`。XML 的 `source` 指向 `ui/spain/swf/inviteFriends.swf)；背景使用 `resourceLink`，按鈕使用 `backStyle`，而 `rewardBntMc` 由 AS3 以 `MovieClip` 型別取得，不能只匯出 Bitmap。
+- 修正 SWF 產生器：匯出 XML/AS3 需要的 7 個 Bitmap 資源，另建立真正的 `DefineSprite` MovieClip（內含獎勵按鈕圖像）並匯出為 `inviteFriendsMainView.rewardBntMc`。這些是重建用的簡易程序生成圖像，不是找回的原版美術素材。
+- 擴充 `Nuxt/scripts/audit-swf-binaries.mjs)：解析 `ExportAssets` 與 `DefineSprite`，檢查 8 個必要資源名稱存在，並確認 `rewardBntMc` 對應的匯出 ID 確實是 MovieClip。
+- 區分兩個模組：`invite.swf` 對應一般房間邀請 UI（好友／公會成員／大廳玩家／最近聯絡人清單，並向遊戲房間發送邀請）；`inviteFriends.swf` 對應邀請碼、Facebook 分享、邀請人數及推薦獎勵。兩者不可互相改名替代。現有 `invite.swf` 在 Spain/Vietnam 路徑的 blob SHA 相同。
+- SWF 產生工作流程成功：run `53097085790`。Migration regression suite 成功：run `53097211687`，包含 Nuxt dev 啟動、完整 migration tests、Flash asset audit、SWF binary audit、舊 Loading/Launcher 檢查及 Nuxt build。
+- 已以二進位解析再次核對產物：FWS v10、宣告長度與實際長度均為 11,254 bytes、8 個 ExportAssets、`rewardBntMc` 的匯出 ID 9 存在於 DefineSprite。
+- 尚未在 Ruffle 中實際載入並驗證 UI 顯示、按鈕互動與遊戲封包流程；因此目前狀態是「資源結構與 CI 驗證通過」，不是「Ruffle／遊戲內功能驗收完成」。
