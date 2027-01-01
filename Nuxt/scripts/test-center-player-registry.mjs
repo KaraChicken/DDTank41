@@ -54,6 +54,7 @@ assert.equal(registry.getPlayer(202), null)
 assert.equal(registry.getPlayer(201)?.state, CENTER_PLAYER_NOT_LOGIN)
 
 assert.throws(() => registry.createPlayer({ ...input, id: 0 }), RangeError)
+assert.throws(() => registry.createPlayer({ ...input, id: 2_147_483_648 }), RangeError)
 assert.throws(() => registry.expireUnloggedPlayers(-1), RangeError)
 
 console.log('PASS: Center player login state transitions and duplicate-login kick routing')
