@@ -38,13 +38,32 @@ jobs:
               b"inviteFriends.inviteFriendsMainBg",
               b"inviteFriends.inviteFriendsMainView.clip",
               b"inviteFriends.inviteFriendsMainView.fb",
+              b"inviteFriendsMainView.rewardBntMc",
               b"inviteFriendsMainView.rewardBnt",
               b"inviteFriendsMainView.rewardBntOk",
               b"inviteFriendsMainView.okBnt",
               b"inviteFriendsMainView.okBnt2",
           ):
               assert symbol + b"\0" in b, f"missing export: {symbol!r}"
-          print(f"Validated {p}: {len(b)} bytes")
+          # Parse the root timeline and require a real DefineSprite for the
+          # symbol cast to MovieClip by InviteFriendItem.as.
+          nbits = b[8] >> 3
+          pos = 8 + (5 + 4 * nbits + 7) // 8 + 4
+          found_sprite = False
+          while pos + 2 <= len(b):
+              header = struct.unpack_from("<H", b, pos)[0]
+              pos += 2
+              code, size = header >> 6, header & 63
+              if size == 63:
+                  size = struct.unpack_from("<I", b, pos)[0]
+                  pos += 4
+              if code == 39:
+                  found_sprite = True
+              if code == 0:
+                  break
+              pos += size
+          assert found_sprite, "rewardBntMc MovieClip (DefineSprite) missing"
+          print(f"Validated {p}: {len(b)} bytes; MovieClip symbol present")
           PY
       - name: Commit rebuilt SWF
         run: |
