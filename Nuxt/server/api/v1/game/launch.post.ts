@@ -53,13 +53,14 @@ export default defineEventHandler(async (event) => {
 
   loginUrl.searchParams.set('content', content)
   let response: Response
+  let responseText: string
   try {
     response = await fetch(loginUrl, { signal: AbortSignal.timeout(10000) })
+    responseText = (await response.text()).trim()
   } catch {
     throw createError({ statusCode: 502, statusMessage: '目前無法連線至遊戲登入服務。' })
   }
 
-  const responseText = (await response.text()).trim()
   if (!response.ok || responseText !== '0') {
     throw createError({ statusCode: 502, statusMessage: '遊戲服務未能建立臨時登入憑證。' })
   }
