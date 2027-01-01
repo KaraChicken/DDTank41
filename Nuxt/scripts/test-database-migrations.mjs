@@ -289,6 +289,7 @@ try {
     '0005_center_runtime_config',
     '0006_item_templates',
     '0007_inventory_wire_fields',
+    '0008_unique_equipment_slots',
   ])
   assert.equal(
     upgradeDb.prepare('SELECT username FROM account_users WHERE id = ?').get(existingAccount.lastInsertRowid).username,
@@ -430,6 +431,7 @@ try {
     '0005_center_runtime_config',
     '0006_item_templates',
     '0007_inventory_wire_fields',
+    '0008_unique_equipment_slots',
   ])
   assert.deepEqual(rollbackDb.pragma('foreign_key_check'), [])
 } finally {
