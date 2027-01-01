@@ -97,6 +97,9 @@ insertTemplate.run(701, '測試裝備', 1, 1, 1, 0, 1, 0, now, now)
 insertTemplate.run(702, '不可裝備道具', 10, 0, 1, 0, 99, 0, now, now)
 insertTemplate.run(703, '高等級裝備', 2, 1, 2, 0, 1, 0, now, now)
 insertTemplate.run(704, '過期裝備', 3, 1, 1, 0, 1, 0, now, now)
+insertTemplate.run(705, '戒指一', 8, 1, 1, 0, 1, 1, now, now)
+insertTemplate.run(706, '戒指二', 8, 1, 1, 0, 1, 1, now, now)
+insertTemplate.run(707, '戒指三', 8, 1, 1, 0, 1, 1, now, now)
 const insertItem = db.prepare(`INSERT INTO game_inventory_items
   (character_id, template_id, item_name, category_id, slot_id, bag_type, count, place, begin_at, valid_days, is_used)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -104,11 +107,14 @@ insertItem.run(ownerId, 701, '測試裝備', 1, 1, 0, 1, 31, now, 0, 0)
 insertItem.run(ownerId, 702, '不可裝備道具', 10, 10, 0, 1, 32, now, 0, 0)
 insertItem.run(ownerId, 703, '高等級裝備', 2, 2, 0, 1, 33, now, 0, 0)
 insertItem.run(ownerId, 704, '過期裝備', 3, 3, 0, 1, 34, now - 2 * 24 * 60 * 60 * 1000, 1, 1)
+insertItem.run(ownerId, 705, '戒指一', 8, 8, 0, 1, 35, now, 0, 0)
+insertItem.run(ownerId, 706, '戒指二', 8, 8, 0, 1, 36, now, 0, 0)
+insertItem.run(ownerId, 707, '戒指三', 8, 8, 0, 1, 37, now, 0, 0)
 db.close()
 
 const inventory = await request('/api/v1/inventory', { cookie: owner.cookie })
 assert.equal(inventory.response.status, 200)
-assert.equal(inventory.data?.data?.items?.length, 4, 'Load owned inventory')
+assert.equal(inventory.data?.data?.items?.length, 7, 'Load owned inventory and ring-slot fixtures')
 const itemId = inventory.data.data.items.find(item => item.template_id === 701).id
 const equip = await request(`/api/v1/inventory/${itemId}/equip`, { method: 'POST', body: { equipped: true }, cookie: owner.cookie })
 assert.equal(equip.response.status, 200, `Equip an owned item: ${JSON.stringify(equip.data)}`)
@@ -139,6 +145,29 @@ for (const [templateId, expectedMessage] of [[702, 'non-equip'], [703, 'level'],
   })
   assert.equal(blocked.response.status, 409, `Reject invalid equipment: ${expectedMessage}`)
 }
+
+// Both legacy ring slots may be filled, but a third ring must never overwrite either slot.
+for (const [templateId, expectedPlace] of [[705, 7], [706, 8]]) {
+  const ring = inventory.data.data.items.find(item => item.template_id === templateId)
+  const equippedRing = await request(`/api/v1/inventory/${ring.id}/equip`, {
+    method: 'POST', body: { equipped: true }, cookie: owner.cookie,
+  })
+  assert.equal(equippedRing.response.status, 200)
+  assert.equal(equippedRing.data?.data?.place, expectedPlace)
+}
+const thirdRing = inventory.data.data.items.find(item => item.template_id === 707)
+const rejectedThirdRing = await request(`/api/v1/inventory/${thirdRing.id}/equip`, {
+  method: 'POST', body: { equipped: true }, cookie: owner.cookie,
+})
+assert.equal(rejectedThirdRing.response.status, 409, 'Reject a third ring when both ring slots are occupied')
+const ringDb = new Database(databasePath)
+const ringSlots = ringDb.prepare('SELECT template_id, place, is_equipped FROM game_inventory_items WHERE template_id BETWEEN 705 AND 707 ORDER BY template_id').all()
+ringDb.close()
+assert.deepEqual(ringSlots, [
+  { template_id: 705, place: 7, is_equipped: 1 },
+  { template_id: 706, place: 8, is_equipped: 1 },
+  { template_id: 707, place: 37, is_equipped: 0 },
+], 'Ring slot exhaustion must preserve both equipped rings and the third item in the bag')
 
 const created = await request('/api/v1/guilds', { method: 'POST', body: { name: `G${suffix.slice(-5)}`, description: 'Feature test guild', openApply: false }, cookie: owner.cookie })
 assert.equal(created.response.status, 200, `Create guild: ${JSON.stringify(created.data)}`)
