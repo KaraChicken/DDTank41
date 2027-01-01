@@ -3,12 +3,7 @@ import { createServer, type IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import net from 'node:net'
 import { WebSocket, WebSocketServer } from 'ws'
-
-interface SocketTarget {
-  id: string
-  host: string
-  port: number
-}
+import { parseGameSocketTargets } from '../server/utils/gameSocketTargets'
 
 interface ResolvedTarget {
   host: string
@@ -34,35 +29,12 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('NUXT_GAME_SOCKET_PORT must be a valid TCP port.')
 }
 
-let parsedTargets: unknown
-try {
-  parsedTargets = JSON.parse(rawTargets)
-} catch {
-  throw new Error('NUXT_GAME_SOCKET_TARGETS must be a JSON array.')
-}
-
-if (!Array.isArray(parsedTargets) || parsedTargets.length === 0) {
-  throw new Error('NUXT_GAME_SOCKET_TARGETS must contain at least one server.')
-}
-
-const targets = new Map<string, ResolvedTarget>()
-for (const rawTarget of parsedTargets as unknown[]) {
-  const target = rawTarget as Partial<SocketTarget> | null
-  if (
-    !target
-    || typeof target.id !== 'string'
-    || !/^[A-Za-z0-9_-]{1,64}$/.test(target.id)
-    || targets.has(target.id)
-    || typeof target.host !== 'string'
-    || !/^[A-Za-z0-9.:-]+$/.test(target.host)
-    || !Number.isInteger(target.port)
-    || (target.port as number) < 1
-    || (target.port as number) > 65535
-  ) {
-    throw new Error('Each socket target must have a unique id, a valid host and a valid port.')
-  }
-  targets.set(target.id, { host: target.host, port: target.port as number })
-}
+const targets = new Map<string, ResolvedTarget>(
+  parseGameSocketTargets(rawTargets).map(target => [
+    target.id,
+    { host: target.host, port: target.port },
+  ]),
+)
 
 function rejectUpgrade(socket: Duplex, status: number, message: string): void {
   socket.write(`HTTP/1.1 ${status} ${message}\r\nConnection: close\r\n\r\n`)
