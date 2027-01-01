@@ -17,6 +17,25 @@ export function runMigrations(db: Database.Database): void {
     ) STRICT;
   `)
 
+  const appliedVersions = new Set(
+    (db.prepare('SELECT version FROM schema_migrations').all() as Array<{ version: string }>)
+      .map(row => row.version),
+  )
+  const knownVersions = new Set(migrations.map(item => item.version))
+  const unknownVersions = [...appliedVersions].filter(version => !knownVersions.has(version))
+  if (unknownVersions.length > 0) {
+    throw new Error(`Database contains migration versions unsupported by this application: ${unknownVersions.join(', ')}.`)
+  }
+
+  let foundPendingMigration = false
+  for (const item of migrations) {
+    if (!appliedVersions.has(item.version)) {
+      foundPendingMigration = true
+    } else if (foundPendingMigration) {
+      throw new Error('Database migration history is not a contiguous prefix; refusing to apply migrations out of order.')
+    }
+  }
+
   const hasMigration = db.prepare(
     'SELECT 1 FROM schema_migrations WHERE version = ?',
   )
