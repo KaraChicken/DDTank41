@@ -7,9 +7,10 @@ const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
 async function request(path, { method = 'GET', body, cookie } = {}) {
   const headers = {}
-  if (body) headers['content-type'] = 'application/json'
+  const hasBody = body !== undefined
+  if (hasBody) headers['content-type'] = 'application/json'
   if (cookie) headers.cookie = cookie
-  const response = await fetch(new URL(path, baseUrl), { method, headers, body: body ? JSON.stringify(body) : undefined })
+  const response = await fetch(new URL(path, baseUrl), { method, headers, body: hasBody ? JSON.stringify(body) : undefined })
   const raw = Buffer.from(await response.arrayBuffer())
   let data
   try { data = raw.length ? JSON.parse(raw.toString('utf8')) : null } catch { data = raw }
@@ -30,6 +31,11 @@ async function register(label) {
   assert.equal(result.response.status, 200, `Register ${label}: ${JSON.stringify(result.data)}`)
   return { username, cookie: cookieFrom(result) }
 }
+
+const nullRegistration = await request('/api/v1/auth/register', { method: 'POST', body: null })
+assert.equal(nullRegistration.response.status, 400, 'Reject a null registration body')
+const nullLogin = await request('/api/v1/auth/login', { method: 'POST', body: null })
+assert.equal(nullLogin.response.status, 400, 'Reject a null login body')
 
 const owner = await register('owner')
 const applicant = await register('member')
@@ -116,6 +122,8 @@ const inventory = await request('/api/v1/inventory', { cookie: owner.cookie })
 assert.equal(inventory.response.status, 200)
 assert.equal(inventory.data?.data?.items?.length, 7, 'Load owned inventory and ring-slot fixtures')
 const itemId = inventory.data.data.items.find(item => item.template_id === 701).id
+const nullEquip = await request(`/api/v1/inventory/${itemId}/equip`, { method: 'POST', body: null, cookie: owner.cookie })
+assert.equal(nullEquip.response.status, 400, 'Reject a null equipment body')
 const equip = await request(`/api/v1/inventory/${itemId}/equip`, { method: 'POST', body: { equipped: true }, cookie: owner.cookie })
 assert.equal(equip.response.status, 200, `Equip an owned item: ${JSON.stringify(equip.data)}`)
 assert.equal(equip.data?.data?.equipped, true)
@@ -169,6 +177,8 @@ assert.deepEqual(ringSlots, [
   { template_id: 707, place: 37, is_equipped: 0 },
 ], 'Ring slot exhaustion must preserve both equipped rings and the third item in the bag')
 
+const nullGuild = await request('/api/v1/guilds', { method: 'POST', body: null, cookie: owner.cookie })
+assert.equal(nullGuild.response.status, 400, 'Reject a null guild-creation body')
 const created = await request('/api/v1/guilds', { method: 'POST', body: { name: `G${suffix.slice(-5)}`, description: 'Feature test guild', openApply: false }, cookie: owner.cookie })
 assert.equal(created.response.status, 200, `Create guild: ${JSON.stringify(created.data)}`)
 const guildId = created.data.data.guild.id
@@ -179,6 +189,8 @@ assert.equal(application.data.data.state, 'pending', 'Closed guilds create appli
 const applications = await request(`/api/v1/guilds/${guildId}/applications`, { cookie: owner.cookie })
 assert.equal(applications.data.data.applications.length, 1, 'Guild owner can inspect applications')
 const applicantId = (await request('/api/v1/lobby', { cookie: applicant.cookie })).data.data.character.id
+const nullReview = await request(`/api/v1/guilds/${guildId}/applications/${applicantId}/review`, { method: 'POST', body: null, cookie: owner.cookie })
+assert.equal(nullReview.response.status, 400, 'Reject a null application-review body')
 const review = await request(`/api/v1/guilds/${guildId}/applications/${applicantId}/review`, { method: 'POST', body: { approve: true }, cookie: owner.cookie })
 assert.equal(review.response.status, 200, 'Guild owner can approve an application')
 const members = await request(`/api/v1/guilds/${guildId}/members`, { cookie: applicant.cookie })
