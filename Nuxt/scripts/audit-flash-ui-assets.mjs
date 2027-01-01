@@ -189,6 +189,8 @@ const report = {
   exactPathMatches: references.length - missing.length,
   exactPathMissing: missing.length,
   candidateVietnamAssetMatches: missing.filter((reference) => reference.candidatePath).length,
+  runtimeResolvableReferences: references.filter((reference) => reference.exists || reference.candidatePath).length,
+  runtimeUnresolvedReferences: missing.filter((reference) => !reference.candidatePath).length,
   unresolved: missing.filter((reference) => !reference.candidatePath).length,
   startupModuleCount: startupModules.length,
   startupModules,
@@ -199,6 +201,6 @@ const report = {
 
 console.log(JSON.stringify(report, null, 2))
 
-if (process.argv.includes('--strict') && missing.length > 0) {
+if (process.argv.includes('--strict') && report.runtimeUnresolvedReferences > 0) {
   process.exitCode = 1
 }
