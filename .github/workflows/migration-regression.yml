@@ -36,6 +36,10 @@ jobs:
           node-version: "22.12"
           cache: npm
           cache-dependency-path: Nuxt/package-lock.json
+      - name: Resolve patched dependency versions
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          npm audit fix --package-lock-only
       - run: npm ci
       - name: Capture dependency vulnerability report
         if: always()
@@ -97,4 +101,11 @@ jobs:
         with:
           name: npm-audit-report
           path: ${{ runner.temp }}/npm-audit.json
+          if-no-files-found: warn
+      - name: Upload resolved package lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-package-lock
+          path: Nuxt/package-lock.json
           if-no-files-found: warn
