@@ -166,3 +166,11 @@ Nuxt 目前只有 CreateLogin bridge 與 `ServerList.ashx.ts`，沒有 `LoginSel
 - `IsFirst=2` 是根據目前 Nuxt migration 已建立角色、且 SWF bytecode 在 IsFirst > 1 時進入 DDT_Loading.swf 的推論值。尚未從本版 SQL procedure／角色建立流程確認其完整語義；目前僅適用已存在的 Nuxt game_characters，不代表已實作 SWF 角色建立流程。
 - 原版 handler 讀取 password 但未驗證或使用，故本路由也沒有把 password 當成驗證依據；此行為保留了原 handler 的觀察結果，但同時代表端點仍可依 username 查詢角色資料。正式部署前應在完整登入 session flow 中補上伺服器端 launch ticket 綁定，而不是只靠此 legacy endpoint。
 - 本路由是對現有 SQLite 模型的第一階段橋接；它沒有重現未知的 `SP_Users_LoginList` 可能副作用。外部版本的同名程序有額外 UPDATE 行為，不能視為本版證據。
+
+
+## Request path compatibility correction (2027-01-01)
+
+- The original Flash config declares `REQUEST_PATH=http://127.0.0.1/Request/`. Since the SWF appends `LoginSelectList.ashx` to this base path, the deployed endpoint path is `/Request/LoginSelectList.ashx`, not the root-level `/LoginSelectList.ashx`.
+- Added Nuxt alias route `server/routes/Request/LoginSelectList.ashx.ts`, re-exporting the shared root handler. Both paths therefore use the same SQLite query, XML serializer, and authenticated-session guard; no duplicate implementation or divergent behavior.
+- Deployment must set the external config's `REQUEST_PATH` to the Nuxt same-origin `/DDTank41/Request/` (or the actual configured app base path plus `/Request/`). The original localhost value is development-only and must not be used by browser clients.
+- This fixes the path mismatch in the Node route surface. It does not yet prove Ruffle sends the Nuxt session cookie on the SWF's HTTP request; that remains a browser interoperability test.
