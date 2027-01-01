@@ -637,3 +637,13 @@
 - GitHub Actions run 53006677510 passed typecheck, all migration regression suites, Loading.swf AVM2 disassembly, and Nuxt build.
 - This verifies static analysis and build only; browser Ruffle login and in-game runtime have not been smoke-tested.
 - Next: capture the deployed LoginSelectList XML and confirm IsFirst values; recover SP_Users_LoginList or its exact query semantics; validate the 85 candidate SWFs; parse Launcher.swf; then run original SWF through Ruffle. Do not replace Loading.swf or patch the original xml.png before those checks.
+
+
+## 2027-01-01 — ZWS loader probe 與登入橋接核對
+
+- 擴充 `scripts/audit-swf-loader-flow.py`：支援 FWS、CWS、ZWS 三種 SWF 容器；ZWS 使用 Python 標準函式庫 `lzma` 的 raw LZMA1 decoder，並核對解壓後長度。原始 SWF 僅讀取，不會被改寫。
+- CI 新增對 `Launcher.swf` 的解壓／ABC 探測步驟。程式碼已提交；此記錄不代表該次 Actions 已成功，需以 run `53072470734` 或後續最新 run 的實際步驟結果為準。
+- 逐行比對 `CreateLogin.aspx.cs`、`BaseInterface.UnEncryptLogin` 與 Nuxt `launch.post.ts`：六段 content 格式、`srv|login` 標記，以及 MD5 輸入 username + password + timestamp + LoginKey 的順序一致。此為憑證橋接格式相容，不代表整體登入完成。
+- 確認 `CreateLogin.aspx.cs` 驗證後呼叫 `PlayerManager.Add`；Loading.swf 後續仍會呼叫 `LoginSelectList.ashx`。舊 handler 最後輸出 Result XML envelope；無符合玩家資料時回傳 `value="false"`，成功時回傳 PlayerInfo 對應 Item。
+- 確認 Nuxt 尚無 `LoginSelectList.ashx` 相容路由。原始 repo config 的 REQUEST_PATH 是 localhost 舊服務路徑；Nuxt 不會將該檔當正式設定發佈，實際設定由必填的 `NUXT_GAME_CONFIG_URL` 提供。部署設定尚未讀取或端到端驗證。
+- `GameRuffle.vue` 尚未傳入 `rid`、`enterCode`、`isGuest`。因正確來源與缺省語義尚未確認，沒有填入臆測值。這三個參數與 LoginSelectList Node 相容路由仍是原版 SWF 登入鏈的未完成項目。
