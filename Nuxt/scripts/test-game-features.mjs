@@ -238,6 +238,10 @@ assert.equal(fullGuildJoin.response.status, 409, 'Full guild rejects additional 
 const legacyGuilds = await request(`/ConsortiaList.ashx?page=1&size=10&order=0&consortiaID=-1&name=&level=-1&openApply=-1`, { cookie: owner.cookie })
 assert.equal(legacyGuilds.response.status, 200)
 assert.match(inflateSync(legacyGuilds.raw).toString('utf8'), /<Item[^>]*ConsortiaName=/, 'Match compressed legacy ConsortiaList response')
+const invalidLegacyGuildPage = await request('/ConsortiaList.ashx?page=9007199254740992&size=10&order=0&consortiaID=-1&level=-1&openApply=-1', { cookie: owner.cookie })
+assert.equal(invalidLegacyGuildPage.response.status, 400, 'Reject unsafe legacy guild pagination values')
+const invalidLegacyMemberPage = await request(`/ConsortiaUsersList.ashx?page=1e100&size=10&order=0&consortiaID=${guildId}&userID=-1&state=-1`, { cookie: owner.cookie })
+assert.equal(invalidLegacyMemberPage.response.status, 400, 'Reject unsafe legacy member pagination values')
 
 console.log('PASS: lobby character provisioning and profile load')
 console.log('PASS: inventory ownership, equip state, and legacy LoadUser XML routes')
