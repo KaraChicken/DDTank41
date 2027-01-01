@@ -1,3 +1,4 @@
+import { readObjectBody } from '../../../utils/requestBody'
 import { createAccountSession, findAccountByIdentifier, verifyPassword } from '../../../utils/auth'
 
 interface LoginBody {
@@ -6,7 +7,7 @@ interface LoginBody {
 }
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody<LoginBody>(event)
+  const body = await readObjectBody<LoginBody>(event, '登入資料格式無效。')
   const identifier = typeof body.identifier === 'string' ? body.identifier.trim() : ''
   const password = typeof body.password === 'string' ? body.password : ''
 
