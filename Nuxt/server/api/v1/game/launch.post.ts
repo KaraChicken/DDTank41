@@ -1,47 +1,8 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { getRequestURL, setResponseHeader } from 'h3'
 import { getAuthenticatedAccount } from '../../../utils/auth'
+import { parseGameSocketTargets } from '../../../utils/gameSocketTargets'
 
-interface GameSocketTarget {
-  id: string
-  host: string
-  port: number
-}
-
-function readSocketTargets(value: unknown): GameSocketTarget[] {
-  let parsed: unknown = value
-  if (typeof value === 'string') {
-    try {
-      parsed = JSON.parse(value)
-    } catch {
-      throw createError({ statusCode: 503, statusMessage: '遊戲連線代理設定格式錯誤。' })
-    }
-  }
-
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw createError({ statusCode: 503, statusMessage: '尚未設定遊戲伺服器連線代理。' })
-  }
-
-  const ids = new Set<string>()
-  return parsed.map((item: unknown) => {
-    const target = item as Partial<GameSocketTarget>
-    if (
-      typeof target.id !== 'string'
-      || !/^[A-Za-z0-9_-]{1,64}$/.test(target.id)
-      || ids.has(target.id)
-      || typeof target.host !== 'string'
-      || !/^[A-Za-z0-9.:-]+$/.test(target.host)
-      || typeof target.port !== 'number'
-      || !Number.isInteger(target.port)
-      || (target.port as number) < 1
-      || (target.port as number) > 65535
-    ) {
-      throw createError({ statusCode: 503, statusMessage: '遊戲伺服器連線代理設定無效。' })
-    }
-    ids.add(target.id)
-    return { id: target.id, host: target.host, port: target.port as number }
-  })
-}
 
 export default defineEventHandler(async (event) => {
   // The response contains a short-lived game credential; never allow intermediary or browser caching.
@@ -61,7 +22,15 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: '遊戲登入服務尚未完成設定，會員登入功能不受影響。' })
   }
 
-  const targets = readSocketTargets(config.gameSocketTargets)
+  let targets
+  try {
+    targets = parseGameSocketTargets(config.gameSocketTargets)
+  } catch (error) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: error instanceof Error ? error.message : '遊戲伺服器連線代理設定無效。',
+    })
+  }
   const username = account.username.trim().toLowerCase()
   const temporaryPassword = randomUUID()
   const timestamp = Math.floor(Date.now() / 1000).toString()
