@@ -33,6 +33,40 @@ async function register(label) {
 
 const owner = await register('owner')
 const applicant = await register('member')
+
+// Exercise account authentication, duplicate registration and server-side session revocation.
+const invalidLogin = await request('/api/v1/auth/login', {
+  method: 'POST',
+  body: { identifier: owner.username, password: 'Incorrect-FeatureTest-Password!' },
+})
+assert.equal(invalidLogin.response.status, 401, 'Reject an incorrect password')
+
+const login = await request('/api/v1/auth/login', {
+  method: 'POST',
+  body: { identifier: owner.username, password: 'FeatureTest-2026!' },
+})
+assert.equal(login.response.status, 200, 'Authenticate an existing account')
+const loginCookie = cookieFrom(login)
+const authenticatedProfile = await request('/api/v1/auth/me', { cookie: loginCookie })
+assert.equal(authenticatedProfile.data?.data?.account?.username, owner.username)
+
+const duplicateRegistration = await request('/api/v1/auth/register', {
+  method: 'POST',
+  body: {
+    username: owner.username,
+    email: `${owner.username}@example.test`,
+    password: 'FeatureTest-2026!',
+    passwordConfirm: 'FeatureTest-2026!',
+  },
+})
+assert.equal(duplicateRegistration.response.status, 409, 'Reject duplicate account registration')
+
+const logout = await request('/api/v1/auth/logout', { method: 'POST', cookie: loginCookie })
+assert.equal(logout.response.status, 200)
+assert.equal(logout.data?.data?.loggedOut, true)
+const revokedProfile = await request('/api/v1/auth/me', { cookie: loginCookie })
+assert.equal(revokedProfile.data?.data?.account, null, 'Logout revokes the persisted session token')
+
 const lobby = await request('/api/v1/lobby', { cookie: owner.cookie })
 assert.equal(lobby.response.status, 200, 'Load authenticated lobby')
 assert.equal(lobby.data?.data?.character?.nickname, owner.username, 'Registration provisions a game character')
