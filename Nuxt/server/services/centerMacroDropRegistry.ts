@@ -41,10 +41,13 @@ export class CenterMacroDropRegistry {
   }
 
   consume(notices: ReadonlyMap<number, number>): void {
-    for (const [id, amount] of notices) {
+    const entries = [...notices]
+    for (const [, amount] of entries) {
       if (!Number.isSafeInteger(amount) || amount < 0 || amount > 2_147_483_647) {
         throw new RangeError('Center MacroDrop consumption amounts must be non-negative Int32 values.')
       }
+    }
+    for (const [id, amount] of entries) {
       const drop = this.drops.get(id)
       if (drop && drop.count > 0) drop.count -= amount
     }
