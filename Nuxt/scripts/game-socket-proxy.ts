@@ -21,8 +21,8 @@ const allowedOrigins = new Set(
 const port = Number(process.env.NUXT_GAME_SOCKET_PORT || 3001)
 const host = process.env.NUXT_GAME_SOCKET_HOST || '0.0.0.0'
 
-if (!rawTargets || !secret || allowedOrigins.size === 0) {
-  throw new Error('Set NUXT_GAME_SOCKET_TARGETS, NUXT_GAME_SOCKET_PROXY_SECRET and NUXT_GAME_SOCKET_ALLOWED_ORIGINS before starting the game socket proxy.')
+if (!rawTargets || Buffer.byteLength(secret, 'utf8') < 32 || allowedOrigins.size === 0) {
+  throw new Error('Set NUXT_GAME_SOCKET_TARGETS, a 32-byte NUXT_GAME_SOCKET_PROXY_SECRET and NUXT_GAME_SOCKET_ALLOWED_ORIGINS before starting the game socket proxy.')
 }
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
