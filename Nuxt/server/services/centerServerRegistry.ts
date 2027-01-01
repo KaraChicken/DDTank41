@@ -14,10 +14,10 @@ export interface CenterServerSnapshot extends CenterServerDefinition {
 }
 
 export function getCenterServerState(online: number, total: number): number {
-  if (!Number.isSafeInteger(online) || online < 0) {
+  if (!Number.isSafeInteger(online) || online < 0 || online > 2_147_483_647) {
     throw new RangeError('online must be a non-negative safe integer.')
   }
-  if (!Number.isSafeInteger(total) || total < 0) {
+  if (!Number.isSafeInteger(total) || total < 0 || total > 2_147_483_647) {
     throw new RangeError('total must be a non-negative safe integer.')
   }
 
@@ -42,7 +42,7 @@ export class CenterServerRegistry {
 
   constructor(definitions: readonly CenterServerDefinition[]) {
     for (const definition of definitions) {
-      if (!Number.isSafeInteger(definition.id) || definition.id <= 0) {
+      if (!Number.isSafeInteger(definition.id) || definition.id <= 0 || definition.id > 2_147_483_647) {
         throw new TypeError('Center server IDs must be positive safe integers.')
       }
       if (this.servers.has(definition.id)) {
@@ -58,9 +58,9 @@ export class CenterServerRegistry {
         throw new RangeError('Center server ports must be between 1 and 65535.')
       }
       if (
-        !Number.isSafeInteger(definition.lowestLevel) || definition.lowestLevel < 0
-        || !Number.isSafeInteger(definition.mustLevel) || definition.mustLevel < 0
-        || !Number.isSafeInteger(definition.total) || definition.total < 0
+        !Number.isSafeInteger(definition.lowestLevel) || definition.lowestLevel < 0 || definition.lowestLevel > 2_147_483_647
+        || !Number.isSafeInteger(definition.mustLevel) || definition.mustLevel < 0 || definition.mustLevel > 2_147_483_647
+        || !Number.isSafeInteger(definition.total) || definition.total < 0 || definition.total > 2_147_483_647
       ) {
         throw new RangeError('Center server level and capacity values must be non-negative safe integers.')
       }
