@@ -51,6 +51,16 @@ function validateLegacyCenterServer(server: LegacyCenterServer, index: number): 
   return server
 }
 
+function validateLegacyCenterServerCatalog(servers: readonly LegacyCenterServer[]): LegacyCenterServer[] {
+  const ids = new Set<number>()
+  return servers.map((server, index) => {
+    const validated = validateLegacyCenterServer(server, index)
+    if (ids.has(validated.id)) throw new Error(`Center server catalog contains duplicate server ID ${validated.id}.`)
+    ids.add(validated.id)
+    return { ...validated, name: validated.name.trim(), ip: validated.ip.trim() }
+  })
+}
+
 export function parseCenterServerList(xml: string): LegacyCenterServer[] {
   const servers: LegacyCenterServer[] = []
   let current: Partial<LegacyCenterServer> | null = null
@@ -109,7 +119,7 @@ export function parseCenterServerList(xml: string): LegacyCenterServer[] {
   if (!xml.includes('GetServerListResponse')) {
     throw new Error('CenterService returned an unexpected SOAP response.')
   }
-  return servers.map(validateLegacyCenterServer)
+  return validateLegacyCenterServerCatalog(servers)
 }
 
 export async function getLiveCenterServerList(endpoint: string): Promise<LegacyCenterServer[]> {
@@ -163,7 +173,7 @@ export async function getNodeCenterServerList(endpoint: string): Promise<LegacyC
     ) {
       throw new Error(`Node Center catalog entry ${index} has invalid fields.`)
     }
-    return validateLegacyCenterServer({
+    return {
       id: value.id as number,
       ip: value.ip,
       lowestLevel: value.lowestLevel as number,
@@ -172,8 +182,9 @@ export async function getNodeCenterServerList(endpoint: string): Promise<LegacyC
       online: value.online as number,
       port: value.port as number,
       state: value.state as number,
-    }, index)
+    }
   })
+  return validateLegacyCenterServerCatalog(servers)
 }
 
 function escapeXmlAttribute(value: string): string {
