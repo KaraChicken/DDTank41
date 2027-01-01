@@ -1,5 +1,7 @@
 # 四大服務移植：第一輪舊系統盤點
 
+> **歷史來源盤點，不是目前移植狀態。** 本文件記錄早期舊 C# 靜態盤點，分支／commit 基準及待辦清單可能已過時；不得用來判斷目前 Node 實作完成度。現況請看 [MIGRATION_MAP.md](MIGRATION_MAP.md)，目前契約證據請看 [FOUR_SERVICE_PACKET_CONTRACTS.md](FOUR_SERVICE_PACKET_CONTRACTS.md)。只在需要回查舊系統服務邊界時使用本文件。
+
 > 盤點分支：`migration/four-service-plan`  
 > 盤點基準：`fec4a43939ab264ff846ce92ef2f9fc5de592565`  
 > 狀態：Phase 0 初步盤點（非完整 inventory、非 runtime 移植）  
