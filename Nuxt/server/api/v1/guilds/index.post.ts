@@ -9,6 +9,9 @@ export default defineEventHandler(async (event) => {
   const account = getAuthenticatedAccount(event)
   if (!account) throw createError({ statusCode: 401, statusMessage: '請先登入會員帳號。' })
   const body = await readObjectBody<CreateGuildBody>(event, '公會資料格式無效。')
+  if (body.openApply !== undefined && typeof body.openApply !== 'boolean') {
+    throw createError({ statusCode: 400, statusMessage: '公會申請設定無效。' })
+  }
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   const description = typeof body.description === 'string' ? body.description.trim().slice(0, 500) : ''
   if ([...name].length < 2 || [...name].length > 14) throw createError({ statusCode: 400, statusMessage: '公會名稱須為 2 至 14 個字元。' })
