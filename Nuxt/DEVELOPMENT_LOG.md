@@ -682,3 +682,11 @@
 - 逐行核對舊 `Tank.Request/CreateLogin.aspx.cs`：舊端會將解密帳號與密碼 Trim/ToLower 後交給 PlayerManager；Nuxt 以小寫密碼計算 MD5，傳給 Ruffle 的 key 則轉大寫。此大小寫流程尚未通過 SWF TCP LOGIN 實測。
 - `rid`、`enterCode`、`isGuest` 雖由 Loading.swf 讀取，但目前找不到可證明的 Nuxt 值來源或預設語義；未加入臆測值。
 - 本次完成程式碼安全修正與靜態協定追查；瀏覽器 Ruffle Cookie 擷取及真實登入仍未驗證。
+
+
+## 2027-01-01 — 舊版網站登入入口參數交叉驗證
+
+- 找到並檢查 `Tank.Flash/LoginGame.aspx.cs`。確認舊網站登入先驗證 Session，再產生 GUID 臨時密碼，使用 MD5(name + password + time + LoginKey) 呼叫 CreateLogin。
+- 舊端收到 CreateLogin 的 `0` 後，只把 `user` 與大寫 `key` 附加到 FlashUrl。Nuxt launch API 的臨時密碼簽章及大小寫轉換與舊入口一致。
+- 因舊網站一般登入入口沒有傳 `rid`、`enterCode`、`isGuest`，Nuxt 保持不傳這三欄是有原始 C# 呼叫端依據的相容決策，不是漏做。其他特殊 launcher 入口的參數需求仍待查。
+- 尚未取得舊部署的 FlashUrl appSettings 值，不能確認 config query 的實際來源；也尚未執行真實瀏覽器 SWF/TCP 登入。
