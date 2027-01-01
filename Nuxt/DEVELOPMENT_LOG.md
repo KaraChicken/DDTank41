@@ -692,8 +692,8 @@
 - 尚未取得舊部署的 FlashUrl appSettings 值，不能確認 config query 的實際來源；也尚未執行真實瀏覽器 SWF/TCP 登入。
 
 
-## 2027-01-01 — LoginSelectList Sex 欄位型別回歸修正
+## 2027-01-01 — LoginSelectList Sex 欄位型別核對
 
-- 原始 `FlashUtils.CreateUserLoginList(PlayerInfo)` 對 `Sex` 輸出整數；Node serializer 原先錯誤地輸出布林值。已改成直接輸出 SQLite 的數字欄位。
-- 新增 `test-legacy-login-list.mjs`，涵蓋 Sex=0/1、禁止 true/false、XML 特殊字元跳脫、成功／失敗 envelope、空暱稱、IsFirst 與日期格式。
-- 將新測試納入 `npm run test:migration`。CI 尚待最新 run 完成。
+- 新增 `test-legacy-login-list.mjs`，涵蓋 Sex 0/1 對應 XML false/true、禁止輸出數字字串、XML 特殊字元跳脫、成功／失敗 envelope、空暱稱、IsFirst 與日期格式；已納入 `npm run test:migration`。
+- 後續沿 C# 資料讀取鏈追查，確認 `InitPlayerInfo` 將 SQL Sex 轉為 bool，`CreateUserLoginList` 將 bool 寫入 XAttribute。因此原 Node `player.sex === 1` 的布林輸出才是正確相容行為。
+- 中途嘗試的數字輸出已回復；未保留錯誤修改。
