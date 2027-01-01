@@ -38,7 +38,7 @@ export function createLoginSelectListXml(rows: LoginListRow[], now = new Date())
       ['NickName', player.nickname],
       ['Grade', player.grade],
       ['Repute', 0],
-      ['Sex', player.sex === 1],
+      ['Sex', player.sex],
       ['WinCount', 0],
       ['TotalCount', 0],
       ['ConsortiaName', player.guild_name ?? ''],
