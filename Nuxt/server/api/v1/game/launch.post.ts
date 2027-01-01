@@ -1,8 +1,7 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { getRequestURL, setResponseHeader } from 'h3'
 import { getAuthenticatedAccount } from '../../../utils/auth'
-import { parseGameSocketTargets } from '../../../utils/gameSocketTargets'
-
+import { parseGameSocketTargets, type GameSocketTarget } from '../../../utils/gameSocketTargets'
 
 export default defineEventHandler(async (event) => {
   // The response contains a short-lived game credential; never allow intermediary or browser caching.
@@ -22,7 +21,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: '遊戲登入服務尚未完成設定，會員登入功能不受影響。' })
   }
 
-  let targets
+  let targets: GameSocketTarget[]
   try {
     targets = parseGameSocketTargets(config.gameSocketTargets)
   } catch (error) {
