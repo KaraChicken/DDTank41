@@ -105,6 +105,7 @@ jobs:
           npx playwright install chromium --only-shell
       - name: Load every unique Flash SWF in Ruffle
         env:
+          NUXT_TEST_BASE_URL: http://127.0.0.1:3000
           RUFFLE_FILE_TIMEOUT_MS: 15000
         run: node scripts/test-ruffle-swf-load.mjs
       - name: Upload Ruffle load test report
