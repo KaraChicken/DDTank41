@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { deleteCookie, getCookie, getRequestURL, setCookie, type H3Event } from 'h3'
-import { getDatabase } from '../db/connection'
+import { getDatabase } from '../db/connection.ts'
 
 const SESSION_COOKIE = 'ddtank_session'
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
