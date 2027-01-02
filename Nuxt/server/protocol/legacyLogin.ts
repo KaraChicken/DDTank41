@@ -114,6 +114,16 @@ export interface AuthenticatedLegacyGamePlayer {
   nickname: string
   passwordProof: string
   guildId: number
+  guildName: string
+  attack: number
+  defence: number
+  agility: number
+  luck: number
+  gp: number
+  sex: number
+  style: string
+  colors: string
+  skin: string
 }
 
 export interface LegacyLoginHandlerOptions {
