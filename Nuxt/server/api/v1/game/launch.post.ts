@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { getRequestURL, setResponseHeader } from 'h3'
-import { getAuthenticatedAccount } from '../../../utils/auth'
+import { getAuthenticatedAccount, issueGameLoginTicket } from '../../../utils/auth'
 import { parseGameSocketTargets, type GameSocketTarget } from '../../../utils/gameSocketTargets'
 
 export default defineEventHandler(async (event) => {
@@ -17,9 +17,10 @@ export default defineEventHandler(async (event) => {
   if (config.gameLaunchEnabled !== true) {
     throw createError({ statusCode: 503, statusMessage: '遊戲入口尚未啟用；請先完成舊會員帳號遷移或綁定驗證。' })
   }
+  const directTcpLogin = config.gameTcpEnabled === true
   if (
-    typeof config.gameLoginUrl !== 'string' || !config.gameLoginUrl
-    || typeof config.gameLoginKey !== 'string' || !config.gameLoginKey
+    (!directTcpLogin && (typeof config.gameLoginUrl !== 'string' || !config.gameLoginUrl
+      || typeof config.gameLoginKey !== 'string' || !config.gameLoginKey))
     || typeof config.gameConfigUrl !== 'string' || !config.gameConfigUrl
     || typeof config.gameSocketProxyPublicUrl !== 'string' || !config.gameSocketProxyPublicUrl
     || typeof config.gameSocketProxySecret !== 'string' || !config.gameSocketProxySecret
@@ -42,40 +43,52 @@ export default defineEventHandler(async (event) => {
   }
   const username = account.username.trim().toLowerCase()
   const temporaryPassword = randomUUID()
-  const timestamp = Math.floor(Date.now() / 1000).toString()
-  const signature = createHash('md5')
-    .update(username + temporaryPassword + timestamp + config.gameLoginKey, 'utf8')
-    .digest('hex')
-  const content = [username, temporaryPassword, 'srv', 'login', timestamp, signature].join('|')
+  const expires = Math.floor(Date.now() / 1000) + 8 * 60 * 60
 
-  let loginUrl: URL
   let proxyBase: URL
   try {
-    loginUrl = new URL(config.gameLoginUrl)
     proxyBase = new URL(config.gameSocketProxyPublicUrl)
   } catch {
-    throw createError({ statusCode: 503, statusMessage: '遊戲服務網址設定無效。' })
+    throw createError({ statusCode: 503, statusMessage: '遊戲連線代理網址設定無效。' })
+  }
+  if (!['ws:', 'wss:'].includes(proxyBase.protocol)) {
+    throw createError({ statusCode: 503, statusMessage: '遊戲連線代理協定設定無效。' })
   }
 
-  if (!['http:', 'https:'].includes(loginUrl.protocol) || !['ws:', 'wss:'].includes(proxyBase.protocol)) {
-    throw createError({ statusCode: 503, statusMessage: '遊戲登入或連線代理協定設定無效。' })
-  }
+  if (directTcpLogin) {
+    // The SWF sends this key as the password field of LOGIN opcode 1.
+    // Store only its SHA-256 digest; the TCP handler consumes it exactly once.
+    issueGameLoginTicket(account.id, temporaryPassword.toUpperCase(), expires * 1000)
+  } else {
+    const timestamp = Math.floor(Date.now() / 1000).toString()
+    const signature = createHash('md5')
+      .update(username + temporaryPassword + timestamp + config.gameLoginKey, 'utf8')
+      .digest('hex')
+    const content = [username, temporaryPassword, 'srv', 'login', timestamp, signature].join('|')
 
-  loginUrl.searchParams.set('content', content)
-  let response: Response
-  let responseText: string
-  try {
-    response = await fetch(loginUrl, { signal: AbortSignal.timeout(10000) })
-    responseText = (await response.text()).trim()
-  } catch {
-    throw createError({ statusCode: 502, statusMessage: '目前無法連線至遊戲登入服務。' })
-  }
+    let loginUrl: URL
+    try {
+      loginUrl = new URL(config.gameLoginUrl)
+    } catch {
+      throw createError({ statusCode: 503, statusMessage: '遊戲登入服務網址設定無效。' })
+    }
+    if (!['http:', 'https:'].includes(loginUrl.protocol)) {
+      throw createError({ statusCode: 503, statusMessage: '遊戲登入服務協定設定無效。' })
+    }
+    loginUrl.searchParams.set('content', content)
+    let response: Response
+    let responseText: string
+    try {
+      response = await fetch(loginUrl, { signal: AbortSignal.timeout(10000) })
+      responseText = (await response.text()).trim()
+    } catch {
+      throw createError({ statusCode: 502, statusMessage: '目前無法連線至遊戲登入服務。' })
+    }
 
-  if (!response.ok || responseText !== '0') {
-    throw createError({ statusCode: 502, statusMessage: '遊戲服務未能建立臨時登入憑證。' })
+    if (!response.ok || responseText !== '0') {
+      throw createError({ statusCode: 502, statusMessage: '遊戲服務未能建立臨時登入憑證。' })
+    }
   }
-
-  const expires = Math.floor(Date.now() / 1000) + 8 * 60 * 60
   const socketProxy = targets.map((target) => {
     const signature = createHmac('sha256', config.gameSocketProxySecret)
       .update(target.id + '.' + expires)
