@@ -39,6 +39,7 @@ if (process.env.NODE_ENV !== 'production') {
       '0008_unique_equipment_slots',
       '0009_account_access_control',
       '0010_game_login_tickets',
+      '0011_inventory_used_state',
     ])
     assert.equal(memoryDb.pragma('foreign_keys', { simple: true }), 1)
   } finally {
@@ -80,6 +81,7 @@ try {
     '0008_unique_equipment_slots',
     '0009_account_access_control',
       '0010_game_login_tickets',
+      '0011_inventory_used_state',
   ])
 
   runMigrations(db)
@@ -370,6 +372,7 @@ try {
     '0008_unique_equipment_slots',
     '0009_account_access_control',
       '0010_game_login_tickets',
+      '0011_inventory_used_state',
   ])
   assert.equal(
     upgradeDb.prepare('SELECT username FROM account_users WHERE id = ?').get(existingAccount.lastInsertRowid).username,
@@ -514,6 +517,7 @@ try {
     '0008_unique_equipment_slots',
     '0009_account_access_control',
       '0010_game_login_tickets',
+      '0011_inventory_used_state',
   ])
   assert.deepEqual(rollbackDb.pragma('foreign_key_check'), [])
 } finally {
