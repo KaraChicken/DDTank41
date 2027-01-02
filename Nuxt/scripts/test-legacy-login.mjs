@@ -193,6 +193,9 @@ await Promise.race([
 ])
 assert.equal(initialPackets.get(1)?.payload[0], 0, 'Flash receives the legacy LOGIN success response.')
 assert.equal(initialPackets.get(67)?.clientId, 456, 'Flash receives its initial public character state.')
+for (const code of [15, 5, 13, 34, 92, 227]) {
+  assert.ok(initialPackets.has(code), `Flash receives the initial GamePlayer.Login packet ${code}.`)
+}
 tcpClient.write(tcpCodec.encode({
   code: 47, clientId: 0, parameter1: 0, parameter2: 0, payload: Buffer.alloc(4),
 }))
