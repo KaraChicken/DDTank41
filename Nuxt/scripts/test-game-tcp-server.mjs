@@ -110,3 +110,45 @@ try {
   malformed?.destroy()
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
 }
+
+
+// The production game listener defaults to the encrypted mode used by ByteSocket.
+const encryptedServer = createGameTcpServer({
+  host: '127.0.0.1',
+  port: 0,
+  onPacket: (session, packet) => session.send({ ...packet, code: packet.code + 1 }),
+})
+let encryptedClient
+try {
+  await new Promise((resolve, reject) => {
+    encryptedServer.once('listening', resolve)
+    encryptedServer.once('error', reject)
+  })
+  const address = encryptedServer.address()
+  assert.ok(address && typeof address !== 'string')
+  encryptedClient = net.createConnection({ host: '127.0.0.1', port: address.port })
+  await new Promise((resolve, reject) => {
+    encryptedClient.once('connect', resolve)
+    encryptedClient.once('error', reject)
+  })
+  const encryptedCodec = new GamePacketStreamCodec(true)
+  const encryptedResponse = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Timed out waiting for default encrypted TCP response.')), 1500)
+    encryptedClient.on('data', chunk => {
+      const packets = encryptedCodec.decode(chunk)
+      if (packets.length) {
+        clearTimeout(timeout)
+        resolve(packets[0])
+      }
+    })
+  })
+  encryptedClient.write(new GamePacketStreamCodec(true).encode({
+    code: 1, clientId: 0, parameter1: 0, parameter2: 0, payload: Buffer.from('encrypted-login'),
+  }))
+  const response = await encryptedResponse
+  assert.equal(response.code, 2, 'Default game TCP runtime must decode and encode encrypted SWF traffic.')
+  console.log('PASS: game TCP runtime defaults to legacy ByteSocket encryption')
+} finally {
+  encryptedClient?.destroy()
+  await new Promise((resolve, reject) => encryptedServer.close(error => error ? reject(error) : resolve()))
+}
