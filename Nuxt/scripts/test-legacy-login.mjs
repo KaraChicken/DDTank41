@@ -158,7 +158,7 @@ const tcpServer = createLegacyGameTcpServer({
     }
     : null,
   onAuthenticated: async () => { authenticatedOverTcp = true },
-  handlers: new Map([[74, handleLegacyEquipmentListRequest], [47, async (_session, packet) => {
+  handlers: new Map([[74, (session, packet, player) => handleLegacyEquipmentListRequest(session, packet, player, () => [])], [47, async (_session, packet) => {
     assert.equal(packet.code, 47)
     dispatchedOverTcp = true
     dispatchResolve()
