@@ -17,7 +17,7 @@ function integer(name: string, min: number, max: number): number {
   return value
 }
 
-export default defineNitroPlugin((nitroApp) => {
+export default defineNitroPlugin(async (nitroApp) => {
   if (process.env.NUXT_GAME_TCP_ENABLED !== 'true') return
 
   const privateKeyPem = process.env.NUXT_GAME_RSA_PRIVATE_KEY
@@ -40,7 +40,7 @@ export default defineNitroPlugin((nitroApp) => {
       secret: required('NUXT_CENTER_PEER_SECRET'),
     })
 
-    const game = createLegacyGameTcpServer({
+  const game = createLegacyGameTcpServer({
       host,
       port,
       serverId,
@@ -55,14 +55,14 @@ export default defineNitroPlugin((nitroApp) => {
       },
     })
 
-    game.server.on('listening', () => {
+  game.server.on('listening', () => {
       console.info(`[legacy-game-tcp] listening on ${host}:${port}; Center peer authenticated.`)
     })
-    game.server.on('error', error => {
+  game.server.on('error', error => {
       console.error('[legacy-game-tcp] server error', error)
       centerPeer.close()
     })
-    nitroApp.hooks.hook('close', async () => {
+  nitroApp.hooks.hook('close', async () => {
       game.server.close()
       centerPeer.close()
     })
