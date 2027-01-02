@@ -215,6 +215,17 @@ export function createLegacyLoginPacketHandler(options: LegacyLoginHandlerOption
       return
     }
 
+    const client = {
+      isConnected: true,
+      player: { account: player.account },
+    }
+    let centerReserved = false
+    session.socket.once('close', () => {
+      client.isConnected = false
+      sessions.clearLoginPlayerIfSame(player.characterId, client)
+      if (centerReserved) options.centerPeer?.notifyOffline(player.characterId, player.guildId)
+    })
+
     // The C# flow registers the authenticated player in Center before asking
     // Center to reserve the account on this Game Server.
     if (options.centerPeer) {
@@ -231,6 +242,11 @@ export function createLegacyLoginPacketHandler(options: LegacyLoginHandlerOption
           session.socket.end()
           return
         }
+        centerReserved = true
+        if (session.socket.destroyed) {
+          options.centerPeer.notifyOffline(player.characterId, player.guildId)
+          return
+        }
       } catch {
         session.send(createKitoffPacket('登入伺服器暫時無法連線。'))
         session.socket.end()
@@ -238,18 +254,7 @@ export function createLegacyLoginPacketHandler(options: LegacyLoginHandlerOption
       }
     }
 
-    const client = {
-      isConnected: true,
-      player: { account: player.account },
-    }
     sessions.add(player.characterId, client)
-    let announcedOnline = false
-    session.socket.once('close', () => {
-      client.isConnected = false
-      sessions.clearLoginPlayerIfSame(player.characterId, client)
-      if (announcedOnline) options.centerPeer?.notifyOffline(player.characterId, player.guildId)
-    })
-
     try {
       await options.onAuthenticated({
         session,
@@ -257,11 +262,15 @@ export function createLegacyLoginPacketHandler(options: LegacyLoginHandlerOption
         version: envelope.request.version,
         clientType: envelope.request.clientType,
       })
+      if (session.socket.destroyed) {
+        if (centerReserved) options.centerPeer?.notifyOffline(player.characterId, player.guildId)
+        sessions.clearLoginPlayerIfSame(player.characterId, client)
+        return
+      }
       options.centerPeer?.notifyOnline(player.characterId, player.guildId)
-      announcedOnline = Boolean(options.centerPeer)
     } catch (error) {
       sessions.clearLoginPlayerIfSame(player.characterId, client)
-      options.centerPeer?.notifyOffline(player.characterId, player.guildId)
+      if (centerReserved) options.centerPeer?.notifyOffline(player.characterId, player.guildId)
       session.socket.destroy()
       throw error
     }
