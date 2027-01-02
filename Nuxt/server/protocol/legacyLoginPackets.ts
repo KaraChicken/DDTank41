@@ -83,7 +83,7 @@ export function createLegacyLoginSuccessPacket(
     int32(0), // honorId
     int32(0), // OnlineTime
     bool(player.sex === 1),
-    legacyString(player.style + '&' + player.colors),
+    legacyString((player.style ?? '') + '&' + (player.colors ?? '')),
     legacyString(player.skin),
     int32(player.guildId),
     legacyString(player.guildName),
