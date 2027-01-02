@@ -36,7 +36,8 @@ if (process.env.NODE_ENV !== 'production') {
       '0005_center_runtime_config',
       '0006_item_templates',
       '0007_inventory_wire_fields',
-      '0008_unique_equipment_slots',\n      '0009_account_access_control',
+      '0008_unique_equipment_slots',
+      '0009_account_access_control',
       '0010_game_login_tickets',
     ])
     assert.equal(memoryDb.pragma('foreign_keys', { simple: true }), 1)
