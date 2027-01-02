@@ -161,6 +161,18 @@ async function authenticateSqliteGameAccount(
     characterId: character.id,
     account: account.username,
     nickname: character.nickname,
+    passwordProof: account.password_hash,
+    guildId: character.guild_id ?? 0,
+    guildName: character.guild_name ?? '',
+    attack: character.attack,
+    defence: character.defence,
+    agility: character.agility,
+    luck: character.luck,
+    gp: character.gp,
+    sex: character.sex,
+    style: character.style,
+    colors: character.colors,
+    skin: character.skin,
   }
 }
 
