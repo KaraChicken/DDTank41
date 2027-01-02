@@ -22,7 +22,7 @@
     "test:road-sessions": "node --experimental-strip-types scripts/test-road-login-session-registry.mjs",
     "inventory:legacy-packets": "node scripts/inventory-legacy-packets.mjs",
     "test:legacy-packet-inventory": "node scripts/test-legacy-packet-inventory.mjs",
-    "test:migration": "npm run typecheck && npm run test:compatibility && npm run test:game-features && npm run test:game-launch-config && npm run test:database && npm run test:tcp && npm run test:game-socket-proxy && npm run test:center-auth && npm run test:center-players && npm run test:center-registry && npm run test:center-tcp && npm run test:fighting-queue && npm run test:fighting-registry && npm run test:road-sessions && npm run test:legacy-packet-inventory && npm run test:inventory-engine && npm run test:client-requests && npm run test:auth && npm run test:game-login-ticket && npm run test:legacy-login && npm run test:legacy-login-list && npm run test:legacy-rsa && npm run audit:flash-assets && npm run audit:swf-binaries",
+    "test:migration": "npm run typecheck && npm run test:compatibility && npm run test:game-features && npm run test:game-launch-config && npm run test:database && npm run test:tcp && npm run test:game-socket-proxy && npm run test:center-auth && npm run test:center-players && npm run test:center-registry && npm run test:center-tcp && npm run test:fighting-queue && npm run test:fighting-registry && npm run test:road-sessions && npm run test:legacy-packet-inventory && npm run test:inventory-engine && npm run test:client-requests && npm run test:auth && npm run test:game-login-ticket && npm run test:legacy-login-auth && npm run test:legacy-login && npm run test:legacy-login-list && npm run test:legacy-rsa && npm run audit:flash-assets && npm run audit:swf-binaries",
     "test:fighting-registry": "node --experimental-strip-types scripts/test-fighting-room-registry.mjs",
     "test:center-players": "node --experimental-strip-types scripts/test-center-player-registry.mjs",
     "test:client-requests": "node --experimental-strip-types scripts/test-client-requests.mjs",
@@ -39,7 +39,8 @@
     "test:game-socket-proxy": "node --experimental-strip-types scripts/test-game-socket-proxy.mjs",
     "test:auth": "node scripts/test-auth.mjs",
     "test:inventory-engine": "node --experimental-strip-types scripts/test-inventory-engine.mjs",
-    "test:game-login-ticket": "node --experimental-strip-types scripts/test-game-login-ticket.mjs"
+    "test:game-login-ticket": "node --experimental-strip-types scripts/test-game-login-ticket.mjs",
+    "test:legacy-login-auth": "node --experimental-strip-types scripts/test-legacy-login-auth.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.2.0",
