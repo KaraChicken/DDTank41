@@ -54,6 +54,27 @@ Game.Server 的 opt-in HMAC connector 讀取 `Road.Service/App.config` 的 `Cent
 
 host/port 必須與 SWF 從舊系統 ServerList 取得的值完全相同。id 是 proxy 內部識別碼，可自行命名。不要把使用者提供的任意 host/port 直接轉成 TCP 連線；proxy 只允許這份伺服器端 allowlist。
 
+## TypeScript 原生 Flash TCP 登入（進行中）
+
+舊 SWF 的 Opcode 1 會直接連到 Game TCP listener。啟用下列設定後，Nitro 啟動時會先以 HMAC 向 Node Center peer 完成認證，再啟動加密 Game TCP listener。登入使用 SQLite 帳密與角色資料，向 Center 註冊玩家、取得 Opcode 3 核准，並回送舊協議 LOGIN success（Opcode 1）及 public player（Opcode 67）。
+
+| 變數 | 用途 |
+| --- | --- |
+| `NUXT_GAME_TCP_ENABLED` | 設為 `true` 才啟動 TypeScript Flash TCP listener；預設關閉 |
+| `NUXT_GAME_TCP_HOST` | TCP bind host，預設 `0.0.0.0` |
+| `NUXT_GAME_TCP_PORT` | Flash TCP listener port，必填 |
+| `NUXT_GAME_SERVER_ID` | Center catalog 中對應的 server ID，必填 |
+| `NUXT_GAME_SERVER_NAME` | Center catalog 中完全相同的 server name，必填 |
+| `NUXT_GAME_RSA_PRIVATE_KEY_PATH` | 舊 SWF LOGIN RSA private key PEM 檔案路徑；或使用下方 PEM 環境變數 |
+| `NUXT_GAME_RSA_PRIVATE_KEY` | RSA private key PEM 內容；不可提交到 Git |
+| `NUXT_CENTER_TCP_HOST` | Node Center peer host |
+| `NUXT_CENTER_TCP_PORT` | Node Center peer port |
+| `NUXT_CENTER_PEER_SECRET` | 至少 32 UTF-8 bytes，必須與 Center catalog 該 server entry 的 `secret` 相同 |
+
+Game Server 的 `serverId`／`serverName`／peer secret 必須與 `NUXT_CENTER_TCP_SERVERS` 對應項目一致。遊戲 SWF 的 TCP target 必須指向此 listener，或指向能轉送到此 listener 的 socket proxy target；不可只把瀏覽器 WebSocket proxy port 當成遊戲 TCP port。
+
+**目前移植邊界：** RSA 解密、8-byte session key 切換、SQLite 帳密／角色查詢、封鎖帳號拒絕、Center HMAC peer、玩家註冊、Center login approval、在線／離線通知，以及 Opcode 1／67 初始回應已接線。完整 C# `GamePlayer.Login()` 的資料載入與後續初始化封包（背包／裝備、任務、好友、公會、寵物、活動、每日獎勵等）尚未全部移植；因此尚不能宣稱 Flash 已完成可玩登入。這個 listener 目前也不會把未實作的 Request 當成功處理。
+
 ## Codespaces 測試
 
 在 Nuxt 目錄先複製範例環境檔並填入實際服務資訊（`.env` 已加入 Git 忽略清單）：
