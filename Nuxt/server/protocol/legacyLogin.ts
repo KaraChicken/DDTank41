@@ -147,7 +147,7 @@ export interface LegacyLoginHandlerOptions {
 
 const DEFAULT_LOGIN_SESSIONS = new RoadLoginSessionRegistry()
 
-async function authenticateSqliteGameAccount(
+export async function authenticateSqliteGameAccount(
   accountName: string,
   password: string,
 ): Promise<AuthenticatedLegacyGamePlayer | null> {
