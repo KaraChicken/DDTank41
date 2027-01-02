@@ -102,7 +102,7 @@ export function decodeLegacyLoginPlaintext(plaintext: Buffer): LegacyLoginCreden
 import type { KeyObject } from 'node:crypto'
 import { decryptLegacyRsaPayload } from './legacyRsa.ts'
 import type { GameTcpSession } from '../runtime/gameTcpServer.ts'
-import { findAccountByIdentifier, verifyPassword } from '../utils/auth.ts'
+import { consumeGameLoginTicket, findAccountByIdentifier, verifyPassword } from '../utils/auth.ts'
 import { getCharacterForAccount } from '../repositories/gameplayRepository.ts'
 import { RoadLoginSessionRegistry } from '../services/roadLoginSessionRegistry.ts'
 import type { CenterGamePeerClient } from '../services/centerGamePeerClient.ts'
@@ -152,7 +152,10 @@ async function authenticateSqliteGameAccount(
   password: string,
 ): Promise<AuthenticatedLegacyGamePlayer | null> {
   const account = findAccountByIdentifier(accountName)
-  if (!account || !(await verifyPassword(password, account.password_hash))) return null
+  if (!account) return null
+  const passwordMatches = await verifyPassword(password, account.password_hash)
+  const ticketMatches = passwordMatches ? false : consumeGameLoginTicket(account.id, password)
+  if (!passwordMatches && !ticketMatches) return null
   if (account.is_banned === 1) {
     return {
       accountId: account.id,
