@@ -24,6 +24,7 @@ export interface AuthenticatedAccount {
 
 interface AccountRow extends AuthenticatedAccount {
   password_hash: string
+  is_banned: number
 }
 
 function normalize(value: string): string {
@@ -109,7 +110,7 @@ export function destroyAccountSession(event: H3Event): void {
 export function findAccountByIdentifier(identifier: string): AccountRow | undefined {
   const normalized = normalize(identifier)
   return getDatabase().prepare(`
-    SELECT id, username, email, password_hash
+    SELECT id, username, email, password_hash, is_banned
     FROM account_users
     WHERE username_normalized = ? OR email_normalized = ?
   `).get(normalized, normalized) as AccountRow | undefined
