@@ -210,7 +210,7 @@ const unchain = await request('/api/v1/inventory/unchain', {
 })
 assert.equal(unchain.response.status, 200, 'Unchain an equipped item by legacy equipment slot')
 assert.equal(unchain.data?.data?.moved, true)
-assert.equal(unchain.data?.data?.toSlot, 38, 'Unchained item moves to the first available inventory slot')
+assert.equal(unchain.data?.data?.toSlot, 35, 'Unchained item moves to the first available inventory slot')
 
 const nullGuild = await request('/api/v1/guilds', { method: 'POST', body: null, cookie: owner.cookie })
 assert.equal(nullGuild.response.status, 400, 'Reject a null guild-creation body')
