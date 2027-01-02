@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { inflateSync } from 'node:zlib'
 import { GamePacketStreamCodec } from '../server/protocol/gsPacket.ts'
 import { decodeLegacyLoginPlaintext, decodeLegacyLoginRequest, LegacyLoginPayloadError } from '../server/protocol/legacyLogin.ts'
 
@@ -216,7 +217,7 @@ const equipmentResponse = await Promise.race([
   new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for Opcode 74 equipment response.')), 3000)),
 ])
 assert.equal(equipmentResponse.clientId, 456)
-assert.equal(equipmentResponse.payload.readInt32BE(0), 456)
+assert.equal(inflateSync(equipmentResponse.payload).readInt32BE(0), 456, 'Opcode 74 payload uses the legacy zlib compression wrapper.')
 tcpClient.destroy()
 await new Promise(resolve => tcpServer.server.close(resolve))
 console.log('PASS: production TCP composition dispatches encrypted Flash LOGIN then authenticated opcode handlers')
