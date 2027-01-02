@@ -159,6 +159,7 @@ export function createLegacyPublicPlayerPacket(player: AuthenticatedLegacyGamePl
     int32(0), int32(0), legacyDate(defaultDate),
     int32(0), int32(0), int32(0), int32(0), int32(0),
     int32(0), int32(0), int32(0), int32(0), int32(0), int32(0),
+    int32(0), int32(0),
     legacyDate(defaultDate),
     int32(0), int32(0), int32(0),
   ]
