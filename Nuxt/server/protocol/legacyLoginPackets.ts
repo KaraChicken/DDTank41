@@ -142,6 +142,7 @@ export function createLegacyLoginSuccessPacket(
 
 /** Port of AbstractPacketLib.SendUpdatePublicPlayer (opcode 67). */
 export function createLegacyPublicPlayerPacket(player: AuthenticatedLegacyGamePlayer): GamePacket {
+  const defaultDate = new Date(2000, 0, 1)
   const fields = [
     int32(player.gp), int32(0), int32(0), int32(0),
     int32(0), int32(0), int32(0),
@@ -152,7 +153,14 @@ export function createLegacyPublicPlayerPacket(player: AuthenticatedLegacyGamePl
     int32(player.guildId), legacyString(player.guildName),
     int32(0), int32(0), int32(0), int32(0),
     legacyString(''), legacyString(''),
-    int32(0), int32(0),
+    int32(0), int32(0), int32(0), legacyString(''),
+    int32(0), legacyString(''), int32(0), legacyString(''),
+    legacyDate(defaultDate),
+    int32(0), int32(0), legacyDate(defaultDate),
+    int32(0), int32(0), int32(0), int32(0), int32(0),
+    int32(0), int32(0), int32(0), int32(0), int32(0), int32(0),
+    legacyDate(defaultDate),
+    int32(0), int32(0), int32(0),
   ]
   return {
     code: 67,
@@ -162,4 +170,3 @@ export function createLegacyPublicPlayerPacket(player: AuthenticatedLegacyGamePl
     payload: Buffer.concat(fields),
   }
 }
-
