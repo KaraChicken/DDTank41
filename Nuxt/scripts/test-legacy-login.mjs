@@ -71,3 +71,66 @@ const responseFrame = serverCodec.encode({
 })
 assert.equal(clientCodec.decode(responseFrame)[0]?.payload[0], 0)
 console.log('PASS: encrypted SWF LOGIN uses default key, then negotiated 8-byte session key')
+
+
+import { EventEmitter } from 'node:events'
+import { generateKeyPairSync, publicEncrypt, constants } from 'node:crypto'
+import { createLegacyLoginPacketHandler } from '../server/protocol/legacyLogin.ts'
+import { RoadLoginSessionRegistry } from '../server/services/roadLoginSessionRegistry.ts'
+
+const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 1024 })
+const loginSessions = new RoadLoginSessionRegistry()
+const authenticated = []
+function makeLoginSession() {
+  const socket = new EventEmitter()
+  socket.ended = false
+  socket.destroyed = false
+  socket.end = () => { socket.ended = true }
+  socket.destroy = () => { socket.destroyed = true }
+  const sent = []
+  const keys = []
+  return {
+    socket,
+    sent,
+    keys,
+    session: {
+      socket,
+      send: packet => { sent.push(packet); return true },
+      setKey: key => keys.push(Buffer.from(key)),
+    },
+  }
+}
+function makeLoginPacket(account = 'test-account', password = 'secret-password') {
+  const plain = Buffer.concat([prefix, key, Buffer.from(account + ',' + password)])
+  const encrypted = publicEncrypt({ key: publicKey, padding: constants.RSA_PKCS1_PADDING }, plain)
+  const payload = Buffer.alloc(8 + encrypted.length)
+  payload.writeInt32BE(4100, 0)
+  payload.writeInt32BE(0, 4)
+  encrypted.copy(payload, 8)
+  return { code: 1, clientId: 0, parameter1: 0, parameter2: 0, payload }
+}
+const loginHandler = createLegacyLoginPacketHandler({
+  privateKey,
+  sessions: loginSessions,
+  authenticate: async (account, password) => account === 'test-account' && password === 'secret-password'
+    ? { accountId: 7, characterId: 123, account, nickname: 'Tester' }
+    : null,
+  onAuthenticated: context => authenticated.push(context),
+})
+const firstClient = makeLoginSession()
+await loginHandler(firstClient.session, makeLoginPacket())
+assert.deepEqual(firstClient.keys, [key], 'Switch to the SWF-negotiated key immediately after RSA decryption.')
+assert.equal(authenticated.length, 1)
+assert.equal(authenticated[0].version, 4100)
+assert.equal(authenticated[0].player.characterId, 123)
+assert.equal(loginSessions.containsAccount('test-account'), true)
+
+const duplicateClient = makeLoginSession()
+await loginHandler(duplicateClient.session, makeLoginPacket())
+assert.equal(duplicateClient.sent[0]?.code, 2, 'Duplicate account login receives the legacy KIT_USER response.')
+assert.equal(duplicateClient.socket.ended, true)
+assert.equal(authenticated.length, 1, 'Duplicate login must not activate a second player.')
+
+firstClient.socket.emit('close')
+assert.equal(loginSessions.containsAccount('test-account'), false, 'Disconnect releases the account session.')
+console.log('PASS: TypeScript LOGIN handler RSA decrypt, SQLite-auth adapter contract, key switch and duplicate-session rejection')
