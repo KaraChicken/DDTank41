@@ -518,6 +518,7 @@ export function createCenterTcpServer(options: CenterTcpServerOptions): {
   const server = createGameTcpServer({
     host: options.host,
     port: options.port,
+    encrypted: false,
     onClientError: options.onClientError,
     onPacket: (session: GameTcpSession, packet: GamePacket) => {
       const socket = session.socket
