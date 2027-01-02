@@ -1,4 +1,5 @@
 import type { GamePacket } from './gsPacket.ts'
+import { deflateSync } from 'node:zlib'
 import type { GameTcpSession } from '../runtime/gameTcpServer.ts'
 import type { AuthenticatedLegacyGamePlayer } from './legacyLogin.ts'
 import { listLegacyEquipment } from '../repositories/gameplayRepository.ts'
