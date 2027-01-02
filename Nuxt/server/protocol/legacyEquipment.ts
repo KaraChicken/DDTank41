@@ -131,7 +131,8 @@ export async function handleLegacyEquipmentListRequest(
     return
   }
 
-  const equipment = listLegacyEquipment(player.characterId)\n  const now = new Date()\n  const payload = Buffer.concat([
+  const equipment = listLegacyEquipment(player.characterId)
+  const now = new Date()\n  const payload = Buffer.concat([
     int32(player.characterId),
     legacyString(player.nickname),
     int32(player.agility),
