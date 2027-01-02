@@ -189,3 +189,43 @@ assert.equal(dispatchedOverTcp, true)
 tcpClient.destroy()
 await new Promise(resolve => tcpServer.server.close(resolve))
 console.log('PASS: production TCP composition dispatches encrypted Flash LOGIN then authenticated opcode handlers')
+
+
+import { randomBytes } from 'node:crypto'
+import { createCenterTcpServer } from '../server/services/centerTcpServer.ts'
+import { connectCenterGamePeer } from '../server/services/centerGamePeerClient.ts'
+
+const centerSecret = randomBytes(32).toString('base64url')
+const center = createCenterTcpServer({
+  host: '127.0.0.1',
+  port: 0,
+  servers: [{ id: 9, name: 'TS-Game', ip: '127.0.0.1', port: 9200, lowestLevel: 1, mustLevel: 1, total: 100 }],
+  credentials: [{ serverId: 9, serverName: 'TS-Game', secret: centerSecret }],
+})
+await new Promise(resolve => center.server.once('listening', resolve))
+const centerAddress = center.server.address()
+assert.ok(centerAddress && typeof centerAddress === 'object')
+const centerPeer = await connectCenterGamePeer({
+  host: '127.0.0.1',
+  port: centerAddress.port,
+  serverId: 9,
+  serverName: 'TS-Game',
+  secret: centerSecret,
+})
+await centerPeer.registerPlayer({
+  playerId: 901,
+  account: 'center-test',
+  passwordProof: 'scrypt$test-hash-proof',
+  isFirst: false,
+})
+assert.equal(center.players.getPlayer(901)?.name, 'center-test')
+assert.equal(await centerPeer.requestLogin(901), true)
+centerPeer.notifyOnline(901, 0)
+await new Promise(resolve => setTimeout(resolve, 30))
+assert.equal(center.players.getPlayer(901)?.state, 2)
+centerPeer.notifyOffline(901, 0)
+await new Promise(resolve => setTimeout(resolve, 30))
+assert.equal(center.players.getPlayer(901)?.currentServerId, null)
+centerPeer.close()
+await new Promise(resolve => center.server.close(resolve))
+console.log('PASS: HMAC Center peer registration, login approval and online/offline lifecycle')
