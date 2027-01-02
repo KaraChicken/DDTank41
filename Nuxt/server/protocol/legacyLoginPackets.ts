@@ -170,3 +170,61 @@ export function createLegacyPublicPlayerPacket(player: AuthenticatedLegacyGamePl
     payload: Buffer.concat(fields),
   }
 }
+
+/**
+ * Safe, empty-state counterparts for the first auxiliary packets emitted by
+ * GamePlayer.Login when the SQLite model has no legacy VIP/rank/weakless data.
+ */
+export function createLegacyLoginBootstrapPackets(
+  player: AuthenticatedLegacyGamePlayer,
+  now = new Date(),
+): GamePacket[] {
+  const defaultDate = new Date(2000, 0, 1)
+  return [
+    {
+      code: 15,
+      clientId: player.characterId,
+      parameter1: 0,
+      parameter2: 0,
+      payload: int32(0), // Empty weakless-guild progress byte array.
+    },
+    {
+      code: 5,
+      clientId: 0,
+      parameter1: 0,
+      parameter2: 0,
+      payload: legacyDate(now),
+    },
+    {
+      code: 13,
+      clientId: 0,
+      parameter1: 0,
+      parameter2: 0,
+      payload: Buffer.concat([bool(true), int32(0)]), // New character's daily award is available.
+    },
+    {
+      code: 34,
+      clientId: player.characterId,
+      parameter1: 0,
+      parameter2: 0,
+      payload: int32(0), // No legacy title/rank records have been imported.
+    },
+    {
+      code: 92,
+      clientId: player.characterId,
+      parameter1: 0,
+      parameter2: 0,
+      payload: Buffer.concat([
+        byte(0), int32(0), int32(0), legacyDate(defaultDate),
+        legacyDate(defaultDate), int32(0), bool(false),
+      ]),
+    },
+    {
+      code: 227,
+      clientId: 0,
+      parameter1: 0,
+      parameter2: 0,
+      payload: Buffer.concat([bool(false), int32(0), bool(false), bool(false)]),
+    },
+  ]
+}
