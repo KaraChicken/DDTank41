@@ -34,7 +34,7 @@ function reportClientError(error: unknown, socket: Socket, handler?: (error: Err
 export function createGameTcpServer(options: GameTcpServerOptions): Server {
   const server = createServer((socket) => {
     let dispatch = Promise.resolve()
-    const codec = new GamePacketStreamCodec(options.encrypted ?? false)
+    const codec = new GamePacketStreamCodec(options.encrypted ?? true)
     const session: GameTcpSession = {
       socket,
       send: packet => socket.write(codec.encode(packet)),
