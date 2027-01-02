@@ -134,3 +134,58 @@ assert.equal(authenticated.length, 1, 'Duplicate login must not activate a secon
 firstClient.socket.emit('close')
 assert.equal(loginSessions.containsAccount('test-account'), false, 'Disconnect releases the account session.')
 console.log('PASS: TypeScript LOGIN handler RSA decrypt, SQLite-auth adapter contract, key switch and duplicate-session rejection')
+
+
+import { createConnection } from 'node:net'
+import { createLegacyGameTcpServer } from '../server/protocol/legacyGameServer.ts'
+
+let authenticatedOverTcp = false
+let dispatchedOverTcp = false
+let dispatchResolve
+const dispatched = new Promise(resolve => { dispatchResolve = resolve })
+const tcpServer = createLegacyGameTcpServer({
+  host: '127.0.0.1',
+  port: 0,
+  privateKey,
+  authenticate: async (account, password) => account === 'test-account' && password === 'secret-password'
+    ? { accountId: 7, characterId: 456, account, nickname: 'TcpTester' }
+    : null,
+  onAuthenticated: async () => { authenticatedOverTcp = true },
+  handlers: new Map([[47, async (_session, packet) => {
+    assert.equal(packet.code, 47)
+    dispatchedOverTcp = true
+    dispatchResolve()
+  }]]),
+})
+await new Promise(resolve => tcpServer.server.once('listening', resolve))
+const address = tcpServer.server.address()
+assert.ok(address && typeof address === 'object')
+const tcpClient = createConnection(address.port, '127.0.0.1')
+await new Promise((resolve, reject) => {
+  tcpClient.once('connect', resolve)
+  tcpClient.once('error', reject)
+})
+const tcpCodec = new GamePacketStreamCodec(true)
+tcpClient.write(tcpCodec.encode(makeLoginPacket()))
+tcpCodec.setKey(key)
+await new Promise((resolve, reject) => {
+  const deadline = setTimeout(() => reject(new Error('Timed out waiting for TCP login activation.')), 3000)
+  const poll = () => {
+    if (authenticatedOverTcp) {
+      clearTimeout(deadline)
+      resolve()
+    } else setTimeout(poll, 10)
+  }
+  poll()
+})
+tcpClient.write(tcpCodec.encode({
+  code: 47, clientId: 0, parameter1: 0, parameter2: 0, payload: Buffer.alloc(4),
+}))
+await Promise.race([
+  dispatched,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for registered opcode dispatch.')), 3000)),
+])
+assert.equal(dispatchedOverTcp, true)
+tcpClient.destroy()
+await new Promise(resolve => tcpServer.server.close(resolve))
+console.log('PASS: production TCP composition dispatches encrypted Flash LOGIN then authenticated opcode handlers')
