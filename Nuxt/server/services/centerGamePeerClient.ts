@@ -232,13 +232,17 @@ export async function connectCenterGamePeer(options: CenterGamePeerOptions) {
       send({ code: CENTER_PEER_PING_CODE, clientId: 0, parameter1: 0, parameter2: 0, payload: int32(onlinePlayers.size) })
     },
     notifyOffline(playerId: number, guildId: number): void {
-      if (!onlinePlayers.delete(playerId)) return
+      const wasOnline = onlinePlayers.delete(playerId)
       if (closed || socket.destroyed || !ready) return
+      // Also release Center's LOGGING_IN reservation if the client disconnects
+      // before GamePlayer activation has announced it as online.
       send({
         code: PLAYER_OFFLINE_CODE, clientId: 0, parameter1: 0, parameter2: 0,
         payload: Buffer.concat([int32(1), int32(playerId), int32(guildId)]),
       })
-      send({ code: CENTER_PEER_PING_CODE, clientId: 0, parameter1: 0, parameter2: 0, payload: int32(onlinePlayers.size) })
+      if (wasOnline) {
+        send({ code: CENTER_PEER_PING_CODE, clientId: 0, parameter1: 0, parameter2: 0, payload: int32(onlinePlayers.size) })
+      }
     },
     close(): void {
       closed = true
