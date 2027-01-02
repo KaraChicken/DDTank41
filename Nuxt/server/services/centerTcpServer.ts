@@ -30,6 +30,8 @@ export const CENTER_PEER_HANDSHAKE_ACK_CODE = 244
 export const CENTER_PEER_PING_CODE = 12
 
 const CENTER_USER_LOGIN_CODE = 3
+const CENTER_PLAYER_REGISTER_CODE = 245
+const CENTER_PLAYER_REGISTER_ACK_CODE = 246
 const CENTER_USER_OFFLINE_CODE = 4
 const CENTER_USER_ONLINE_CODE = 5
 const CENTER_QUEST_USER_STATE_CODE = 6
@@ -469,6 +471,44 @@ export function createCenterTcpServer(options: CenterTcpServerOptions): {
     return false
   }
 
+  function handlePlayerRegistrationPacket(
+    session: GameTcpSession,
+    serverId: number,
+    packet: GamePacket,
+  ): boolean {
+    if (packet.code !== CENTER_PLAYER_REGISTER_CODE) return false
+    if (packet.payload.length < 11) throw new Error('Center player-registration payload is truncated.')
+    const playerId = readInt32(packet.payload, 0)
+    const isFirstByte = packet.payload[4]
+    if (isFirstByte !== 0 && isFirstByte !== 1) throw new Error('Center player-registration flag is invalid.')
+    const account = readLegacyString(packet.payload, 5)
+    const passwordProof = readLegacyString(packet.payload, account.nextOffset)
+    if (
+      passwordProof.nextOffset !== packet.payload.length ||
+      !account.value.trim() || account.value.length > 254 ||
+      !passwordProof.value || passwordProof.value.length > 512
+    ) {
+      throw new Error('Center player-registration fields are invalid.')
+    }
+
+    // Only an HMAC-authenticated Game Server peer can register or refresh a
+    // player. Password material is a one-way proof/hash, never plaintext.
+    const previousServerId = players.createPlayer({
+      id: playerId,
+      name: account.value,
+      password: passwordProof.value,
+      isFirst: isFirstByte === 1,
+    })
+    if (previousServerId !== null && previousServerId !== serverId) {
+      sendKitoffUser(previousServerId, playerId)
+    }
+    session.send(createPacket(CENTER_PLAYER_REGISTER_ACK_CODE, Buffer.concat([
+      encodeInt32(playerId),
+      encodeBoolean(true),
+    ])))
+    return true
+  }
+
   function handlePlayerPresencePacket(
     session: GameTcpSession,
     serverId: number,
@@ -610,6 +650,7 @@ export function createCenterTcpServer(options: CenterTcpServerOptions): {
         return
       }
 
+      if (handlePlayerRegistrationPacket(session, authenticatedServerId, packet)) return
       if (handlePlayerPresencePacket(session, authenticatedServerId, packet)) return
       if (handleWorldBossPacket(packet)) return
       if (handleMacroDropPacket(authenticatedServerId, packet)) return
