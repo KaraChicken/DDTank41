@@ -172,7 +172,7 @@ const initialPacketsReady = new Promise(resolve => { resolveInitialPackets = res
 tcpClient.on('data', chunk => {
   for (const packet of tcpCodec.decode(chunk)) {
     initialPackets.set(packet.code, packet)
-    if (initialPackets.has(1) && initialPackets.has(67)) resolveInitialPackets()
+    if ([1, 67, 15, 5, 13, 34, 92, 227].every(code => initialPackets.has(code))) resolveInitialPackets()
   }
 })
 tcpClient.write(tcpCodec.encode(makeLoginPacket()))
