@@ -30,44 +30,36 @@ export default defineNitroPlugin(async (nitroApp) => {
   const port = integer('NUXT_GAME_TCP_PORT', 1, 65535)
   const serverId = integer('NUXT_GAME_SERVER_ID', 1, 2_147_483_647)
   const serverName = required('NUXT_GAME_SERVER_NAME')
-
-  void (async () => {
-    const centerPeer = await connectCenterGamePeer({
-      host: required('NUXT_CENTER_TCP_HOST'),
-      port: integer('NUXT_CENTER_TCP_PORT', 1, 65535),
-      serverId,
-      serverName,
-      secret: required('NUXT_CENTER_PEER_SECRET'),
-    })
+  const centerPeer = await connectCenterGamePeer({
+    host: required('NUXT_CENTER_TCP_HOST'),
+    port: integer('NUXT_CENTER_TCP_PORT', 1, 65535),
+    serverId,
+    serverName,
+    secret: required('NUXT_CENTER_PEER_SECRET'),
+  })
 
   const game = createLegacyGameTcpServer({
-      host,
-      port,
-      serverId,
-      privateKey: createPrivateKey(privateKeyPem),
-      centerPeer,
-      onAuthenticated: async () => {
-        // Player data and the first Flash response are emitted by the
-        // source-derived login pipeline after Center grants the login.
-      },
-      onClientError: error => {
-        console.error('[legacy-game-tcp]', error)
-      },
-    })
+    host,
+    port,
+    serverId,
+    privateKey: createPrivateKey(privateKeyPem),
+    centerPeer,
+    onAuthenticated: async () => {
+      // Center approval is complete; the login pipeline sends the initial
+      // Flash login-success and public-character packets after this hook.
+    },
+    onClientError: error => console.error('[legacy-game-tcp]', error),
+  })
 
   game.server.on('listening', () => {
-      console.info(`[legacy-game-tcp] listening on ${host}:${port}; Center peer authenticated.`)
-    })
+    console.info(`[legacy-game-tcp] listening on ${host}:${port}; Center peer authenticated.`)
+  })
   game.server.on('error', error => {
-      console.error('[legacy-game-tcp] server error', error)
-      centerPeer.close()
-    })
+    console.error('[legacy-game-tcp] server error', error)
+    centerPeer.close()
+  })
   nitroApp.hooks.hook('close', async () => {
-      game.server.close()
-      centerPeer.close()
-    })
-  })().catch(error => {
-    console.error('[legacy-game-tcp] startup failed', error)
-    throw error
+    game.server.close()
+    centerPeer.close()
   })
 })
