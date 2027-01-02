@@ -11,7 +11,7 @@
 
 
 /* Legacy DDTank landing page migrated from Tank.Flash/index.htm */
-.legacy-home{min-height:100vh;padding:34px 20px 26px;color:#1d3c41;background:#e1c192 url('/DDTank41/legacy-assets/bg.jpg') no-repeat top center;background-size:cover;font-family:Cambria,Palatino,'Palatino Linotype',Georgia,serif}
+.legacy-home{min-height:100vh;padding:34px 20px 26px;color:#1d3c41;background:#e1c192 url('/legacy-assets/bg.jpg') no-repeat top center;background-size:cover;font-family:Cambria,Palatino,'Palatino Linotype',Georgia,serif}
 .legacy-container{width:min(100%,1000px);min-height:calc(100vh - 60px);margin:0 auto;display:flex;flex-direction:column;align-items:center}
 .legacy-heading{text-align:center;width:100%;padding:12px 20px 18px;text-shadow:1px 1px 1px rgba(255,255,255,.35)}
 .legacy-kicker{margin:0 0 10px;color:#356f7b;font-size:12px;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
