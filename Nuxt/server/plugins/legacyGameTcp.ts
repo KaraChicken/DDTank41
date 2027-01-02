@@ -2,6 +2,7 @@ import { createPrivateKey } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { connectCenterGamePeer } from '../services/centerGamePeerClient.ts'
 import { createLegacyGameTcpServer } from '../protocol/legacyGameServer.ts'
+import { handleLegacyEquipmentListRequest } from '../protocol/legacyEquipment.ts'
 
 function required(name: string): string {
   const value = process.env[name]?.trim()
@@ -44,6 +45,7 @@ export default defineNitroPlugin(async (nitroApp) => {
     serverId,
     privateKey: createPrivateKey(privateKeyPem),
     centerPeer,
+    handlers: new Map([[74, handleLegacyEquipmentListRequest]]),
     onAuthenticated: async () => {
       // Center approval is complete; the login pipeline sends the initial
       // Flash login-success and public-character packets after this hook.
