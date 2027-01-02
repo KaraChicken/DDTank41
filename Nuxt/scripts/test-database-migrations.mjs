@@ -37,6 +37,7 @@ if (process.env.NODE_ENV !== 'production') {
       '0006_item_templates',
       '0007_inventory_wire_fields',
       '0008_unique_equipment_slots',\n      '0009_account_access_control',
+      '0010_game_login_tickets',
     ])
     assert.equal(memoryDb.pragma('foreign_keys', { simple: true }), 1)
   } finally {
@@ -77,6 +78,7 @@ try {
     '0007_inventory_wire_fields',
     '0008_unique_equipment_slots',
     '0009_account_access_control',
+      '0010_game_login_tickets',
   ])
 
   runMigrations(db)
@@ -97,6 +99,7 @@ try {
     'legacy_account_links',
     'center_runtime_config',
     'game_item_templates',
+    'game_login_tickets',
   ]) {
     assert.ok(tables.has(table), `Expected migrated table: ${table}`)
   }
@@ -118,6 +121,28 @@ try {
     db.prepare('SELECT is_banned FROM account_users WHERE id = ?').get(account.lastInsertRowid).is_banned,
     1,
     'The game login can enforce the legacy forbidden-account state',
+  )
+
+  const ticketHash = 'a'.repeat(64)
+  db.prepare(`
+    INSERT INTO game_login_tickets (token_hash, account_id, expires_at, created_at)
+    VALUES (?, ?, ?, ?)
+  `).run(ticketHash, account.lastInsertRowid, now + 60_000, now)
+  assert.equal(
+    db.prepare(`
+      UPDATE game_login_tickets SET consumed_at = ?
+      WHERE token_hash = ? AND account_id = ? AND expires_at > ? AND consumed_at IS NULL
+    `).run(now, ticketHash, account.lastInsertRowid, now).changes,
+    1,
+    'A valid game login ticket can be consumed once',
+  )
+  assert.equal(
+    db.prepare(`
+      UPDATE game_login_tickets SET consumed_at = ?
+      WHERE token_hash = ? AND account_id = ? AND expires_at > ? AND consumed_at IS NULL
+    `).run(now + 1, ticketHash, account.lastInsertRowid, now + 1).changes,
+    0,
+    'A consumed game login ticket cannot be replayed',
   )
 
   assert.throws(
@@ -343,6 +368,7 @@ try {
     '0007_inventory_wire_fields',
     '0008_unique_equipment_slots',
     '0009_account_access_control',
+      '0010_game_login_tickets',
   ])
   assert.equal(
     upgradeDb.prepare('SELECT username FROM account_users WHERE id = ?').get(existingAccount.lastInsertRowid).username,
@@ -486,6 +512,7 @@ try {
     '0007_inventory_wire_fields',
     '0008_unique_equipment_slots',
     '0009_account_access_control',
+      '0010_game_login_tickets',
   ])
   assert.deepEqual(rollbackDb.pragma('foreign_key_check'), [])
 } finally {
