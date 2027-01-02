@@ -56,11 +56,11 @@ host/port 必須與 SWF 從舊系統 ServerList 取得的值完全相同。id �
 
 ## TypeScript 原生 Flash TCP 登入（進行中）
 
-舊 SWF 的 Opcode 1 會直接連到 Game TCP listener。啟用下列設定後，Nitro 啟動時會先以 HMAC 向 Node Center peer 完成認證，再啟動加密 Game TCP listener。登入使用 SQLite 帳密與角色資料，向 Center 註冊玩家、取得 Opcode 3 核准，並回送舊協議 LOGIN success（Opcode 1）及 public player（Opcode 67）。
+舊 SWF 的 Opcode 1 會直接連到 Game TCP listener。啟用下列設定後，Nitro 啟動時會先以 HMAC 向 Node Center peer 完成認證，再啟動加密 Game TCP listener。登入使用 SQLite 帳密或 `/api/v1/game/launch` 發出的單次票證與角色資料，向 Center 註冊玩家、取得 Opcode 3 核准，並回送舊協議 LOGIN success（Opcode 1）及 public player（Opcode 67）。直接模式會略過舊 `CreateLogin.aspx`，因此不需要 `NUXT_GAME_LOGIN_URL`／`NUXT_GAME_LOGIN_KEY`，只儲存票證 SHA-256，TCP 登入時原子性消耗，不能重放。
 
 | 變數 | 用途 |
 | --- | --- |
-| `NUXT_GAME_TCP_ENABLED` | 設為 `true` 才啟動 TypeScript Flash TCP listener；預設關閉 |
+| `NUXT_GAME_TCP_ENABLED` | 設為 `true` 啟用直接 TypeScript 登入模式並啟動 Flash TCP listener；預設關閉 |
 | `NUXT_GAME_TCP_HOST` | TCP bind host，預設 `0.0.0.0` |
 | `NUXT_GAME_TCP_PORT` | Flash TCP listener port，必填 |
 | `NUXT_GAME_SERVER_ID` | Center catalog 中對應的 server ID，必填 |
