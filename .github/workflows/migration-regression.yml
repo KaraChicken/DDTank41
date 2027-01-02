@@ -92,6 +92,14 @@ jobs:
           NUXT_DB_PATH: ${{ runner.temp }}/ddtank-feature-test.sqlite
           FEATURE_TEST_BASE_URL: http://127.0.0.1:3000
           NUXT_APP_BASE_URL: /
+          NUXT_GAME_LAUNCH_ENABLED: "true"
+          NUXT_GAME_LOGIN_URL: http://127.0.0.1:4001/login
+          NUXT_GAME_LOGIN_KEY: test-login-key
+          NUXT_GAME_CONFIG_URL: http://127.0.0.1:4001/config.xml
+          NUXT_GAME_SWF_URL: http://127.0.0.1:3000/flash/Loading.swf
+          NUXT_GAME_SOCKET_PROXY_PUBLIC_URL: ws://127.0.0.1:39502
+          NUXT_GAME_SOCKET_PROXY_SECRET: ci-socket-proxy-secret-with-at-least-32-bytes
+          NUXT_GAME_SOCKET_TARGETS: '[{"id":"ci-echo","host":"127.0.0.1","port":39501}]'
         run: npm run test:migration
       - name: Disassemble original Loading SWF methods
         run: python3 scripts/audit-swf-loader-flow.py
