@@ -42,9 +42,13 @@ assert.deepEqual(
   { byPlayerId: true, playerId: 1234 },
   'Flash ByteArray.readBoolean treats any non-zero byte as true',
 )
-assert.throws(() => decodeGuildCommandRequest(Buffer.concat([int(1), int(0)])), ClientRequestProtocolError)
+assert.deepEqual(
+  decodeGuildCommandRequest(Buffer.concat([int(1), int(0), byte(7)])),
+  { subCommand: 1, payload: Buffer.concat([int(0), byte(7)]) },
+  'preserve valid unimplemented guild subcommand payloads for later dispatch',
+)
 assert.throws(() => decodeUnchainEquipmentRequest(Buffer.concat([int(1), byte(0)])), ClientRequestProtocolError)
 
 console.log('PASS: SWF inventory, equipment-view and guild-application request payload decoding')
-console.log('PASS: truncation, unsupported subcommands and trailing-byte rejection')
+console.log('PASS: truncation, opaque guild payload preservation and trailing-byte rejection')
 console.log('PASS: Flash boolean and legacy negative-count semantics preserved')
