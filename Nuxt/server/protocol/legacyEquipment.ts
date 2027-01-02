@@ -120,6 +120,7 @@ export async function handleLegacyEquipmentListRequest(
   session: GameTcpSession,
   packet: GamePacket,
   player: AuthenticatedLegacyGamePlayer,
+  getEquipment: (characterId: number) => ReturnType<typeof listLegacyEquipment> = listLegacyEquipment,
 ): Promise<void> {
   if (packet.code !== 74) throw new Error('Expected legacy equipment-list opcode 74.')
   const requested = readRequestedPlayer(packet.payload)
