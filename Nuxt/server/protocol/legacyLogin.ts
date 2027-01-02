@@ -97,3 +97,131 @@ export function decodeLegacyLoginPlaintext(plaintext: Buffer): LegacyLoginCreden
     password,
   }
 }
+
+
+import type { KeyObject } from 'node:crypto'
+import { decryptLegacyRsaPayload } from './legacyRsa.ts'
+import type { GameTcpSession } from '../runtime/gameTcpServer.ts'
+import { findAccountByIdentifier, verifyPassword } from '../utils/auth.ts'
+import { getCharacterForAccount } from '../repositories/gameplayRepository.ts'
+import { RoadLoginSessionRegistry } from '../services/roadLoginSessionRegistry.ts'
+
+export interface AuthenticatedLegacyGamePlayer {
+  accountId: number
+  characterId: number
+  account: string
+  nickname: string
+}
+
+export interface LegacyLoginHandlerOptions {
+  privateKey: KeyObject
+  sessions?: RoadLoginSessionRegistry
+  authenticate?: (account: string, password: string) => Promise<AuthenticatedLegacyGamePlayer | null>
+  /**
+   * Complete the legacy center-server approval / GamePlayer activation step.
+   * The old Game.Server does not consider the player online until its
+   * LoginServerConnector receives the allow-login acknowledgement.
+   */
+  onAuthenticated: (context: {
+    session: GameTcpSession
+    player: AuthenticatedLegacyGamePlayer
+    version: number
+    clientType: number
+  }) => void | Promise<void>
+}
+
+const DEFAULT_LOGIN_SESSIONS = new RoadLoginSessionRegistry()
+
+async function authenticateSqliteGameAccount(
+  accountName: string,
+  password: string,
+): Promise<AuthenticatedLegacyGamePlayer | null> {
+  const account = findAccountByIdentifier(accountName)
+  if (!account || !(await verifyPassword(password, account.password_hash))) return null
+
+  const character = getCharacterForAccount(account.id)
+  if (!character) return null
+
+  return {
+    accountId: account.id,
+    characterId: character.id,
+    account: account.username,
+    nickname: character.nickname,
+  }
+}
+
+function createKitoffPacket(message: string) {
+  const encoded = Buffer.from(message, 'utf8')
+  const payload = Buffer.allocUnsafe(2 + encoded.length + 1)
+  payload.writeUInt16BE(encoded.length + 1, 0)
+  encoded.copy(payload, 2)
+  payload[payload.length - 1] = 0
+  return {
+    code: 2,
+    clientId: 0,
+    parameter1: 0,
+    parameter2: 0,
+    payload,
+  }
+}
+
+/**
+ * TypeScript port of Game.Server.Packets.Client.UserLoginHandler.
+ *
+ * The TCP stream must be created with encrypted=true: the SWF sends LOGIN
+ * using ByteSocket's default key, then switches to the random 8-byte key
+ * immediately after sending the RSA ciphertext.
+ */
+export function createLegacyLoginPacketHandler(options: LegacyLoginHandlerOptions) {
+  const sessions = options.sessions ?? DEFAULT_LOGIN_SESSIONS
+  const authenticate = options.authenticate ?? authenticateSqliteGameAccount
+
+  return async (session: GameTcpSession, packet: import('./gsPacket.ts').GamePacket): Promise<void> => {
+    const envelope = decodeLegacyLoginRequest(packet.code, packet.payload)
+    if (envelope.kind === 'ignored-client-type') return
+
+    let credentials: LegacyLoginCredentials
+    try {
+      const plaintext = decryptLegacyRsaPayload(envelope.request.encryptedPayload, options.privateKey)
+      credentials = decodeLegacyLoginPlaintext(plaintext)
+    } catch {
+      session.send(createKitoffPacket('登入資料無效。'))
+      session.socket.end()
+      return
+    }
+
+    // Match C#: setKey occurs immediately after RSA decryption, before
+    // duplicate-account and account-verification checks.
+    session.setKey(credentials.sessionKey)
+
+    const player = await authenticate(credentials.account, credentials.password)
+    if (!player || sessions.containsAccount(player.account)) {
+      session.send(createKitoffPacket('帳號或密碼錯誤，或帳號已在線上。'))
+      session.socket.end()
+      return
+    }
+
+    const client = {
+      isConnected: true,
+      player: { account: player.account },
+    }
+    sessions.add(player.characterId, client)
+    session.socket.once('close', () => {
+      client.isConnected = false
+      sessions.clearLoginPlayerIfSame(player.characterId, client)
+    })
+
+    try {
+      await options.onAuthenticated({
+        session,
+        player,
+        version: envelope.request.version,
+        clientType: envelope.request.clientType,
+      })
+    } catch (error) {
+      sessions.clearLoginPlayerIfSame(player.characterId, client)
+      session.socket.destroy()
+      throw error
+    }
+  }
+}
