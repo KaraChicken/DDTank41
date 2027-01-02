@@ -150,7 +150,12 @@ const tcpServer = createLegacyGameTcpServer({
   port: 0,
   privateKey,
   authenticate: async (account, password) => account === 'test-account' && password === 'secret-password'
-    ? { accountId: 7, characterId: 456, account, nickname: 'TcpTester' }
+    ? {
+      accountId: 7, characterId: 456, account, nickname: 'TcpTester',
+      passwordProof: 'scrypt$test-proof', guildId: 0, guildName: '',
+      attack: 10, defence: 10, agility: 10, luck: 10, gp: 0, grade: 1,
+      sex: 0, style: '', colors: '', skin: '',
+    }
     : null,
   onAuthenticated: async () => { authenticatedOverTcp = true },
   handlers: new Map([[74, handleLegacyEquipmentListRequest], [47, async (_session, packet) => {
