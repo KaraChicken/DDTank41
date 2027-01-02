@@ -35,6 +35,56 @@ export function requireCharacterId(accountId: number): number {
   return row.id
 }
 
+
+export interface LegacyEquipmentItem {
+  id: number
+  template_id: number
+  bag_type: number
+  count: number
+  place: number
+  is_bound: number
+  valid_days: number
+  strengthen_level: number
+  attack_compose: number
+  defend_compose: number
+  agility_compose: number
+  luck_compose: number
+  color: string
+  skin: string
+  begin_at: number
+  hole1: number
+  hole2: number
+  hole3: number
+  hole4: number
+  hole5: number
+  hole6: number
+  is_judge: number
+  hole5_level: number
+  hole5_exp: number
+  hole6_level: number
+  hole6_exp: number
+  gold_template_id: number | null
+  gold_valid_days: number
+  gold_begin_at: number
+  latent_energy_current: string
+  latent_energy_new: string
+  latent_energy_end_at: number
+  is_used: number
+  pic: string
+  refinery_level: number
+}
+
+export function listLegacyEquipment(characterId: number): LegacyEquipmentItem[] {
+  return getDatabase().prepare(`
+    SELECT i.*, COALESCE(t.pic, '') AS pic,
+      COALESCE(t.refinery_level, 0) AS refinery_level
+    FROM game_inventory_items i
+    LEFT JOIN game_item_templates t ON t.template_id = i.template_id
+    WHERE i.character_id = ? AND i.bag_type = 0 AND i.place >= 0 AND i.place < 31
+    ORDER BY i.place, i.id
+  `).all(characterId) as LegacyEquipmentItem[]
+}
+
 export function listInventory(characterId: number, bagType?: number) {
   const db = getDatabase()
   const query = bagType === undefined
