@@ -76,6 +76,7 @@ try {
     '0006_item_templates',
     '0007_inventory_wire_fields',
     '0008_unique_equipment_slots',
+    '0009_account_access_control',
   ])
 
   runMigrations(db)
