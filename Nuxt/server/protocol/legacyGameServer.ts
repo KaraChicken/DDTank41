@@ -4,11 +4,16 @@ import type { GamePacket } from './gsPacket.ts'
 import { createGameTcpServer, type GameTcpSession } from '../runtime/gameTcpServer.ts'
 import { RoadLoginSessionRegistry } from '../services/roadLoginSessionRegistry.ts'
 import type { CenterGamePeerClient } from '../services/centerGamePeerClient.ts'
-import { createLegacyLoginBootstrapPackets, createLegacyLoginSuccessPacket, createLegacyPublicPlayerPacket } from './legacyLoginPackets.ts'
+import {
+  createLegacyLoginBootstrapPackets,
+  createLegacyLoginSuccessPacket,
+  createLegacyPublicPlayerPacket,
+} from './legacyLoginPackets.ts'
 
 export type LegacyGamePacketHandler = (
   session: GameTcpSession,
   packet: GamePacket,
+  player: AuthenticatedLegacyGamePlayer,
 ) => void | Promise<void>
 
 export interface LegacyGameTcpServerOptions {
@@ -38,6 +43,7 @@ export interface LegacyGameTcpServerOptions {
  */
 export function createLegacyGameTcpServer(options: LegacyGameTcpServerOptions) {
   const authenticatedSessions = new WeakSet<GameTcpSession>()
+  const playersBySession = new WeakMap<GameTcpSession, AuthenticatedLegacyGamePlayer>()
   const loginHandler = createLegacyLoginPacketHandler({
     privateKey: options.privateKey,
     sessions: options.sessions,
@@ -45,6 +51,12 @@ export function createLegacyGameTcpServer(options: LegacyGameTcpServerOptions) {
     authenticate: options.authenticate,
     onAuthenticated: async context => {
       await options.onAuthenticated(context)
+      playersBySession.set(context.session, context.player)
+      context.session.send(createLegacyLoginSuccessPacket(context.player, options.serverId ?? 1))
+      context.session.send(createLegacyPublicPlayerPacket(context.player))
+      for (const packet of createLegacyLoginBootstrapPackets(context.player)) {
+        context.session.send(packet)
+      }
       authenticatedSessions.add(context.session)
     },
   })
@@ -73,13 +85,14 @@ export function createLegacyGameTcpServer(options: LegacyGameTcpServerOptions) {
       }
 
       const handler = handlers.get(packet.code)
-      if (!handler) {
+      const player = playersBySession.get(session)
+      if (!handler || !player) {
         // A missing TypeScript port must not be mistaken for a successful
         // no-op implementation of an existing C# request.
         session.socket.destroy()
         return
       }
-      const player = playersBySession.get(session)\n      if (!player) {\n        session.socket.destroy()\n        return\n      }\n      await handler(session, packet, player)
+      await handler(session, packet, player)
     },
   })
 
