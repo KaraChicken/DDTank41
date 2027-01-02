@@ -1,6 +1,7 @@
 import type { GamePacket } from './gsPacket.ts'
 import type { GameTcpSession } from '../runtime/gameTcpServer.ts'
 import type { AuthenticatedLegacyGamePlayer } from './legacyLogin.ts'
+import { listLegacyEquipment } from '../repositories/gameplayRepository.ts'
 
 function int32(value: number): Buffer {
   const output = Buffer.allocUnsafe(4)
@@ -58,6 +59,61 @@ function readRequestedPlayer(payload: Buffer): { byId: boolean; id?: number; nic
   return { byId, nickname }
 }
 
+function dateFromUnix(value: number): Date {
+  return Number.isFinite(value) && value > 0 ? new Date(value) : new Date(2000, 0, 1)
+}
+
+function serializeEquipmentItem(
+  playerId: number,
+  item: ReturnType<typeof listLegacyEquipment>[number],
+  now: Date,
+): Buffer {
+  const isGold = item.gold_template_id !== null
+  const fields = [
+    byte(item.bag_type),
+    int32(playerId),
+    int32(item.id),
+    int32(item.count),
+    int32(item.place),
+    int32(item.template_id),
+    int32(item.attack_compose),
+    int32(item.defend_compose),
+    int32(item.agility_compose),
+    int32(item.luck_compose),
+    int32(item.strengthen_level),
+    bool(item.is_bound === 1),
+    bool(item.is_judge === 1),
+    legacyDate(dateFromUnix(item.begin_at)),
+    int32(item.valid_days),
+    legacyString(item.color),
+    legacyString(item.skin),
+    bool(item.is_used === 1),
+    int32(item.hole1),
+    int32(item.hole2),
+    int32(item.hole3),
+    int32(item.hole4),
+    int32(item.hole5),
+    int32(item.hole6),
+    legacyString(item.pic),
+    int32(item.refinery_level),
+    legacyDate(now),
+    byte(item.hole5_level),
+    int32(item.hole5_exp),
+    byte(item.hole6_level),
+    int32(item.hole6_exp),
+    bool(isGold),
+  ]
+  if (isGold) {
+    fields.push(int32(item.gold_valid_days), legacyDate(dateFromUnix(item.gold_begin_at)))
+  }
+  fields.push(
+    legacyString(item.latent_energy_current),
+    legacyString(item.latent_energy_new),
+    legacyDate(dateFromUnix(item.latent_energy_end_at)),
+  )
+  return Buffer.concat(fields)
+}
+
 /** Port of UserEquipListHandler + the empty-inventory SendUserEquip response. */
 export async function handleLegacyEquipmentListRequest(
   session: GameTcpSession,
@@ -74,7 +130,7 @@ export async function handleLegacyEquipmentListRequest(
     return
   }
 
-  const payload = Buffer.concat([
+  const equipment = listLegacyEquipment(player.characterId)\n  const now = new Date()\n  const payload = Buffer.concat([
     int32(player.characterId),
     legacyString(player.nickname),
     int32(player.agility),
