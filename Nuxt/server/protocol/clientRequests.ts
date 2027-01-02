@@ -23,6 +23,7 @@ export type EquipmentListRequest =
 export type GuildCommandRequest =
   | { subCommand: 0; guildId: number }
   | { subCommand: 4 | 5; applicantPlayerId: number }
+  | { subCommand: number; payload: Buffer }
 
 export class ClientRequestProtocolError extends Error {
   constructor(message: string) {
@@ -70,6 +71,12 @@ class PayloadReader {
     } catch {
       throw new ClientRequestProtocolError(`${name} contains invalid UTF-8.`)
     }
+  }
+
+  readRemaining(): Buffer {
+    const bytes = this.payload.subarray(this.offset)
+    this.offset = this.payload.length
+    return Buffer.from(bytes)
   }
 
   finish(): void {
@@ -144,5 +151,7 @@ export function decodeGuildCommandRequest(payload: Buffer): GuildCommandRequest 
     reader.finish()
     return request
   }
-  throw new ClientRequestProtocolError(`Unsupported guild subcommand ${subCommand}.`)
+  // The legacy server has handlers for many more subcommands. Preserve their
+  // opaque payloads so dispatch can be added without rejecting valid packets.
+  return { subCommand, payload: reader.readRemaining() }
 }
