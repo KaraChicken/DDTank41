@@ -107,6 +107,34 @@ export function destroyAccountSession(event: H3Event): void {
   deleteCookie(event, SESSION_COOKIE, { path: '/' })
 }
 
+
+/** Store a one-time credential consumed by the legacy Flash TCP LOGIN handler. */
+export function issueGameLoginTicket(accountId: number, token: string, expiresAt: number): void {
+  if (!Number.isSafeInteger(accountId) || accountId <= 0) throw new RangeError('Invalid game login ticket account ID.')
+  if (!token || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) {
+    throw new TypeError('Invalid game login ticket.')
+  }
+  const now = Date.now()
+  const tokenHash = createHash('sha256').update(token, 'utf8').digest('hex')
+  getDatabase().prepare(`
+    INSERT INTO game_login_tickets (token_hash, account_id, expires_at, created_at)
+    VALUES (?, ?, ?, ?)
+  `).run(tokenHash, accountId, expiresAt, now)
+}
+
+/** Atomically consume a ticket so a copied Flash credential cannot be replayed. */
+export function consumeGameLoginTicket(accountId: number, token: string): boolean {
+  if (!Number.isSafeInteger(accountId) || accountId <= 0 || !token) return false
+  const now = Date.now()
+  const tokenHash = createHash('sha256').update(token, 'utf8').digest('hex')
+  const result = getDatabase().prepare(`
+    UPDATE game_login_tickets
+    SET consumed_at = ?
+    WHERE token_hash = ? AND account_id = ? AND expires_at > ? AND consumed_at IS NULL
+  `).run(now, tokenHash, accountId, now)
+  return result.changes === 1
+}
+
 export function findAccountByIdentifier(identifier: string): AccountRow | undefined {
   const normalized = normalize(identifier)
   return getDatabase().prepare(`
