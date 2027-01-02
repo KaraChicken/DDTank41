@@ -4,6 +4,7 @@ import type { GamePacket } from './gsPacket.ts'
 import { createGameTcpServer, type GameTcpSession } from '../runtime/gameTcpServer.ts'
 import { RoadLoginSessionRegistry } from '../services/roadLoginSessionRegistry.ts'
 import type { CenterGamePeerClient } from '../services/centerGamePeerClient.ts'
+import { createLegacyLoginSuccessPacket, createLegacyPublicPlayerPacket } from './legacyLoginPackets.ts'
 
 export type LegacyGamePacketHandler = (
   session: GameTcpSession,
@@ -13,6 +14,7 @@ export type LegacyGamePacketHandler = (
 export interface LegacyGameTcpServerOptions {
   host: string
   port: number
+  serverId?: number
   privateKey: KeyObject
   sessions?: RoadLoginSessionRegistry
   centerPeer?: CenterGamePeerClient
