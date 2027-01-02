@@ -201,6 +201,17 @@ assert.deepEqual(ringSlots, [
   { template_id: 707, place: 37, is_equipped: 0 },
 ], 'Ring slot exhaustion must preserve both equipped rings and the third item in the bag')
 
+const invalidUnchain = await request('/api/v1/inventory/unchain', {
+  method: 'POST', body: { fromSlot: 31 }, cookie: owner.cookie,
+})
+assert.equal(invalidUnchain.response.status, 400, 'Reject an inventory slot as an equipment slot')
+const unchain = await request('/api/v1/inventory/unchain', {
+  method: 'POST', body: { fromSlot: 7 }, cookie: owner.cookie,
+})
+assert.equal(unchain.response.status, 200, 'Unchain an equipped item by legacy equipment slot')
+assert.equal(unchain.data?.data?.moved, true)
+assert.equal(unchain.data?.data?.toSlot, 38, 'Unchained item moves to the first available inventory slot')
+
 const nullGuild = await request('/api/v1/guilds', { method: 'POST', body: null, cookie: owner.cookie })
 assert.equal(nullGuild.response.status, 400, 'Reject a null guild-creation body')
 const invalidGuildOption = await request('/api/v1/guilds', {
