@@ -8,6 +8,7 @@ export default defineNuxtConfig({
     centerWcfUrl: '',
     centerTcpCatalogUrl: '',
     gameLaunchEnabled: false,
+    gameTcpEnabled: false,
     gameLoginUrl: '',
     gameLoginKey: '',
     gameConfigUrl: '',
