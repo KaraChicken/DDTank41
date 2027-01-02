@@ -120,6 +120,7 @@ export interface AuthenticatedLegacyGamePlayer {
   agility: number
   luck: number
   gp: number
+  grade: number
   sex: number
   style: string
   colors: string
@@ -170,6 +171,7 @@ export async function authenticateSqliteGameAccount(
       agility: 0,
       luck: 0,
       gp: 0,
+      grade: 1,
       sex: 0,
       style: '',
       colors: '',
@@ -194,6 +196,7 @@ export async function authenticateSqliteGameAccount(
     agility: character.agility,
     luck: character.luck,
     gp: character.gp,
+    grade: character.grade,
     sex: character.sex,
     style: character.style,
     colors: character.colors,
