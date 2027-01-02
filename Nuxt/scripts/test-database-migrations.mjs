@@ -36,7 +36,7 @@ if (process.env.NODE_ENV !== 'production') {
       '0005_center_runtime_config',
       '0006_item_templates',
       '0007_inventory_wire_fields',
-      '0008_unique_equipment_slots',
+      '0008_unique_equipment_slots',\n      '0009_account_access_control',
     ])
     assert.equal(memoryDb.pragma('foreign_keys', { simple: true }), 1)
   } finally {
@@ -106,6 +106,18 @@ try {
       (username, username_normalized, email, email_normalized, password_hash, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run('migration_test', 'migration_test', 'migration@example.test', 'migration@example.test', 'test-hash', now, now)
+
+  assert.equal(
+    db.prepare('SELECT is_banned FROM account_users WHERE id = ?').get(account.lastInsertRowid).is_banned,
+    0,
+    'New and migrated accounts default to the unbanned state',
+  )
+  db.prepare('UPDATE account_users SET is_banned = 1 WHERE id = ?').run(account.lastInsertRowid)
+  assert.equal(
+    db.prepare('SELECT is_banned FROM account_users WHERE id = ?').get(account.lastInsertRowid).is_banned,
+    1,
+    'The game login can enforce the legacy forbidden-account state',
+  )
 
   assert.throws(
     () => db.prepare(`
