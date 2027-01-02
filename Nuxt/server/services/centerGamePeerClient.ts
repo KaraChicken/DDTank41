@@ -95,6 +95,7 @@ export async function connectCenterGamePeer(options: CenterGamePeerOptions) {
   const pending = new Map<string, PendingResponse>()
   let ready = false
   let closed = false
+  const onlinePlayers = new Set<number>()
   let resolveHandshake: (() => void) | undefined
   let rejectHandshake: ((error: Error) => void) | undefined
 
