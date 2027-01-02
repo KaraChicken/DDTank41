@@ -26,7 +26,7 @@ try {
   assert.equal(consumeGameLoginTicket(accountId, ticket), true, 'A valid ticket is accepted.')
   assert.equal(consumeGameLoginTicket(accountId, ticket), false, 'A ticket cannot be replayed.')
   assert.equal(consumeGameLoginTicket(accountId + 1, 'another'), false, 'Tickets are bound to an account.')
-  issueGameLoginTicket(accountId, 'expired-ticket', now - 1).catch?.(() => {})
+  assert.throws(() => issueGameLoginTicket(accountId, 'expired-ticket', now - 1), /Invalid game login ticket/)
 } finally {
   db.close()
   rmSync(directory, { recursive: true, force: true })
