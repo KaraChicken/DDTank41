@@ -26,7 +26,7 @@ assert.equal(result.moved, true)
 assert.deepEqual(result.items.map(x => [x.id, x.place, x.count]).sort((a,b) => a[1]-b[1]), [[1, 0, 6], [2, 31, 9]])
 
 result = run([item(1, 0), item(2, 31, 1, { templateId: 101 })], 0, 31)
-assert.deepEqual(result.items.map(x => [x.id, x.place]).sort((a,b) => a[1]-b[1]), [[1, 31], [2, 0]])
+assert.deepEqual(result.items.map(x => [x.id, x.place]).sort((a,b) => a[1]-b[1]), [[2, 0], [1, 31]])
 
 assert.equal(run([item(1, 0)], -1, 31).moved, false)
 assert.equal(run([item(1, 0)], 0, 127).moved, false)
