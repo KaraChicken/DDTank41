@@ -10,6 +10,14 @@ import { getDatabase } from '../db/connection.ts'
  * so authenticated players are not room-locked here. Revisit this guard when
  * the game-room session lifecycle is connected to GameTcpSession.
  */
+export function findLegacyUnchainDestination(occupiedPlaces: readonly number[], capacity = 127): number {
+  const occupied = new Set(occupiedPlaces)
+  for (let place = 31; place < capacity; place++) {
+    if (!occupied.has(place)) return place
+  }
+  return -1
+}
+
 export function handleLegacyUnchainEquipmentRequest(
   session: GameTcpSession,
   packet: GamePacket,
@@ -31,14 +39,13 @@ export function handleLegacyUnchainEquipmentRequest(
 
     // Match PlayerInventory.FindFirstEmptySlot(31), then MoveItem(from,to,0).
     if (!item) return null
-    const occupied = new Set((db.prepare(`
+    const occupied = (db.prepare(`
       SELECT place FROM game_inventory_items
       WHERE character_id = ? AND bag_type = 0 AND place >= 31
       ORDER BY place
-    `).all(player.characterId) as Array<{ place: number }>).map(row => row.place))
-    let toSlot = 31
-    while (occupied.has(toSlot)) toSlot++
-    if (toSlot > 2_147_483_647) return null
+    `).all(player.characterId) as Array<{ place: number }>).map(row => row.place)
+    const toSlot = findLegacyUnchainDestination(occupied)
+    if (toSlot < 0) return null
 
     db.prepare(`
       UPDATE game_inventory_items
