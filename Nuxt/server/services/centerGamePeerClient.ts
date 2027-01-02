@@ -13,6 +13,7 @@ const PLAYER_REGISTER_CODE = 245
 const PLAYER_REGISTER_ACK_CODE = 246
 const PLAYER_OFFLINE_CODE = 4
 const PLAYER_ONLINE_CODE = 5
+const CENTER_PEER_PING_CODE = 12
 
 export interface CenterGamePeerOptions {
   host: string
@@ -186,6 +187,7 @@ export async function connectCenterGamePeer(options: CenterGamePeerOptions) {
   const handshakeTimer = setTimeout(() => rejectHandshake?.(new Error('Center HMAC handshake timed out.')), timeoutMs)
   try {
     await handshakePromise
+    send({ code: CENTER_PEER_PING_CODE, clientId: 0, parameter1: 0, parameter2: 0, payload: int32(0) })
   } catch (error) {
     socket.destroy()
     throw error
