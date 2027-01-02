@@ -79,7 +79,7 @@ export function createLegacyGameTcpServer(options: LegacyGameTcpServerOptions) {
         session.socket.destroy()
         return
       }
-      await handler(session, packet)
+      const player = playersBySession.get(session)\n      if (!player) {\n        session.socket.destroy()\n        return\n      }\n      await handler(session, packet, player)
     },
   })
 
