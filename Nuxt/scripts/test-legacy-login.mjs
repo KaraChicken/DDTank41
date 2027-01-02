@@ -175,10 +175,13 @@ await new Promise((resolve, reject) => {
 const tcpCodec = new GamePacketStreamCodec(true)
 const initialPackets = new Map()
 let resolveInitialPackets
+let resolveEquipmentResponse
+const equipmentResponseReady = new Promise(resolve => { resolveEquipmentResponse = resolve })
 const initialPacketsReady = new Promise(resolve => { resolveInitialPackets = resolve })
 tcpClient.on('data', chunk => {
   for (const packet of tcpCodec.decode(chunk)) {
     initialPackets.set(packet.code, packet)
+    if (packet.code === 74) resolveEquipmentResponse(packet)
     if ([1, 67, 15, 5, 13, 34, 92, 227].every(code => initialPackets.has(code))) resolveInitialPackets()
   }
 })
