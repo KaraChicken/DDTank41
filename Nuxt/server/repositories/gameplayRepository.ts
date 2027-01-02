@@ -1,4 +1,4 @@
-import { getDatabase } from '../db/connection'
+import { getDatabase } from '../db/connection.ts'
 
 export interface GameCharacter {
   id: number
