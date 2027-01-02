@@ -3,6 +3,7 @@ import { createLegacyLoginPacketHandler, type AuthenticatedLegacyGamePlayer } fr
 import type { GamePacket } from './gsPacket.ts'
 import { createGameTcpServer, type GameTcpSession } from '../runtime/gameTcpServer.ts'
 import { RoadLoginSessionRegistry } from '../services/roadLoginSessionRegistry.ts'
+import type { CenterGamePeerClient } from '../services/centerGamePeerClient.ts'
 
 export type LegacyGamePacketHandler = (
   session: GameTcpSession,
@@ -14,6 +15,7 @@ export interface LegacyGameTcpServerOptions {
   port: number
   privateKey: KeyObject
   sessions?: RoadLoginSessionRegistry
+  centerPeer?: CenterGamePeerClient
   authenticate?: (account: string, password: string) => Promise<AuthenticatedLegacyGamePlayer | null>
   onAuthenticated: (context: {
     session: GameTcpSession
@@ -37,6 +39,7 @@ export function createLegacyGameTcpServer(options: LegacyGameTcpServerOptions) {
   const loginHandler = createLegacyLoginPacketHandler({
     privateKey: options.privateKey,
     sessions: options.sessions,
+    centerPeer: options.centerPeer,
     authenticate: options.authenticate,
     onAuthenticated: async context => {
       await options.onAuthenticated(context)
