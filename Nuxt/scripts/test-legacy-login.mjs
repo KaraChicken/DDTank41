@@ -166,6 +166,15 @@ await new Promise((resolve, reject) => {
   tcpClient.once('error', reject)
 })
 const tcpCodec = new GamePacketStreamCodec(true)
+const initialPackets = new Map()
+let resolveInitialPackets
+const initialPacketsReady = new Promise(resolve => { resolveInitialPackets = resolve })
+tcpClient.on('data', chunk => {
+  for (const packet of tcpCodec.decode(chunk)) {
+    initialPackets.set(packet.code, packet)
+    if (initialPackets.has(1) && initialPackets.has(67)) resolveInitialPackets()
+  }
+})
 tcpClient.write(tcpCodec.encode(makeLoginPacket()))
 tcpCodec.setKey(key)
 await new Promise((resolve, reject) => {
@@ -178,6 +187,12 @@ await new Promise((resolve, reject) => {
   }
   poll()
 })
+await Promise.race([
+  initialPacketsReady,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for Flash login-success packets.')), 3000)),
+])
+assert.equal(initialPackets.get(1)?.payload[0], 0, 'Flash receives the legacy LOGIN success response.')
+assert.equal(initialPackets.get(67)?.clientId, 456, 'Flash receives its initial public character state.')
 tcpClient.write(tcpCodec.encode({
   code: 47, clientId: 0, parameter1: 0, parameter2: 0, payload: Buffer.alloc(4),
 }))
