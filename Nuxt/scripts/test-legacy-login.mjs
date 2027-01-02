@@ -138,6 +138,7 @@ console.log('PASS: TypeScript LOGIN handler RSA decrypt, SQLite-auth adapter con
 
 import { createConnection } from 'node:net'
 import { createLegacyGameTcpServer } from '../server/protocol/legacyGameServer.ts'
+import { handleLegacyEquipmentListRequest } from '../server/protocol/legacyEquipment.ts'
 
 let authenticatedOverTcp = false
 let dispatchedOverTcp = false
@@ -151,7 +152,7 @@ const tcpServer = createLegacyGameTcpServer({
     ? { accountId: 7, characterId: 456, account, nickname: 'TcpTester' }
     : null,
   onAuthenticated: async () => { authenticatedOverTcp = true },
-  handlers: new Map([[47, async (_session, packet) => {
+  handlers: new Map([[74, handleLegacyEquipmentListRequest], [47, async (_session, packet) => {
     assert.equal(packet.code, 47)
     dispatchedOverTcp = true
     dispatchResolve()
@@ -204,6 +205,18 @@ await Promise.race([
   new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for registered opcode dispatch.')), 3000)),
 ])
 assert.equal(dispatchedOverTcp, true)
+const equipmentRequestPayload = Buffer.alloc(5)
+equipmentRequestPayload[0] = 1
+equipmentRequestPayload.writeInt32BE(456, 1)
+tcpClient.write(tcpCodec.encode({
+  code: 74, clientId: 0, parameter1: 0, parameter2: 0, payload: equipmentRequestPayload,
+}))
+const equipmentResponse = await Promise.race([
+  equipmentResponseReady,
+  new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for Opcode 74 equipment response.')), 3000)),
+])
+assert.equal(equipmentResponse.clientId, 456)
+assert.equal(equipmentResponse.payload.readInt32BE(0), 456)
 tcpClient.destroy()
 await new Promise(resolve => tcpServer.server.close(resolve))
 console.log('PASS: production TCP composition dispatches encrypted Flash LOGIN then authenticated opcode handlers')
