@@ -105,12 +105,15 @@ import type { GameTcpSession } from '../runtime/gameTcpServer.ts'
 import { findAccountByIdentifier, verifyPassword } from '../utils/auth.ts'
 import { getCharacterForAccount } from '../repositories/gameplayRepository.ts'
 import { RoadLoginSessionRegistry } from '../services/roadLoginSessionRegistry.ts'
+import type { CenterGamePeerClient } from '../services/centerGamePeerClient.ts'
 
 export interface AuthenticatedLegacyGamePlayer {
   accountId: number
   characterId: number
   account: string
   nickname: string
+  passwordProof: string
+  guildId: number
 }
 
 export interface LegacyLoginHandlerOptions {
@@ -122,6 +125,7 @@ export interface LegacyLoginHandlerOptions {
    * The old Game.Server does not consider the player online until its
    * LoginServerConnector receives the allow-login acknowledgement.
    */
+  centerPeer?: CenterGamePeerClient
   onAuthenticated: (context: {
     session: GameTcpSession
     player: AuthenticatedLegacyGamePlayer
@@ -201,14 +205,39 @@ export function createLegacyLoginPacketHandler(options: LegacyLoginHandlerOption
       return
     }
 
+    // The C# flow registers the authenticated player in Center before asking
+    // Center to reserve the account on this Game Server.
+    if (options.centerPeer) {
+      try {
+        await options.centerPeer.registerPlayer({
+          playerId: player.characterId,
+          account: player.account,
+          passwordProof: player.passwordProof,
+          isFirst: false,
+        })
+        const allowed = await options.centerPeer.requestLogin(player.characterId)
+        if (!allowed) {
+          session.send(createKitoffPacket('帳號已在其他伺服器登入。'))
+          session.socket.end()
+          return
+        }
+      } catch {
+        session.send(createKitoffPacket('登入伺服器暫時無法連線。'))
+        session.socket.end()
+        return
+      }
+    }
+
     const client = {
       isConnected: true,
       player: { account: player.account },
     }
     sessions.add(player.characterId, client)
+    let announcedOnline = false
     session.socket.once('close', () => {
       client.isConnected = false
       sessions.clearLoginPlayerIfSame(player.characterId, client)
+      if (announcedOnline) options.centerPeer?.notifyOffline(player.characterId, player.guildId)
     })
 
     try {
@@ -218,8 +247,11 @@ export function createLegacyLoginPacketHandler(options: LegacyLoginHandlerOption
         version: envelope.request.version,
         clientType: envelope.request.clientType,
       })
+      options.centerPeer?.notifyOnline(player.characterId, player.guildId)
+      announcedOnline = Boolean(options.centerPeer)
     } catch (error) {
       sessions.clearLoginPlayerIfSame(player.characterId, client)
+      options.centerPeer?.notifyOffline(player.characterId, player.guildId)
       session.socket.destroy()
       throw error
     }
