@@ -124,6 +124,7 @@ export interface AuthenticatedLegacyGamePlayer {
   style: string
   colors: string
   skin: string
+  isBanned?: boolean
 }
 
 export interface LegacyLoginHandlerOptions {
@@ -152,6 +153,27 @@ async function authenticateSqliteGameAccount(
 ): Promise<AuthenticatedLegacyGamePlayer | null> {
   const account = findAccountByIdentifier(accountName)
   if (!account || !(await verifyPassword(password, account.password_hash))) return null
+  if (account.is_banned === 1) {
+    return {
+      accountId: account.id,
+      characterId: -2,
+      account: account.username,
+      nickname: '',
+      passwordProof: account.password_hash,
+      guildId: 0,
+      guildName: '',
+      attack: 0,
+      defence: 0,
+      agility: 0,
+      luck: 0,
+      gp: 0,
+      sex: 0,
+      style: '',
+      colors: '',
+      skin: '',
+      isBanned: true,
+    }
+  }
 
   const character = getCharacterForAccount(account.id)
   if (!character) return null
@@ -221,6 +243,18 @@ export function createLegacyLoginPacketHandler(options: LegacyLoginHandlerOption
     session.setKey(credentials.sessionKey)
 
     const player = await authenticate(credentials.account, credentials.password)
+    if (player?.isBanned) {
+      session.send(createKitoffPacket('帳號已被封鎖。'))
+      session.socket.end()
+      return
+    }
+    if (
+      player && (!Number.isSafeInteger(player.characterId) || player.characterId <= 0 || player.characterId > 2_147_483_647)
+    ) {
+      session.send(createKitoffPacket('角色資料無效。'))
+      session.socket.end()
+      return
+    }
     if (!player || sessions.containsAccount(player.account)) {
       session.send(createKitoffPacket('帳號或密碼錯誤，或帳號已在線上。'))
       session.socket.end()
