@@ -83,7 +83,7 @@ export async function handleLegacyEquipmentListRequest(
     legacyString(player.skin),
     int32(player.defence),
     int32(player.gp),
-    int32(1), // Grade
+    int32(player.grade), // Grade
     int32(player.luck),
     int32(0), // HP
     int32(0), // Hide
