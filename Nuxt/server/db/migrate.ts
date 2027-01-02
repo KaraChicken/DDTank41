@@ -7,8 +7,9 @@ import { migration as centerRuntimeConfigMigration } from './migrations/0005_cen
 import { migration as itemTemplatesMigration } from './migrations/0006_item_templates.ts'
 import { migration as inventoryWireFieldsMigration } from './migrations/0007_inventory_wire_fields.ts'
 import { migration as uniqueEquipmentSlotsMigration } from './migrations/0008_unique_equipment_slots.ts'
+import { migration as accountAccessControlMigration } from './migrations/0009_account_access_control.ts'
 
-const migrations = [initialMigration, accountsMigration, gameplayMigration, legacyAccountLinksMigration, centerRuntimeConfigMigration, itemTemplatesMigration, inventoryWireFieldsMigration, uniqueEquipmentSlotsMigration]
+const migrations = [initialMigration, accountsMigration, gameplayMigration, legacyAccountLinksMigration, centerRuntimeConfigMigration, itemTemplatesMigration, inventoryWireFieldsMigration, uniqueEquipmentSlotsMigration, accountAccessControlMigration]
 
 export function runMigrations(db: Database.Database): void {
   db.exec(`
