@@ -10,6 +10,7 @@ const received = []
 const server = createGameTcpServer({
   host: '127.0.0.1',
   port: 0,
+  encrypted: false,
   onPacket: async (session, packet) => {
     received.push(packet.code)
     if (packet.code === 7) await delay(25)
