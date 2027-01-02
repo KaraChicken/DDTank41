@@ -87,7 +87,7 @@ function legacyString(value: string | null | undefined): Buffer {
 function legacyDate(value: number | Date): Buffer {
   const date = value instanceof Date
     ? value
-    : new Date(value > 0 ? value * 1000 : Date.UTC(2000, 0, 1))
+    : new Date(value > 0 ? value : Date.UTC(2000, 0, 1))
   const output = Buffer.allocUnsafe(7)
   output.writeUInt16BE(date.getFullYear(), 0)
   output.writeUInt8(date.getMonth() + 1, 2)
