@@ -177,7 +177,8 @@ export async function handleLegacyEquipmentListRequest(
     int32(0),
     int32(0), // totemId
     int32(0), // necklaceExp
-    int32(0), // no equipment items yet
+    int32(equipment.length),
+    ...equipment.map(item => serializeEquipmentItem(player.characterId, item, now)),
     int32(0), // no gemstone records yet
   ])
 
@@ -186,6 +187,6 @@ export async function handleLegacyEquipmentListRequest(
     clientId: player.characterId,
     parameter1: 0,
     parameter2: 0,
-    payload,
+    payload: deflateSync(payload, { level: 9 }),
   })
 }
