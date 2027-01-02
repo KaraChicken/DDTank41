@@ -30,6 +30,16 @@ export interface CenterGamePlayerRegistration {
   isFirst?: boolean
 }
 
+
+export interface CenterGamePeerClient {
+  readonly isReady: boolean
+  registerPlayer(player: CenterGamePlayerRegistration): Promise<void>
+  requestLogin(playerId: number): Promise<boolean>
+  notifyOnline(playerId: number, guildId: number): void
+  notifyOffline(playerId: number, guildId: number): void
+  close(): void
+}
+
 interface PendingResponse {
   resolve: (packet: GamePacket) => void
   reject: (error: Error) => void
